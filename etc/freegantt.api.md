@@ -1674,6 +1674,7 @@ export interface GanttEventMap {
     // (undocumented)
     selectionChange: SelectionChange;
     themeChange: ThemeChange;
+    timelineActivate: TimelineActivate;
 }
 
 // @public
@@ -3007,6 +3008,15 @@ export interface TimeCover {
     coveredSpans(window: TimeSpan, time: ZonedTime): readonly TimeSpan[];
     // (undocumented)
     hideWhenCoarserThan: TimeUnit;
+}
+
+// @public
+export interface TimelineActivate {
+    readonly cause: 'click' | 'dblclick';
+    readonly instant: Instant;
+    readonly lane?: number;
+    // (undocumented)
+    readonly rowId: RowId;
 }
 
 // @public (undocumented)

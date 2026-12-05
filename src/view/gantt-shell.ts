@@ -63,7 +63,7 @@ import { RowDetails } from './row-details.js';
 import type { RowDetailsPorts } from './row-details.js';
 import { createDomBackend } from '../render/dom/index.js';
 import { readPixelProperty } from '../render/dom/pixel-property.js';
-import { hitAt } from './gantt-hit.js';
+import { hitAt, isEmptyTimeline } from './gantt-hit.js';
 import type { GanttHit, GanttHitOptions, GanttHitPorts } from './gantt-hit.js';
 import { PaneLayout } from './pane-layout.js';
 import type { Panes } from './pane-layout.js';
@@ -82,6 +82,7 @@ import { createFormatContext } from '../data/fields/format-field-value.js';
 import type {
   AsyncCancelableEvent,
   EntryActivate,
+  TimelineActivate,
   GanttEventHandler,
   GanttEventMap,
   GanttEvents,
@@ -1491,6 +1492,7 @@ export class GanttShell {
       // }` names no selectable Entry there but still names an activation subject here.
       activation: {
         activateFromClick: (entry, detail, target) => this.#activateFromClick(entry, detail, target),
+        activateTimeline: (at, event, cause) => this.#activateTimeline(at, event.detail, cause),
       },
       subjectEntryOf: (hit) => this.#subjectEntryOf(hit),
       setHovered: (barId) => this.#setHovered(barId),
@@ -2890,6 +2892,22 @@ export class GanttShell {
   #activateFromClick(entry: Entry, detail: number, target: 'bar' | 'row'): void {
     if (this.#pointerActivation !== 'click' || detail >= 2) return;
     this.#activateEntry(entry, 'click', target);
+  }
+
+  /** Fires `timelineActivate` for a clean click on empty timeline. The same `pointerActivation`
+   *  gate as `#activateFromClick` picks which gesture counts. The shape of "empty" lives in
+   *  `isEmptyTimeline`, the one rule `hitTest` shares. */
+  #activateTimeline(at: ClientPoint, clickCount: number, cause: TimelineActivate['cause']): void {
+    // A double-click's second `click` is already covered by the first click's own activation.
+    if (this.#pointerActivation !== cause || (cause === 'click' && clickCount >= 2)) return;
+    const hit = this.#hitAt(at);
+    if (!isEmptyTimeline(hit)) return;
+    this.#emit('timelineActivate', {
+      rowId: hit.rowId,
+      instant: hit.instant,
+      ...(hit.lane === undefined ? {} : { lane: hit.lane }),
+      cause,
+    });
   }
 
   /** #434, I14: the row, bar, or grid cell real keyboard focus sits on right now, and its own

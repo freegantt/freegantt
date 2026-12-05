@@ -31,6 +31,7 @@ export type {
   EntryResize,
   EntryFieldEdit,
   EntryActivate,
+  TimelineActivate,
   ConnectEnds,
 } from './event-bus.js';
 export type { ConnectHandler } from './connect-proposal.js';

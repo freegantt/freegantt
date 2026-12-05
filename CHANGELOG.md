@@ -9,6 +9,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 ### Added
 
 - `gantt.hitTest(clientX, clientY)` answers the pane, Row, Instant, Lane, and Bar or Connector under a client point.
+- `timelineActivate` fires on a click on empty timeline space, with the Row, the exact Instant and the Lane. It writes nothing, so the app adds its own Entry. It follows `pointerActivation`.
+
+### Upgrading from 0.3.0
+
+#### Low impact
+
+**`GanttEventMap` has a new key, `timelineActivate`.**
+
+- Who it reaches: code that builds a `GanttEventMap` object by hand, or a type that lists every key of it.
+- Fix: add the new key.
 
 ## [0.3.0] - 2026-11-24
 

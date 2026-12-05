@@ -199,6 +199,7 @@ export type {
   EntryResize,
   EntryFieldEdit,
   EntryActivate,
+  TimelineActivate,
   ConnectEnds,
   ConnectHandler,
 } from '../view/index.js';

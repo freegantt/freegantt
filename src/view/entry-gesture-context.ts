@@ -90,6 +90,10 @@ export interface ActivationForGestures {
    *  `'dblclick'` this never fires at all; that mode's only pointer trigger is `GanttShell`'s own
    *  native `dblclick` listener. No veto: activation mutates nothing. */
   activateFromClick(entry: Entry, detail: number, target: 'bar' | 'row'): void;
+  /** A clean click on the timeline pane: no drag, no travel, primary button, no Shift, Ctrl or Meta.
+   *  The shell decides whether the point is empty timeline and whether `pointerActivation` asks for
+   *  this cause. */
+  activateTimeline(at: ClientPoint, event: MouseEvent, cause: 'click' | 'dblclick'): void;
 }
 
 /** Grown from S3.1/S3.2's `EntrySelectionContext` into the full gesture context: the
