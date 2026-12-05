@@ -105,6 +105,10 @@ const gantt = new Gantt({
   // The header itself never scrolls, so anchoring the label there instead is the one placement no
   // row can ever paint under.
   dateLineLabelPlacement: 'inHeader',
+  // What does the Cursor line say during a drag? A resize shows the new length in days. A move
+  // returns `undefined`, so the line keeps the library date.
+  dragLabel: ({ kind, start, end, time }) =>
+    kind === 'resize' ? `${time.diffDays(start, end)} days` : undefined,
 });
 gantt.panToToday();
 
