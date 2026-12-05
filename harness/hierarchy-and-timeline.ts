@@ -10,6 +10,7 @@ import {
   attemptMutation,
   daysOfWeek,
   diffMs,
+  formatDate,
   inlineEditing,
   now,
   spansTime,
@@ -25,6 +26,7 @@ import type {
   Field,
   GridColumnInput,
   HeaderTickRenderer,
+  Instant,
   LaneRule,
   RowHeightResolver,
   RowSource,
@@ -200,6 +202,7 @@ const tickLinesSelect = document.querySelector<HTMLSelectElement>('#tick-lines-s
 const unstyledDaysCheckbox = document.querySelector<HTMLInputElement>('#unstyled-days-checkbox')!;
 const labelPolicySelect = document.querySelector<HTMLSelectElement>('#label-policy-select')!;
 const selectionReadout = document.querySelector<HTMLParagraphElement>('#selection-readout')!;
+const pointerReadout = document.querySelector<HTMLSpanElement>('#pointer-readout')!;
 const log = document.querySelector<HTMLDivElement>('#log')!;
 
 let filterTeam: 'alpha' | 'beta' | null = null;
@@ -532,3 +535,40 @@ owningParentDataset.on('historyChange', refreshOwningParentUndo);
 owningParentUndoBtn.addEventListener('click', () => attemptMutation(() => owningParentDataset.undo()));
 
 refreshOwningParentUndo();
+
+// ---- Point at an empty day: read it with `hitTest`, and click it to add a bar. ----
+function dayLabel(instant: Instant): string {
+  return formatDate(instant, { timeZone: dataset.timeZone, locale: gantt.locale });
+}
+
+document.querySelector<HTMLDivElement>('#gantt')!.addEventListener('pointermove', (event) => {
+  const hit = gantt.hitTest(event.clientX, event.clientY);
+  if (hit?.rowId === undefined || hit.instant === undefined) {
+    pointerReadout.textContent = 'Point at the timeline';
+    return;
+  }
+  const lane = hit.lane === undefined ? '' : `, lane ${hit.lane + 1}`;
+  pointerReadout.textContent = `Pointing at row ${hit.rowId}, ${dayLabel(hit.instant)}${lane}`;
+});
+
+let nextCrewDayId = 1;
+
+// A click on an empty day of the segments row adds a one-day bar there. Any other row only reads out.
+gantt.on('timelineActivate', ({ rowId, instant, lane }) => {
+  const drawsSegments = dataset.entries.get(rowId)?.read('showDaysOnRow') === true;
+  if (!drawsSegments) {
+    pointerReadout.textContent = `Clicked row ${rowId}, ${dayLabel(instant)}`;
+    return;
+  }
+  const start = dataset.time.startOf(instant, 'day');
+  attemptMutation(() =>
+    dataset.entries.add({
+      id: `crew-day-${nextCrewDayId++}`,
+      name: 'New day',
+      parentId: rowId,
+      start,
+      end: dataset.time.addDays(start, 1),
+      props: { hours: 8, worker: 'New', filled: lane !== 1 },
+    }),
+  );
+});
