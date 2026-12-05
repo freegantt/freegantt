@@ -255,8 +255,8 @@ export interface GanttEventMap {
    *  the same reason `navigationChange`/`themeChange` have none. */
   entryActivate: EntryActivate;
   /** A click on empty timeline space: no Bar, handle, port or Connector there. It fires after the
-   *  click has cleared the Selection. Writes nothing, so it has no `before*` pair — the same
-   *  reason `entryActivate` has none. */
+   *  click has cleared the Selection. A click that a handler stops from propagating does not fire
+   *  it. Writes nothing, so it has no `before*` pair — the same reason `entryActivate` has none. */
   timelineActivate: TimelineActivate;
   /** A connect drag dropped on a bar edge of another Entry. Sync or async veto: returning `false`,
    *  or a Promise that settles `false`, joins nothing. A returned Promise holds the preview line
