@@ -1546,6 +1546,7 @@ export class Gantt<TProps = unknown> {
     set headerTickRenderer(renderer: HeaderTickRenderer | undefined);
     get hiddenGridColumns(): readonly FieldKey[];
     hideGridColumn(field: FieldKey): void;
+    hitTest(clientX: number, clientY: number): GanttHit | undefined;
     get hoveredEntryId(): EntryId | undefined;
     installPlugin(plugin: ChromePlugin): void;
     get lanes(): LaneRule | undefined;
@@ -1677,6 +1678,7 @@ export interface GanttEventMap {
     // (undocumented)
     selectionChange: SelectionChange;
     themeChange: ThemeChange;
+    timelineActivate: TimelineActivate;
 }
 
 // @public
@@ -1684,6 +1686,16 @@ export interface GanttEvents {
     // (undocumented)
     off<K extends keyof GanttEventMap>(name: K, handler: GanttEventHandler<K>): void;
     on<K extends keyof GanttEventMap>(name: K, handler: GanttEventHandler<K>): Disposer;
+}
+
+// @public
+export interface GanttHit {
+    readonly connectorId?: string;
+    readonly entryId?: EntryId;
+    readonly instant?: Instant;
+    readonly lane?: number;
+    readonly pane: PaneName;
+    readonly rowId?: RowId;
 }
 
 // @public (undocumented)
@@ -3012,6 +3024,15 @@ export interface TimeCover {
     coveredSpans(window: TimeSpan, time: ZonedTime): readonly TimeSpan[];
     // (undocumented)
     hideWhenCoarserThan: TimeUnit;
+}
+
+// @public
+export interface TimelineActivate {
+    readonly cause: 'click' | 'dblclick';
+    readonly instant: Instant;
+    readonly lane?: number;
+    // (undocumented)
+    readonly rowId: RowId;
 }
 
 // @public (undocumented)

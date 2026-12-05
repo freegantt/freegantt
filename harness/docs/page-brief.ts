@@ -98,6 +98,7 @@ const PAGE_BRIEFS: Record<HarnessPageId, PageBrief> = {
       'Presets, zoom in / out, pan to today, and a locale switch for the header',
       'Date lines, the today line, weekend shading, and entries that start or end outside the range',
       'A computed Field that sums its leaves',
+      'A readout of the row, day and lane under the pointer, and a click on an empty day of the segments row that adds a bar',
       'Lanes inside one row, a row height that reads defaultHeight, and week lines or none in the body',
       'Header ticks that carry a flag, a taller month band, and months that start on a week',
       'Crew day bars with unstyled: true, and bar labels that sit outside or hide',
@@ -105,6 +106,8 @@ const PAGE_BRIEFS: Record<HarnessPageId, PageBrief> = {
     ],
     config: [
       "gantt.rowSource = { source: 'entries', tree: true }",
+      'gantt.hitTest(event.clientX, event.clientY)',
+      "gantt.on('timelineActivate', ({ rowId, instant, lane }) => { /* add an Entry */ })",
       'gantt.lanes = { laneCount: (row) => 2, laneOf: (entry) => 0 }',
       'gantt.rowHeight = ({ entry, defaultHeight }) => (entry?.hasChildren ? defaultHeight * 1.5 : defaultHeight)',
       "gantt.headerTickRenderer = ({ band, tick, time }) => ({ flags: ['off'] })",

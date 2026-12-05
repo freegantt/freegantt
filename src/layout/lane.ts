@@ -59,3 +59,18 @@ export function laneBandsOf(
     height: geometry.heightPx,
   }));
 }
+
+/** The Lane nearest content `y` — a Row with Lanes splits its whole height between them. A tie in a
+ *  gap picks the upper Lane. `undefined` for a Row with no Lanes. */
+export function laneAtY(lanes: readonly FrameLane[], y: number): number | undefined {
+  let nearest: number | undefined;
+  let nearestDistance = Infinity;
+  lanes.forEach((lane, index) => {
+    const distance = Math.max(lane.top - y, y - (lane.top + lane.height), 0);
+    if (distance < nearestDistance) {
+      nearest = index;
+      nearestDistance = distance;
+    }
+  });
+  return nearest;
+}

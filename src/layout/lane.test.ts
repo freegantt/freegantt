@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { laneBandsOf, laneCountOf, laneRowHeight } from './lane.js';
+import { laneAtY, laneBandsOf, laneCountOf, laneRowHeight } from './lane.js';
 import type { LaneGeometry, LaneLayout } from './lane.js';
 import type { Entry } from '../model/index.js';
 
@@ -34,5 +34,29 @@ describe('lane geometry', () => {
     ['not a number', Number.NaN, 0],
   ])('reads %s as a whole Lane count', (_label, answer, expected) => {
     expect(laneCountOf(layoutOf(answer), { entry, kind: 'entry', depth: 0 })).toBe(expected);
+  });
+});
+
+describe('laneAtY', () => {
+  const bands = laneBandsOf(0, 86, 2, geometry);
+
+  it('picks the band that holds y', () => {
+    expect(laneAtY(bands, 20)).toBe(0);
+    expect(laneAtY(bands, 60)).toBe(1);
+  });
+
+  it('picks the nearer band in a gap between two Lanes, and the upper one on a tie', () => {
+    expect(laneAtY(bands, 41)).toBe(0);
+    expect(laneAtY(bands, 45)).toBe(1);
+    expect(laneAtY(bands, 43)).toBe(0);
+  });
+
+  it('picks the first Lane in the top padding and the last Lane in the bottom padding', () => {
+    expect(laneAtY(bands, 2)).toBe(0);
+    expect(laneAtY(bands, 84)).toBe(1);
+  });
+
+  it('answers nothing for a Row with no Lanes', () => {
+    expect(laneAtY([], 10)).toBeUndefined();
   });
 });

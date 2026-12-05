@@ -11,7 +11,7 @@
 // own (time-axis) horizontal scroll.
 
 import { readPixelProperty } from '../render/dom/pixel-property.js';
-import type { Size } from '../model/index.js';
+import type { ClientPoint, Size } from '../model/index.js';
 
 const GRID_PANE_WIDTH_PROPERTY = '--fg-grid-pane-width';
 /** Shipped default for `--fg-grid-pane-width` (docs/05-consumer-api.md) — `styles.ts` declares the
@@ -341,6 +341,18 @@ export class PaneLayout {
     if (this.#gridPane.contains(node)) return 'grid';
     if (this.panes.timeline.contains(node)) return 'timeline';
     return undefined;
+  }
+
+  /** Does the visible box of this pane hold the client point? The box lies inside the pane's border and
+   *  leaves out its scrollbars, so a press on a scrollbar is outside it. */
+  paneBoxHolds(pane: PaneName, at: ClientPoint): boolean {
+    const element = pane === 'grid' ? this.#gridPane : this.panes.timeline;
+    const rect = element.getBoundingClientRect();
+    const left = rect.left + element.clientLeft;
+    const top = rect.top + element.clientTop;
+    return (
+      at.x >= left && at.x < left + element.clientWidth && at.y >= top && at.y < top + element.clientHeight
+    );
   }
 
   /** `ctx.view.rowLayer.bounds` (#158, #168): the Row layer's own client rect, transform and all.

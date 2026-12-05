@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createPointerGesture } from './pointer-gesture.js';
+import { createPointerGesture, crossesDragThreshold } from './pointer-gesture.js';
 import type { DragAxis, PointerGestureCallbacks } from './pointer-gesture.js';
 
 const DRAG_THRESHOLD_PX = 4;
@@ -58,6 +58,20 @@ function makeCallbacks(overrides: Partial<PointerGestureCallbacks> = {}): {
   };
   return { callbacks, calls, moveDeltas, moveAxes, commitAxes };
 }
+
+describe('crossesDragThreshold', () => {
+  it('is false under 4 px and true at 4 px', () => {
+    expect(crossesDragThreshold(3, 0)).toBe(false);
+    expect(crossesDragThreshold(0, -3)).toBe(false);
+    expect(crossesDragThreshold(4, 0)).toBe(true);
+    expect(crossesDragThreshold(0, 4)).toBe(true);
+  });
+
+  it('reads the straight-line distance', () => {
+    expect(crossesDragThreshold(3, 3)).toBe(true); // about 4.24 px
+    expect(crossesDragThreshold(2, 2)).toBe(false); // about 2.83 px
+  });
+});
 
 describe('createPointerGesture — mouse/pen threshold (D-S3-5)', () => {
   it('does not arm below the drag threshold', () => {
