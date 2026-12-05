@@ -572,3 +572,15 @@ test('resize handles and connect ports follow a bar drag, and go back on Escape'
   expect(restored.handle).toBeCloseTo(committed.handle, 0);
   if (restored.port !== undefined) expect(restored.port).toBeCloseTo(committed.port!, 0);
 });
+
+test('pointing at a bar names its Entry in the status bar, and leaving clears it', async ({ page }) => {
+  await page.goto('/dependencies.html');
+  const readout = page.locator('#hover-readout');
+  await expect(readout).toHaveText('Pointer over: none');
+
+  await barOf(page, 'foundation-1').hover();
+  await expect(readout).toHaveText('Pointer over: Foundation 1');
+
+  await page.locator('.fg-grid-pane').hover();
+  await expect(readout).toHaveText('Pointer over: none');
+});

@@ -189,10 +189,12 @@ const PAGE_BRIEFS: Record<HarnessPageId, PageBrief> = {
       'A new Dependency pushes a successor that starts too early; one undo removes the line and puts the bar back',
       'Click a connector, or Tab to one, to select it; click anywhere else to clear. The Entry selection stays as it is',
       'Arrow keys move to the next or previous connector; Delete removes the Dependency, and one undo restores it',
+      'Point at a bar and the status bar names its Entry; a tap names nothing',
     ],
     config: [
       'dependencies.on("beforeDependencyRemove", ({ dependency }) => confirmDialog(dependency)) // return false to keep it',
       'dependencies.on("dependencyRemove", ({ dependency }) => log(dependency.id))',
+      "gantt.on('hoverChange', ({ to }) => show(to)) // also gantt.hoveredEntryId",
       'entryDependencies({ labelField: "name", showLabels: true }) // draw "<from> → <to>" on each line',
       'const dependencies = entryDependencies(); new Dataset({ entries, plugins: [dependencies, scheduling()] })',
       'entryDependencies({ connectByDrag: false }) // an app that only shows Dependencies: no port, no drag',

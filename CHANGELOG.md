@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 ### Added
 
 - `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
+- Harness: the dependencies page names the Entry under the pointer in its status bar.
 
 ### Upgrading from 0.3.0
 
