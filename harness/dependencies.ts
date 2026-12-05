@@ -95,3 +95,10 @@ const removalReadout = document.querySelector<HTMLSpanElement>('#removal-readout
 dependencies.on('dependencyRemove', ({ dependency }) => {
   removalReadout.textContent = `Removed by key: ${dependency.id}`;
 });
+
+// Which Entry is the pointer over? The Gantt tells the app; the page never hit-tests a bar itself.
+const hoverReadout = document.querySelector<HTMLSpanElement>('#hover-readout')!;
+gantt.on('hoverChange', ({ to }) => {
+  const entry = to === undefined ? undefined : dataset.entries.get(to);
+  hoverReadout.textContent = `Pointer over: ${entry?.name ?? 'none'}`;
+});

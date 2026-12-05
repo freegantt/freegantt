@@ -1546,6 +1546,7 @@ export class Gantt<TProps = unknown> {
     set headerTickRenderer(renderer: HeaderTickRenderer | undefined);
     get hiddenGridColumns(): readonly FieldKey[];
     hideGridColumn(field: FieldKey): void;
+    get hoveredEntryId(): EntryId | undefined;
     installPlugin(plugin: ChromePlugin): void;
     get lanes(): LaneRule | undefined;
     set lanes(rule: LaneRule | undefined);
@@ -1670,6 +1671,7 @@ export interface GanttEventMap {
     gridColumnsChange: GridColumnsChange;
     // (undocumented)
     gridWidthChange: GridWidthChange;
+    hoverChange: HoverChange;
     // (undocumented)
     navigationChange: NavigationChange;
     // (undocumented)
@@ -1875,6 +1877,14 @@ export type HierarchySourceWrapper<TProps = Record<string, unknown>> = (next: Hi
 
 // @public
 export function hours(from: PlainTimeInput, to: PlainTimeInput): TimeCover;
+
+// @public
+export interface HoverChange {
+    // (undocumented)
+    readonly from: EntryId | undefined;
+    // (undocumented)
+    readonly to: EntryId | undefined;
+}
 
 // @public
 export class IllegalCoreFieldOverrideError extends FreeGanttError {

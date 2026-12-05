@@ -15,6 +15,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `moveAxis` changes live. The next bar drag reads the new value.
 - Under `'both'`, an `entryMove` can carry `place` and `shiftsTime: true` together.
 - The generic harness page has a Move axis select. `'both'` changes row and time in one bar drag.
+- `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
+- Harness: the dependencies page names the Entry under the pointer in its status bar.
+
+### Upgrading from 0.3.0
+
+#### Low impact
+
+**`GanttEventMap` has a new key: `hoverChange`.**
+
+- Who it reaches: code with an exhaustive `switch` or a mapped type over the keys of `GanttEventMap`.
+- Fix: handle the new key, or ignore it.
 
 ## [0.3.0] - 2026-11-24
 

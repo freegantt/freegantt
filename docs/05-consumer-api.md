@@ -392,6 +392,7 @@ write.
 
 ### Gantt
 
+- `hoveredEntryId` and `hoverChange` — the Entry whose bar a mouse or pen is over. Read-only. A touch never hovers; use `selectionChange` for a tap.
 - `gridColumns` — which Fields this view shows, in order. `columnRenderer` stays on the column. `createGridColumnHelper(dataset)` types a renderer's `fieldValue` from the column's key — see [`docs/12-grid-columns.md`](12-grid-columns.md). `meter()` and `image()` are the shipped column renderers; default alt is the Field's formatted value, and `{ alt: 'Logo' }` is a static override for a column that is one picture. Store a URL; let `formatValue` return the caption so alt (and tooltip) speak the name, not the URL.
 - A toggle column switches a `boolean` Field with one click, or with `Space` or `Enter` on the focused cell. A per-column `headerRenderer` paints that column's header:
 

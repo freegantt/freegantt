@@ -58,6 +58,13 @@ export interface SelectionChange {
   readonly to: readonly EntryId[];
 }
 
+/** The Entry whose bar a mouse or pen is over moved. `undefined` means the pointer is over no bar.
+ *  Carries Entry ids, the same unit the Selection holds. */
+export interface HoverChange {
+  readonly from: EntryId | undefined;
+  readonly to: EntryId | undefined;
+}
+
 /** S5.8: what `beforeEntryEdit`/`entryEdit` carry — named `EntryFieldEdit`, not `EntryEdit`
  *  (`EntryEdit` is already the write shape `update()` takes, `plans/02` §1 "one write shape", one
  *  name one concept). `beforeEntryEdit` fires **before the editor opens**, not before the write, so
@@ -210,6 +217,11 @@ export interface GanttEventMap {
   /** S3. Sync veto: returning `false` leaves the selection untouched. */
   beforeSelectionChange: SelectionChange;
   selectionChange: SelectionChange;
+  /** A mouse or pen moved onto a bar of another Entry, or off every bar. A touch never hovers, so a
+   *  tap fires nothing; a tap selects, and `selectionChange` reports it. Also fires with `to:
+   *  undefined` when the frame stops drawing the hovered bar. Mutates nothing, so it has no
+   *  `before*` pair. */
+  hoverChange: HoverChange;
   /** S4.6. Sync veto: returning `false` leaves the collapsed set untouched. */
   beforeCollapseChange: CollapseChange;
   collapseChange: CollapseChange;
