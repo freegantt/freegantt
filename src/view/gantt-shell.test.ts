@@ -8,9 +8,17 @@ import {
   TimeScaleModel,
   fixedWidthBar,
 } from '../layout/index.js';
-import { entryId, rowId, barId, RevealTargetNotFoundError, ContainerNotFoundError } from '../model/index.js';
+import {
+  entryId,
+  entryIdOfBar,
+  rowId,
+  barId,
+  RevealTargetNotFoundError,
+  ContainerNotFoundError,
+} from '../model/index.js';
 import type { EntryId, Field, Instant, BarId, StoredEntry } from '../model/index.js';
 import { DatasetState, EntryStore } from '../data/index.js';
+import { EventBus } from '../data/event-bus.js';
 import { editableOf, FieldRegistry } from '../data/fields/field-registry.js';
 import { createDomBackend } from '../render/dom/index.js';
 import type { RenderBackend } from '../render/backend.js';
@@ -1549,7 +1557,7 @@ describe('GanttShell hot path (S3.2, [S3-A3])', () => {
         overscan: { verticalRows: 200 },
         wiring: {
           entryGestures: (_pane, _rowLayer, _container, ctx) => {
-            hover = (barId) => ctx.setHovered(barId);
+            hover = (barId) => ctx.setHovered(barId, 'mouse');
             return { detach() {} };
           },
         },
@@ -1611,7 +1619,7 @@ describe('GanttShell hot path (S3.2, [S3-A3])', () => {
         overscan: { verticalRows: 200 },
         wiring: {
           entryGestures: (_pane, _rowLayer, _container, ctx) => {
-            hover = (barId) => ctx.setHovered(barId);
+            hover = (barId) => ctx.setHovered(barId, 'mouse');
             return { detach() {} };
           },
         },
@@ -1641,6 +1649,62 @@ describe('GanttShell hot path (S3.2, [S3-A3])', () => {
   // pruning index are both gone. Selection holds Entry ids now, so a commit needs no Segment→Entry
   // lookup to prune a stale id — there is no such index left to spy on.
 
+  it('fires hoverChange with from and to as the hovered bar changes', () => {
+    const container = document.createElement('div');
+    let hover: ((barId: BarId | undefined) => void) | undefined;
+    const shell = paintedShell({
+      container,
+      dataset: fakeDataset(tallEntries(2)),
+      wiring: {
+        entryGestures: (_pane, _rowLayer, _container, ctx) => {
+          hover = (barId) => ctx.setHovered(barId, 'mouse');
+          return { detach() {} };
+        },
+      },
+    });
+    const changes: { from: unknown; to: unknown }[] = [];
+    shell.on('hoverChange', (change) => {
+      changes.push(change);
+    });
+    const first = barId(entryId('e0'));
+    const second = barId(entryId('e1'));
+
+    hover?.(first);
+    hover?.(second);
+    hover?.(undefined);
+
+    expect(changes).toEqual([
+      { from: undefined, to: entryIdOfBar(first) },
+      { from: entryIdOfBar(first), to: entryIdOfBar(second) },
+      { from: entryIdOfBar(second), to: undefined },
+    ]);
+    shell.destroy();
+  });
+
+  it('builds no hoverChange payload while nothing listens', () => {
+    const container = document.createElement('div');
+    let hover: ((barId: BarId | undefined) => void) | undefined;
+    const shell = paintedShell({
+      container,
+      dataset: fakeDataset(entries),
+      wiring: {
+        entryGestures: (_pane, _rowLayer, _container, ctx) => {
+          hover = (barId) => ctx.setHovered(barId, 'mouse');
+          return { detach() {} };
+        },
+      },
+    });
+    const emit = vi.spyOn(EventBus.prototype, 'emit');
+    const bar = container.querySelector<HTMLElement>('.fg-bar')!;
+
+    hover?.(bar.dataset['barId'] as BarId);
+    hover?.(undefined);
+
+    expect(emit).not.toHaveBeenCalledWith('hoverChange', expect.anything());
+    emit.mockRestore();
+    shell.destroy();
+  });
+
   it('movableBarId/resizableEntryId follow the hovered entry, gated by capability', () => {
     const container = document.createElement('div');
     const dataset = fakeDataset(entries);
@@ -1651,7 +1715,7 @@ describe('GanttShell hot path (S3.2, [S3-A3])', () => {
       capabilities: { resize: false },
       wiring: {
         entryGestures: (_pane, _rowLayer, _container, ctx) => {
-          hover = (barId) => ctx.setHovered(barId);
+          hover = (barId) => ctx.setHovered(barId, 'mouse');
           return { detach() {} };
         },
       },

@@ -1154,6 +1154,12 @@ export class Gantt<TProps = unknown> {
     this.#shell.selection = ids;
   }
 
+  /** The Entry whose bar a mouse or pen is over, or `undefined`. A touch never hovers. Read-only:
+   *  the pointer owns it, and `hoverChange` fires each time it moves. */
+  get hoveredEntryId(): EntryId | undefined {
+    return this.#shell.hoveredEntryId;
+  }
+
   /** The Selection as records — the bound dataset's `Entry` for each id in `selectedEntryIds`, in
    *  the same order. Re-reads the store on every access, so field edits show up without a selection
    *  change. An id that no longer exists in the store is skipped — for example after

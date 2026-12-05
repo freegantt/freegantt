@@ -119,8 +119,9 @@ export interface EntryGestureContext {
    *  and a row-reorder grab (#602), so it sits at the top level rather than under one job's own
    *  `activation` member. */
   subjectEntryOf(hit: EntryHit): Entry | undefined;
-  /** The bar id under the pointer, or undefined on pointerleave. */
-  setHovered(barId: BarId | undefined): void;
+  /** The bar id under the pointer, or undefined on pointerleave. `pointerType` is the event's own:
+   *  a touch paints hover but never reports it. */
+  setHovered(barId: BarId | undefined, pointerType: string): void;
   /** The grid row under the pointer, or undefined once it leaves the grid pane. The timeline pane
    *  reports no row of its own: over there a bar names the row, and the shell reads it off the frame
    *  rather than asking the pointer twice. */

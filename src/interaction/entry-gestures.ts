@@ -502,11 +502,11 @@ export function attachEntryGestures(
   function onPointerMove(e: PointerEvent): void {
     drag.move(e);
     const hit = ctx.hitTest({ x: e.clientX, y: e.clientY });
-    ctx.setHovered(hit?.kind === 'bar' ? hit.barId : undefined);
+    ctx.setHovered(hit?.kind === 'bar' ? hit.barId : undefined, e.pointerType);
   }
 
-  function onPointerLeave(): void {
-    ctx.setHovered(undefined);
+  function onPointerLeave(e: PointerEvent): void {
+    ctx.setHovered(undefined, e.pointerType);
   }
 
   /** The grid pane's own hover feed. The timeline pane's `onPointerMove` above reports bars, and a

@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `gantt.hitTest(clientX, clientY)` answers the pane, Row, Instant, Lane, and Bar or Connector under a client point. ([#703](https://github.com/freegantt/freegantt/issues/703))
 - `timelineActivate` fires on a click on empty timeline space, with the Row, the exact Instant and the Lane. It writes nothing, so the app adds its own Entry. It follows `pointerActivation`. ([#703](https://github.com/freegantt/freegantt/issues/703))
 - Harness: on _Hierarchy and timeline_, click an empty day on the segments row to add a bar there. A readout names the row, day and lane under the pointer.
+- `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
+- Harness: the dependencies page names the Entry under the pointer in its status bar.
 
 ### Upgrading from 0.3.0
 
@@ -20,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: code that builds a `GanttEventMap` object by hand, or a type that lists every key of it.
 - Fix: add the new key.
+
+**`GanttEventMap` has a new key: `hoverChange`.**
+
+- Who it reaches: code with an exhaustive `switch` or a mapped type over the keys of `GanttEventMap`.
+- Fix: handle the new key, or ignore it.
 
 ## [0.3.0] - 2026-11-24
 

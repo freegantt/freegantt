@@ -188,6 +188,7 @@ export type {
   GridColumnsChange,
   NavigationChange,
   SelectionChange,
+  HoverChange,
   CollapseChange,
   ThemeChange,
   ProposedDates,
