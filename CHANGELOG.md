@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ## [Unreleased]
 
+### Added
+
+- The new `moveAxis` Gantt option lets one bar drag change the row and the time.
+- `'single'` (the default) keeps the 0.3.0 axis lock.
+- `'both'` moves the bar to the row and the time under the pointer, as one undo step.
+- If `reorder` refuses any moved Entry, the whole drag moves in time only.
+- `moveAxis` changes live. The next bar drag reads the new value.
+- Under `'both'`, an `entryMove` can carry `place` and `shiftsTime: true` together.
+
 ## [0.3.0] - 2026-11-24
 
 This release is about **dense boards**: timelines where a row holds several bars side by side, where rows have different heights, and where each header cell carries its own meaning.

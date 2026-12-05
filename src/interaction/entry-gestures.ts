@@ -21,6 +21,7 @@ import type {
   EntryGesture,
   EntryGestureSession,
   EntryHit,
+  MoveAxis,
 } from '../view/index.js';
 
 export type { EntryGestureContext, EntryGesture, DraftOptions, EntryHit } from '../view/index.js';
@@ -99,11 +100,35 @@ export function attachEntryGestures(
    *  The rest of that drag then does nothing, and `move()` stops asking. */
   let sessionRefused = false;
 
-  /** A resize arms on its edge alone, so it reads no axis. A bar drag arms on `move` or `reorder`,
-   *  and the axis lock picks one: a row-axis drag asks `reorder`, a time-axis drag asks `move`. */
+  /** The gesture `session` armed on. A `'both'` drag may arm `reorder` when the Entry cannot move. */
+  let armedGesture: EntryGesture | undefined;
+
+  /** The move axis this bar drag started with. A change made mid-drag waits for the next grab. */
+  let grabbedMoveAxis: MoveAxis = 'single';
+
+  /** A resize arms on its edge alone, so it reads no axis. A bar drag arms on `move` or `reorder`.
+   *  Under `'single'` the axis lock picks one: a row-axis drag asks `reorder`, a time-axis drag asks
+   *  `move`. Under `'both'` every bar drag asks `move`. */
   function gestureFor(axis: DragAxis | undefined): EntryGesture {
     if (grabbedEdge !== undefined) return { kind: 'resize', edge: grabbedEdge };
+    if (grabbedMoveAxis === 'both') return { kind: 'move' };
     return axis === 'y' ? { kind: 'reorder' } : { kind: 'move' };
+  }
+
+  /** True when this drag writes dates: a resize, a `'both'` move, or a time-axis move. A `'both'`
+   *  drag that fell back to a reorder session (the Entry may not move) holds the dates still. */
+  function dragShiftsTime(axis: DragAxis | undefined): boolean {
+    if (grabbedEdge !== undefined) return true;
+    if (grabbedMoveAxis === 'both') return armedGesture?.kind !== 'reorder';
+    return axis !== 'y';
+  }
+
+  /** True when this drag reads the row under the pointer. A resize never does. A `'both'` drag
+   *  does only when its session may reorder. */
+  function dragReorders(axis: DragAxis | undefined): boolean {
+    if (grabbedEdge !== undefined) return false;
+    if (grabbedMoveAxis === 'both') return session?.reorders === true;
+    return axis === 'y';
   }
 
   /** #211/#212: a bar drag whose session arms on a bar the Selection does not already hold selects
@@ -121,16 +146,24 @@ export function attachEntryGestures(
 
   function armSession(axis: DragAxis | undefined): void {
     selectGrabbedBar();
-    session = ctx.session(grabbedId!, gestureFor(axis));
+    armedGesture = gestureFor(axis);
+    session = ctx.session(grabbedId!, armedGesture);
+    // A bar that may reorder but not move still drags in `'both'`: it changes the row alone.
+    if (session === undefined && armedGesture.kind === 'move' && grabbedMoveAxis === 'both') {
+      armedGesture = { kind: 'reorder' };
+      session = ctx.session(grabbedId!, armedGesture);
+    }
     sessionRefused = session === undefined;
   }
 
-  /** The last row-axis pointer reading, so a scroll step can preview again with no pointer move. */
+  /** The last pointer reading of a drag that reads rows, so a scroll step can preview again with no
+   *  pointer move. */
+  let lastDxPx = 0;
   let lastClientY = 0;
   let lastCursorX = 0;
 
-  function previewRowAxis(): void {
-    session?.preview(0, {
+  function previewAtLastPointer(): void {
+    session?.preview(lastDxPx, {
       suspendSnap: true,
       cursorX: lastCursorX,
       contentY: ctx.contentYAtClientY(lastClientY),
@@ -140,6 +173,7 @@ export function attachEntryGestures(
   function endGrab(): void {
     ctx.rowEdgeScroll.stop();
     session = undefined;
+    armedGesture = undefined;
     sessionRefused = false;
     grabbedId = undefined;
     grabbedEdge = undefined;
@@ -180,17 +214,17 @@ export function attachEntryGestures(
         if (session === undefined) return;
         const rect = pane.getBoundingClientRect();
         const offsetX = e.clientX - rect.left;
-        const rowAxisLocked = grabbedEdge === undefined && axis === 'y';
         const cursorX = ctx.contentXAtPaneOffset(offsetX);
-        if (!rowAxisLocked) {
-          session.preview(dxPx, { suspendSnap: true, cursorX });
+        if (!dragReorders(axis)) {
+          session.preview(dragShiftsTime(axis) ? dxPx : 0, { suspendSnap: true, cursorX });
           return;
         }
+        lastDxPx = dragShiftsTime(axis) ? dxPx : 0;
         lastClientY = e.clientY;
         lastCursorX = cursorX;
-        previewRowAxis();
-        // A row-axis drag held near the rows' edge scrolls them, so a drop can reach an off-screen row.
-        ctx.rowEdgeScroll.follow(e.clientY, previewRowAxis);
+        previewAtLastPointer();
+        // A drag held near the rows' edge scrolls them, so a drop can reach an off-screen row.
+        ctx.rowEdgeScroll.follow(e.clientY, previewAtLastPointer);
       },
       commit(e, dxPx, _dyPx, axis): void {
         // The committed value snaps to the preset's tick unit unless Alt held it off for fine
@@ -198,10 +232,9 @@ export function attachEntryGestures(
         // always previews raw. The row drop itself reads the same content-y move() already resolved,
         // so a drag that ends over row 3 commits into row 3 even where the pointer never fires
         // another move first.
-        const rowAxisLocked = grabbedEdge === undefined && axis === 'y';
-        void session?.commit(rowAxisLocked ? 0 : dxPx, {
+        void session?.commit(dragShiftsTime(axis) ? dxPx : 0, {
           ...(e.altKey ? { suspendSnap: true } : undefined),
-          ...(rowAxisLocked ? { contentY: ctx.contentYAtClientY(e.clientY) } : undefined),
+          ...(dragReorders(axis) ? { contentY: ctx.contentYAtClientY(e.clientY) } : undefined),
         });
         endGrab();
       },
@@ -270,6 +303,7 @@ export function attachEntryGestures(
       grabbedId = entry.id;
       grabbedEdge = undefined;
       grabbedBarId = bar.barId;
+      grabbedMoveAxis = ctx.moveAxis();
     } else {
       grabbedId = undefined;
       grabbedEdge = undefined;

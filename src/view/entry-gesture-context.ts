@@ -13,6 +13,12 @@ import type { RowEdgeScroll } from './row-edge-scroll.js';
  *  edge, or a grid row drag that reorders or re-parents the Entry and writes no date. */
 export type EntryGesture = { kind: 'move' } | { kind: 'resize'; edge: 'start' | 'end' } | { kind: 'reorder' };
 
+/** How a bar move drag reads the pointer. `'single'` (the default) holds a drag to the axis it
+ *  starts on: a vertical start changes only the row, a horizontal start changes only the time.
+ *  `'both'` changes the row and the time in one drag. An Entry that `reorder` refuses moves in
+ *  time only. */
+export type MoveAxis = 'single' | 'both';
+
 /** Alt suspends snapping for fine placement during a gesture — `entry-gestures.ts` reads
  *  `e.altKey` off the pointer event and passes it through here; only `GanttShell` knows how a
  *  preset's own `snap` setting resolves, so `interaction/` never resolves it itself. */
@@ -100,6 +106,8 @@ export interface ActivationForGestures {
  *  replace `entryIdFor`/`canSelect` (one capability resolution serves both selection and gesture
  *  checks, I14); `session` replaces `entriesForGesture`/`draftFor`/`commit`/`preview`. */
 export interface EntryGestureContext {
+  /** Read at each bar grab. A drag keeps the value it started with. */
+  moveAxis(): MoveAxis;
   /** Content-surface hit test — `RenderBackend.hitTest`, already client-relative (S1 D-D). */
   hitTest(at: ClientPoint): EntryHit | undefined;
   /** The entry under a bar id, or undefined once a stale bar id outlives its frame. */

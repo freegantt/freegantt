@@ -1555,6 +1555,8 @@ export class Gantt<TProps = unknown> {
     // (undocumented)
     get minGridWidth(): number;
     set minGridWidth(px: number);
+    get moveAxis(): MoveAxis;
+    set moveAxis(next: MoveAxis);
     // (undocumented)
     off<K extends keyof GanttEventMap>(name: K, handler: GanttEventHandler<K>): void;
     on<K extends keyof GanttEventMap>(name: K, handler: GanttEventHandler<K>): Disposer;
@@ -1708,6 +1710,7 @@ export interface GanttOptionsBase<TProps = unknown> {
     lanes?: LaneRule;
     locale?: Intl.LocalesArgument;
     minGridWidth?: number;
+    moveAxis?: MoveAxis;
     overscan?: Overscan;
     plugins?: readonly ChromePlugin[];
     pointerActivation?: PointerActivation;
@@ -2077,6 +2080,9 @@ export interface MountLayer {
     onResize(callback: () => void): Disposer;
     present(content: HTMLElement): Disposer;
 }
+
+// @public
+export type MoveAxis = 'single' | 'both';
 
 // @public
 export function moveEntryTo<TProps>(entry: StoredEntry<TProps>, start: Instant): EntryEdit;
