@@ -1,4 +1,5 @@
-// view/ — one question: which bar and which row is the pointer over?
+// view/ — two questions: which bar and which row does the hover ring paint, and which Entry
+// did the app last hear about? The two differ on touch and after a bar stops being drawn.
 //
 // The shell used to hold this state in its own fields. It moved here so the shell keeps only the
 // wiring, the same split `EntrySelection` made for the Selection.
@@ -16,7 +17,7 @@ export interface PointerHoverPorts {
   announce(from: EntryId | undefined, to: EntryId | undefined): void;
 }
 
-/** What the pointer is over. One instance per Gantt (I2). */
+/** What the pointer is over. One instance per Gantt. */
 export class PointerHover {
   #ports: PointerHoverPorts;
   #barId: BarId | undefined;
@@ -35,7 +36,7 @@ export class PointerHover {
   }
 
   /** The grid row under the pointer. Over the timeline pane only a bar is under the pointer, so
-   *  the row falls back to the hovered bar's own row. Asked once per repaint, never per move (I5). */
+   *  the row falls back to the hovered bar's own row. Asked once per repaint, never per move. */
   get rowId(): RowId | undefined {
     if (this.#rowId !== undefined) return this.#rowId;
     if (this.#barId === undefined) return undefined;
@@ -70,7 +71,7 @@ export class PointerHover {
     this.#ports.repaint();
   }
 
-  /** Announces only when the bar changed, so the Entry ids are built on a change alone (I5). */
+  /** Announces only when the bar changed, so the Entry ids are built on a change alone. */
   #report(next: BarId | undefined): void {
     if (this.#reportedBarId === next) return;
     const from = this.reportedEntryId;
