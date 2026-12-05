@@ -161,7 +161,11 @@ test('a drag held below the Gantt does not scroll the rows', async ({ page }) =>
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true });
 
-  test('a long press then a drag drops the item on a row', async ({ page }) => {
+  test('a long press then a drag drops the item on a row', async ({ page, browserName }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'raw touch events need CDP Input.dispatchTouchEvent, Chromium-only',
+    );
     await openPageWithOneItem(page);
     const cdp = await page.context().newCDPSession(page);
     const item = await boxOf(page.locator(ITEM).first());
