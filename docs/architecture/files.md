@@ -186,6 +186,7 @@ where they do something beyond re-export.
 | `view/plugin-registrations.ts` | `PluginRegistrations` | The five seams a plugin registers into — renderer, decoration, bar producer, kind default, grid column — each with the refresh it owes. |
 | `view/renderer-registry.ts` | `RendererRegistry` | Resolves which renderer paints one bar/cell/header/tooltip. Consumer config always wins over a plugin. |
 | `view/gantt-dom.ts` | `GanttDom, ContainerDom, DomTarget` | This Gantt's rendered DOM as a read surface: is this node mine, what is it, where is the element for this entry. |
+| `view/gantt-hit.ts` | `GanttHit, GanttHitPorts, hitAt, isEmptyTimeline` | What lies under one client point: the pane, the Row, the Instant, the Lane, and the Bar or Connector. `Gantt.hitTest` and `timelineActivate` both read it. |
 | `view/mount-layer.ts` | `MountLayer` | Where a plugin mounts and how it stays put. Overlay escapes the pane box; row layer travels with the rows. |
 | `view/row-details.ts` | `RowDetails` | Mounts, measures and places the content a plugin presents under a Row. Costs nothing while no Row detail is open. |
 | `view/row-layout-watch.ts` | `RowLayoutWatch` | Tells a plugin after a frame moved a row top or height. A scroll never does. |

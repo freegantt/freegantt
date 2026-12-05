@@ -85,6 +85,7 @@ function makeContext(overrides: ContextOverrides = {}): {
   previews: (EntryEdits | undefined)[];
   commits: [EntryGesture, EntryEdits][];
   activations: [EntryId, number, 'bar' | 'row'][];
+  timelineActivations: [number, number, 'click' | 'dblclick'][];
   edgeScroll: EdgeScrollLog;
 } {
   const {
@@ -101,6 +102,7 @@ function makeContext(overrides: ContextOverrides = {}): {
   const previews: (EntryEdits | undefined)[] = [];
   const commits: [EntryGesture, EntryEdits][] = [];
   const activations: [EntryId, number, 'bar' | 'row'][] = [];
+  const timelineActivations: [number, number, 'click' | 'dblclick'][] = [];
   const edgeScroll: EdgeScrollLog = { follows: [], stops: 0 };
 
   const ctx: EntryGestureContext = {
@@ -175,6 +177,9 @@ function makeContext(overrides: ContextOverrides = {}): {
       activateFromClick: (entry, detail, target) => {
         activations.push([entry.id, detail, target]);
       },
+      activateTimeline: (at, _event, cause) => {
+        timelineActivations.push([at.x, at.y, cause]);
+      },
     },
     // #434, #602: the fake mirrors `selection.selectableEntriesOf` above — a bar names its own
     // Entry, a row names the same-named Entry the fake's row ids stand for.
@@ -187,7 +192,7 @@ function makeContext(overrides: ContextOverrides = {}): {
     ...ctxOverrides,
   };
   Object.assign(ctx.selection, selectionOverrides);
-  return { ctx, proposals, previews, commits, activations, edgeScroll };
+  return { ctx, proposals, previews, commits, activations, timelineActivations, edgeScroll };
 }
 
 function mockPointerCapture(el: HTMLElement): void {
@@ -488,6 +493,246 @@ describe('attachEntryGestures — activation candidate lifetime (#434)', () => {
     container.dispatchEvent(click());
 
     expect(activations).toEqual([]);
+  });
+});
+
+// A clean click on empty timeline asks the shell to activate the timeline. The ask comes from a
+// `click` that reaches the window, so a plugin's `document` click listener runs first.
+describe('attachEntryGestures — timeline activation', () => {
+  const EMPTY_X = 99; // the fake hit test names a bar only for x in 0..2
+
+  function mounted(overrides: ContextOverrides = {}) {
+    const pane = document.createElement('div');
+    const rowLayer = document.createElement('div');
+    const container = document.createElement('div');
+    container.append(pane, rowLayer);
+    document.body.append(container);
+    const made = makeContext(overrides);
+    const gestures = attachEntryGestures(pane, rowLayer, container, made.ctx);
+    const clickOnPane = (detail = 1) =>
+      pane.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX: EMPTY_X }),
+      );
+    return {
+      ...made,
+      pane,
+      container,
+      clickOnPane,
+      cleanUp: () => {
+        gestures.detach();
+        container.remove();
+      },
+    };
+  }
+
+  it('a clean click on empty timeline asks to activate the timeline', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([[EMPTY_X, 0, 'click']]);
+    cleanUp();
+  });
+
+  it('a click that travels 4 px or more does not ask', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X + DRAG_THRESHOLD_PX));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+  });
+
+  it('a click that travels under 4 px still asks', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X + DRAG_THRESHOLD_PX - 1));
+    clickOnPane();
+
+    expect(timelineActivations).toHaveLength(1);
+    cleanUp();
+  });
+
+  it('a pan during the press counts as travel, even when the pointer stands still', () => {
+    let scrollX = 0;
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted({
+      contentXAtPaneOffset: (offsetX) => offsetX + scrollX,
+    });
+
+    pane.dispatchEvent(down(EMPTY_X));
+    scrollX = 40;
+    pane.dispatchEvent(up(EMPTY_X));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+  });
+
+  it('a click whose pointerdown hit a bar does not ask', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(up(EMPTY_X));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+  });
+
+  it('a bar drag release does not ask', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+    mockPointerCapture(pane);
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(DRAG_THRESHOLD_PX + 1));
+    pane.dispatchEvent(up(DRAG_THRESHOLD_PX + 5));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+  });
+
+  it('a pointercancel clears the candidate', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X));
+    pane.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+  });
+
+  it.each([{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }])(
+    'a click with a modifier does not ask (%o)',
+    (modifier) => {
+      const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+      pane.dispatchEvent(down(EMPTY_X, modifier));
+      pane.dispatchEvent(up(EMPTY_X, modifier));
+      clickOnPane();
+
+      expect(timelineActivations).toEqual([]);
+      cleanUp();
+    },
+  );
+
+  it('an Alt click still asks', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X, { altKey: true }));
+    pane.dispatchEvent(up(EMPTY_X, { altKey: true }));
+    clickOnPane();
+
+    expect(timelineActivations).toHaveLength(1);
+    cleanUp();
+  });
+
+  it('a right-click does not ask', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X, { button: 2 }));
+    pane.dispatchEvent(up(EMPTY_X, { button: 2 }));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+  });
+
+  it('it asks after a document click listener ran', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+    const order: string[] = [];
+    const onDocumentClick = () => order.push(`document saw ${timelineActivations.length} asks`);
+    document.addEventListener('click', onDocumentClick);
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X));
+    clickOnPane();
+
+    expect(order).toEqual(['document saw 0 asks']);
+    expect(timelineActivations).toHaveLength(1);
+    document.removeEventListener('click', onDocumentClick);
+    cleanUp();
+  });
+
+  it('a second click with no new press does not ask again', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X));
+    clickOnPane();
+    clickOnPane();
+
+    expect(timelineActivations).toHaveLength(1);
+    cleanUp();
+  });
+
+  it('a dblclick after a clean double press asks with cause dblclick', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    for (const detail of [1, 2]) {
+      pane.dispatchEvent(down(EMPTY_X));
+      pane.dispatchEvent(up(EMPTY_X));
+      clickOnPane(detail);
+    }
+    pane.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
+
+    expect(timelineActivations.map(([, , cause]) => cause)).toEqual(['click', 'click', 'dblclick']);
+    cleanUp();
+  });
+
+  it('a click outside the pane does not ask', () => {
+    const { pane, container, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X));
+    container.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+  });
+
+  it('a touch tap asks', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X, { pointerType: 'touch' }));
+    pane.dispatchEvent(up(EMPTY_X, { pointerType: 'touch' }));
+    clickOnPane();
+
+    expect(timelineActivations).toHaveLength(1);
+    cleanUp();
+  });
+
+  it('a touch long-press does not ask', () => {
+    vi.useFakeTimers();
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X, { pointerType: 'touch' }));
+    vi.advanceTimersByTime(ROW_REORDER_LONG_PRESS_MS + 1);
+    pane.dispatchEvent(up(EMPTY_X, { pointerType: 'touch' }));
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
+    cleanUp();
+    vi.useRealTimers();
+  });
+
+  it('detach stops asking', () => {
+    const { pane, clickOnPane, timelineActivations, cleanUp } = mounted();
+
+    pane.dispatchEvent(down(EMPTY_X));
+    pane.dispatchEvent(up(EMPTY_X));
+    cleanUp();
+    clickOnPane();
+
+    expect(timelineActivations).toEqual([]);
   });
 });
 

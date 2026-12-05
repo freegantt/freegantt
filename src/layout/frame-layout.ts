@@ -10,7 +10,8 @@ import type { FrameConnector } from './connectors/frame-connector.js';
 import type { GeometryFrame, LayoutInput } from './frame.js';
 import { FrameMemory } from './frame-memory.js';
 import type { RowHeightResolver } from './row-height.js';
-import type { LaneLayout } from './lane.js';
+import { laneAtY } from './lane.js';
+import type { FrameLane, LaneLayout } from './lane.js';
 import { DecorationRunner } from './decorations.js';
 import { ConnectorRouter } from './connectors/connector-router.js';
 import type { PlannedRow, RowSource, UnindexedRow } from './rows/row-source.js';
@@ -258,6 +259,22 @@ export class FrameLayout implements FrameLayoutView {
    * zone needs it to place its before/into/after thirds. */
   rowHeightAt(index: number): number {
     return this.#memory.heightOfRow(index);
+  }
+
+  /** The Lanes drawn in this row, in the coordinates of the content. None for a row without Lanes. */
+  lanesOfRow(index: number): readonly FrameLane[] {
+    return this.#memory.lanesOfRow(index, this.rowTop(index), this.rowHeightAt(index));
+  }
+
+  /** The row whose own band holds content `y`, and the Lane nearest `y` when the row has Lanes.
+   *  `undefined` above the first row, past the last row, and over a Row detail — `rowIndexAtY` clamps
+   *  instead, so this checks the band. */
+  rowAtY(y: number): { readonly rowId: RowId; readonly lane?: number } | undefined {
+    const index = this.rowIndexAtY(y);
+    const row = this.#plan[index];
+    if (row === undefined || y < 0 || y >= this.rowTop(index) + this.rowHeightAt(index)) return undefined;
+    const lane = laneAtY(this.lanesOfRow(index), y);
+    return { rowId: row.id, ...(lane !== undefined ? { lane } : {}) };
   }
 
   /** Where the Row detail of this row starts: the bottom of the row's own band, in the coordinates of

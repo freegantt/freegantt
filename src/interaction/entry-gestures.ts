@@ -9,10 +9,20 @@
 // `plans/s5-extensibility-and-editing/spec-211-gesture-units.md` §4. A gesture that never crosses the
 // threshold (a plain click) still resolves through `selectFromHit` on pointerup, unchanged; `mousedown`
 // itself still writes nothing — it exists only so a double-click cannot start a native text range.
+//
+// A timeline click asks the shell to activate the timeline. It never asks after a bar move or
+// resize, a pan, or a press that travelled 4 px or more. It never asks after a press that began on
+// a Bar, handle or port. It never asks after a Shift, Ctrl or Meta press, or a right or middle
+// press. It never asks after a touch long-press or a `pointercancel`.
 
 import type { Entry, EntryId, BarId } from '../model/index.js';
 import { entryIdOfBar } from '../model/index.js';
-import { createPointerGesture, isPrimaryButton } from './pointer-gesture.js';
+import {
+  createPointerGesture,
+  crossesDragThreshold,
+  isPrimaryButton,
+  LONG_PRESS_MS,
+} from './pointer-gesture.js';
 import type { DragAxis } from './pointer-gesture.js';
 import { createRowReorderDrag } from './row-reorder-drag.js';
 import type {
@@ -81,6 +91,17 @@ export function attachEntryGestures(
    *  (a drag release, `onPointerUp`'s own `drag.up(e)` early return) leaves this `undefined`, so the
    *  `click` a completed drag still dispatches confirms nothing. */
   let pendingActivation: { entry: Entry; target: 'bar' | 'row' } | undefined;
+
+  /** Where the primary press that may become a timeline click went down, in content space. Content
+   *  space counts a pan during the press as travel. Set only when the press missed every bar. */
+  let timelineClickFrom: { x: number; y: number } | undefined;
+  /** A press-and-release that travelled less than the drag threshold, with no Shift, Ctrl or Meta. The
+   *  `click` that follows it asks the shell to activate the timeline, and then clears this. */
+  let cleanTimelineClick = false;
+  /** The `click` that consumed a clean press was a double-click's second click, so its `dblclick`
+   *  may ask too. */
+  let cleanDoubleClick = false;
+  let longPressTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Set on pointerdown when the hit is a `move`-capable bar or a `resize`-capable handle; cleared
    *  once the pointer stream for that gesture ends (commit or cancel), never read past that point. */
@@ -281,6 +302,7 @@ export function attachEntryGestures(
     // never came: a `pointercancel`, a touch the browser turned into a scroll, or a `click` target
     // outside `container`.
     pendingActivation = undefined;
+    forgetTimelineClick();
     // #199/#205 (mouse path): a right-button pointerdown arms no gesture, so a right-click never
     // steals the pointer stream from a later primary-button drag.
     if (!isPrimaryButton(e)) return;
@@ -307,7 +329,46 @@ export function attachEntryGestures(
       grabbedEdge = undefined;
       grabbedBarId = undefined;
     }
+    if (bar === undefined) startTimelineClick(e);
     drag.down(e);
+  }
+
+  function contentPointOf(e: PointerEvent): { x: number; y: number } {
+    return {
+      x: ctx.contentXAtPaneOffset(e.clientX - pane.getBoundingClientRect().left),
+      y: ctx.contentYAtClientY(e.clientY),
+    };
+  }
+
+  function forgetTimelineClick(): void {
+    timelineClickFrom = undefined;
+    cleanTimelineClick = false;
+    cleanDoubleClick = false;
+    if (longPressTimer !== undefined) clearTimeout(longPressTimer);
+    longPressTimer = undefined;
+  }
+
+  /** A press on empty timeline may end as a click. A touch held past the long-press time is a
+   *  long-press, so it stops being a click candidate. */
+  function startTimelineClick(e: PointerEvent): void {
+    timelineClickFrom = contentPointOf(e);
+    if (e.pointerType === 'touch') {
+      longPressTimer = setTimeout(() => {
+        timelineClickFrom = undefined;
+      }, LONG_PRESS_MS);
+    }
+  }
+
+  /** Does this release end a clean click: little travel, no Shift, Ctrl or Meta? A clean click never
+   *  follows a drag, because the caller asks only after `drag.up` answered `false`. */
+  function endsCleanTimelineClick(e: PointerEvent): boolean {
+    const from = timelineClickFrom;
+    if (longPressTimer !== undefined) clearTimeout(longPressTimer);
+    longPressTimer = undefined;
+    timelineClickFrom = undefined;
+    if (from === undefined || !isPrimaryButton(e) || e.shiftKey || e.ctrlKey || e.metaKey) return false;
+    const to = contentPointOf(e);
+    return !crossesDragThreshold(to.x - from.x, to.y - from.y);
   }
 
   /** Pointer semantics shared by a timeline click and a grid-row click (bug hunt: "grid row
@@ -393,7 +454,11 @@ export function attachEntryGestures(
   }
 
   function onPointerUp(e: PointerEvent): void {
-    if (drag.up(e)) return; // was a drag — commit/cancel already ran inside pointer-gesture's callbacks
+    if (drag.up(e)) {
+      forgetTimelineClick();
+      return; // was a drag — commit/cancel already ran inside pointer-gesture's callbacks
+    }
+    cleanTimelineClick = endsCleanTimelineClick(e);
     // Every button reaches `selectFromHit`; the button and clearOnMiss checks live inside it.
     selectFromHit(e, ctx.hitTest({ x: e.clientX, y: e.clientY }), true);
   }
@@ -429,6 +494,27 @@ export function attachEntryGestures(
     pendingActivation = undefined;
     if (pending === undefined) return;
     ctx.activation.activateFromClick(pending.entry, e.detail, pending.target);
+  }
+
+  /** The timeline click the browser confirmed. It runs after the pointerup that cleared the Selection. */
+  function onWindowClick(e: MouseEvent): void {
+    const wasClean = cleanTimelineClick;
+    cleanTimelineClick = false;
+    cleanDoubleClick = false;
+    if (!wasClean || !isInsidePane(e)) return;
+    cleanDoubleClick = e.detail >= 2;
+    ctx.activation.activateTimeline({ x: e.clientX, y: e.clientY }, e, 'click');
+  }
+
+  function onWindowDoubleClick(e: MouseEvent): void {
+    const wasClean = cleanDoubleClick;
+    cleanDoubleClick = false;
+    if (!wasClean || !isInsidePane(e)) return;
+    ctx.activation.activateTimeline({ x: e.clientX, y: e.clientY }, e, 'dblclick');
+  }
+
+  function isInsidePane(e: Event): boolean {
+    return e.target instanceof Node && pane.contains(e.target);
   }
 
   /** `user-select: none` stops highlight *inside* the Gantt. A double-click still starts a native
@@ -474,6 +560,7 @@ export function attachEntryGestures(
     // #434: a cancelled pointer sequence sends no `click`, so a candidate `selectFromHit` named on
     // an earlier pointerup within this same sequence must not outlive it.
     pendingActivation = undefined;
+    forgetTimelineClick();
     drag.pointercancel(e);
   }
 
@@ -512,6 +599,11 @@ export function attachEntryGestures(
   container.addEventListener('mousedown', onMouseDown);
   container.addEventListener('selectstart', onSelectStart);
   container.addEventListener('click', onClick);
+  // Why on the window: a plugin's `onDomEvent('click')` listens on `document`, and its handler must
+  // run before the timeline click asks the shell to fire.
+  const window = container.ownerDocument.defaultView;
+  window?.addEventListener('click', onWindowClick);
+  window?.addEventListener('dblclick', onWindowDoubleClick);
 
   return {
     detach(): void {
@@ -533,6 +625,9 @@ export function attachEntryGestures(
       container.removeEventListener('mousedown', onMouseDown);
       container.removeEventListener('selectstart', onSelectStart);
       container.removeEventListener('click', onClick);
+      window?.removeEventListener('click', onWindowClick);
+      window?.removeEventListener('dblclick', onWindowDoubleClick);
+      forgetTimelineClick();
     },
   };
 }

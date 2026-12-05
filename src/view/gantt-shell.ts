@@ -64,6 +64,8 @@ import { RowDetails } from './row-details.js';
 import type { RowDetailsPorts } from './row-details.js';
 import { createDomBackend } from '../render/dom/index.js';
 import { readPixelProperty } from '../render/dom/pixel-property.js';
+import { hitAt, isEmptyTimeline } from './gantt-hit.js';
+import type { GanttHit, GanttHitOptions, GanttHitPorts } from './gantt-hit.js';
 import { PaneLayout } from './pane-layout.js';
 import type { Panes } from './pane-layout.js';
 import { resolveTheme } from './theme.js';
@@ -81,6 +83,7 @@ import { createFormatContext } from '../data/fields/format-field-value.js';
 import type {
   AsyncCancelableEvent,
   EntryActivate,
+  TimelineActivate,
   GanttEventHandler,
   GanttEventMap,
   GanttEvents,
@@ -125,6 +128,7 @@ import {
   spansTime,
 } from '../model/index.js';
 import type {
+  ClientPoint,
   Dataset,
   Disposer,
   Entry,
@@ -1486,7 +1490,11 @@ export class GanttShell {
   #entryGestureContext(): EntryGestureContext {
     return {
       moveAxis: () => this.#moveAxis,
-      hitTest: (at) => this.#backend.hitTest(at) ?? undefined,
+      hitTest: (at) => {
+        const hit = this.#backend.hitTest(at);
+        // A connector is no Entry hit: selection and hover keep reading it as empty space.
+        return hit === null || hit.kind === 'connector' ? undefined : hit;
+      },
       entryFor: (barId) => this.#entryFor(barId),
       can: (capability, entry, edge) => this.#capabilities.can(capability, entry, edge),
       // #230 round 4: `interaction/` asks one collaborator, not four. `EntrySelection` answers all of it
@@ -1501,25 +1509,64 @@ export class GanttShell {
       // }` names no selectable Entry there but still names an activation subject here.
       activation: {
         activateFromClick: (entry, detail, target) => this.#activateFromClick(entry, detail, target),
+        activateTimeline: (at, event, cause) => this.#activateTimeline(at, event.detail, cause),
       },
       subjectEntryOf: (hit) => this.#subjectEntryOf(hit),
       setHovered: (barId, pointerType) => this.#pointerHover.setBar(barId, pointerType),
       setHoveredRow: (rowId) => this.#pointerHover.setRow(rowId),
       contentXAtPaneOffset: (offsetX) => offsetX + this.#viewport.scroll.x.state.position,
-      // The sticky header sits in flow ahead of the rows (`view/styles.ts`'s `.fg-header`), so a
-      // pane-relative offset counts it. A row's own content-y (what `rowTop`/`rowIndexAtY` index)
-      // does not — subtract it here, once, so a caller never re-derives the header's height by hand.
-      // The timeline pane's top stands in for both panes'. The grid pane shares its top and its
-      // header height (`measureHeaderHeight`). So one client-y reading needs no pane argument.
-      contentYAtClientY: (clientY) =>
-        clientY -
-        this.#paneLayout.timelineTop() +
-        this.#viewport.scroll.y.state.position -
-        this.#paneLayout.measureHeaderHeight(),
+      contentYAtClientY: (clientY) => this.#contentYAtClientY(clientY),
       rowEdgeScroll: this.#rowEdgeScroll,
       session: (grabbed, gesture) => this.#gesturePipeline.session(grabbed, gesture),
       discardHeldGesture: () => this.#gesturePipeline.discardHeldGesture(),
     };
+  }
+
+  /** The sticky header sits in flow ahead of the rows (`view/styles.ts`'s `.fg-header`), so a
+   *  pane-relative offset counts it. A row's own content-y (what `rowTop`/`rowIndexAtY` index) does
+   *  not — subtract it here, once, so a caller never re-derives the header's height by hand. The
+   *  timeline pane's top stands in for both panes'. The grid pane shares its top and its header
+   *  height (`measureHeaderHeight`). So one client-y reading needs no pane argument. */
+  #contentYAtClientY(clientY: number): number {
+    return (
+      clientY -
+      this.#paneLayout.timelineTop() +
+      this.#viewport.scroll.y.state.position -
+      this.#paneLayout.measureHeaderHeight()
+    );
+  }
+
+  #contentXAtClientX(clientX: number): number {
+    return clientX - this.#paneLayout.paneBounds().timeline.left + this.#viewport.scroll.x.state.position;
+  }
+
+  #hitPorts?: GanttHitPorts;
+
+  /** The questions `hitAt` asks this shell, built once. */
+  #hitPortsOf(): GanttHitPorts {
+    this.#hitPorts ??= {
+      paneUnder: (at) => {
+        const element = this.#container.ownerDocument.elementFromPoint(at.x, at.y);
+        return element === null ? undefined : this.#paneLayout.paneOf(element);
+      },
+      paneBoxHolds: (pane, at) => this.#paneLayout.paneBoxHolds(pane, at),
+      contentXAtClientX: (clientX) => this.#contentXAtClientX(clientX),
+      contentYAtClientY: (clientY) => this.#contentYAtClientY(clientY),
+      rowAtY: (y) => this.#layout.rowAtY(y),
+      instantForX: (x) => this.#viewport.timeScale.instantForX(x),
+      backendHit: (at) => this.#backend.hitTest(at),
+    };
+    return this.#hitPorts;
+  }
+
+  /** What lies under this client point, in either pane. `undefined` after `destroy()`. Public
+   *  `Gantt.hitTest` is this call with the strict pane check. */
+  #hitAt(at: ClientPoint, options?: GanttHitOptions): GanttHit | undefined {
+    return this.#destroyed ? undefined : hitAt(at, this.#hitPortsOf(), options);
+  }
+
+  hitTest(at: ClientPoint): GanttHit | undefined {
+    return this.#hitAt(at);
   }
 
   /** Which double-click on this container activates an Entry? */
@@ -2885,6 +2932,22 @@ export class GanttShell {
   #activateFromClick(entry: Entry, detail: number, target: 'bar' | 'row'): void {
     if (this.#pointerActivation !== 'click' || detail >= 2) return;
     this.#activateEntry(entry, 'click', target);
+  }
+
+  /** Fires `timelineActivate` for a clean click on empty timeline. The same `pointerActivation`
+   *  gate as `#activateFromClick` picks which gesture counts. The shape of "empty" lives in
+   *  `isEmptyTimeline`, the one rule `hitTest` shares. */
+  #activateTimeline(at: ClientPoint, clickCount: number, cause: TimelineActivate['cause']): void {
+    // A double-click's second `click` is already covered by the first click's own activation.
+    if (this.#pointerActivation !== cause || (cause === 'click' && clickCount >= 2)) return;
+    const hit = this.#hitAt(at);
+    if (!isEmptyTimeline(hit)) return;
+    this.#emit('timelineActivate', {
+      rowId: hit.rowId,
+      instant: hit.instant,
+      ...(hit.lane === undefined ? {} : { lane: hit.lane }),
+      cause,
+    });
   }
 
   /** #434, I14: the row, bar, or grid cell real keyboard focus sits on right now, and its own

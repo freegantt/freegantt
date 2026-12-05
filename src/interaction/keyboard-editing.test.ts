@@ -87,6 +87,7 @@ function makeContext(
     // satisfy the interface, the same reason `selection.selectableEntriesOf` above is inert here.
     activation: {
       activateFromClick: () => {},
+      activateTimeline: () => {},
     },
     subjectEntryOf: () => undefined,
     session: (grabbed, gesture): EntryGestureSession | undefined => {

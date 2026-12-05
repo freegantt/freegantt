@@ -758,3 +758,52 @@ describe('FrameLayout Row details', () => {
     expect(layout.heightIndexRevision).toBe(before + 1);
   });
 });
+
+describe('FrameLayout.rowAtY', () => {
+  const entries = entryDoubles([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+
+  it('names the row whose band holds y', () => {
+    const layout = new FrameLayout();
+    layout.computeFrame(input({ entries }));
+
+    expect(layout.rowAtY(0)).toEqual({ rowId: layout.rowIdForEntry(entryId('a')) });
+    expect(layout.rowAtY(40)).toEqual({ rowId: layout.rowIdForEntry(entryId('b')) });
+    expect(layout.rowAtY(95)).toEqual({ rowId: layout.rowIdForEntry(entryId('c')) });
+  });
+
+  it('answers nothing above the first row and past the last row', () => {
+    const layout = new FrameLayout();
+    layout.computeFrame(input({ entries }));
+
+    expect(layout.rowAtY(-1)).toBeUndefined();
+    expect(layout.rowAtY(96)).toBeUndefined();
+    expect(new FrameLayout().rowAtY(0)).toBeUndefined();
+  });
+
+  it('answers nothing over a Row detail', () => {
+    const layout = new FrameLayout();
+    layout.computeFrame(input({ entries, rowDetailHeights: new Map([[rowId('b'), 100]]) }));
+
+    expect(layout.rowAtY(63)).toEqual({ rowId: layout.rowIdForEntry(entryId('b')) });
+    expect(layout.rowAtY(64)).toBeUndefined();
+    expect(layout.rowAtY(163)).toBeUndefined();
+    expect(layout.rowAtY(164)).toEqual({ rowId: layout.rowIdForEntry(entryId('c')) });
+  });
+
+  it('names the Lane in a Row with Lanes', () => {
+    const layout = new FrameLayout();
+    layout.computeFrame(
+      input({
+        entries,
+        lanes: {
+          rule: { laneCount: () => 2, laneOf: () => 0 },
+          geometry: { heightPx: 30, gapPx: 6, paddingPx: 10 },
+        },
+      }),
+    );
+
+    expect(layout.rowAtY(20)?.lane).toBe(0);
+    expect(layout.rowAtY(60)?.lane).toBe(1);
+    expect(layout.rowAtY(86 + 20)?.lane).toBe(0);
+  });
+});

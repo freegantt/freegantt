@@ -16,6 +16,7 @@ import type {
   GridColumn,
   Instant,
   Refusable,
+  RowId,
   TargetKind,
   TimeSpan,
   TreePlace,
@@ -89,6 +90,20 @@ export interface EntryActivate {
   readonly entry: Entry;
   readonly cause: 'click' | 'key' | 'dblclick';
   readonly target: TargetKind;
+}
+
+/** What a plain click, or an opt-in double-click, on empty timeline space fires. It writes nothing,
+ *  so the app adds its own Entry. Empty timeline is the timeline pane over a Row, with no Bar,
+ *  resize handle, connector port or Connector at the point. */
+export interface TimelineActivate {
+  readonly rowId: RowId;
+  /** The exact Instant under the pointer, with no snap. Use `dataset.time.startOf(instant, 'day')`
+   *  to find the day it falls in. */
+  readonly instant: Instant;
+  /** The Lane nearest the pointer. Absent when the Row holds no Lanes. */
+  readonly lane?: number;
+  /** The word `EntryActivate.cause` uses: which gesture `pointerActivation` asked for. */
+  readonly cause: 'click' | 'dblclick';
 }
 
 /** One Viewport Batch completed. Chrome re-reads these, or reads the live Gantt getters.
@@ -250,6 +265,10 @@ export interface GanttEventMap {
    *  Selection and of `capabilities.select` (I14). Mutates nothing, so there is no `before*` pair,
    *  the same reason `navigationChange`/`themeChange` have none. */
   entryActivate: EntryActivate;
+  /** A click on empty timeline space: no Bar, handle, port or Connector there. It fires after the
+   *  click has cleared the Selection. A click that a handler stops from propagating does not fire
+   *  it. Writes nothing, so it has no `before*` pair — the same reason `entryActivate` has none. */
+  timelineActivate: TimelineActivate;
   /** A connect drag dropped on a bar edge of another Entry. Sync or async veto: returning `false`,
    *  or a Promise that settles `false`, joins nothing. A returned Promise holds the preview line
    *  until it settles. Fires only while a plugin registers a connect handler with

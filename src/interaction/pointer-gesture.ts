@@ -10,7 +10,7 @@
 /** A mouse/pen drag arms once movement crosses `DRAG_THRESHOLD_PX`; a touch drag arms only after
  *  `LONG_PRESS_MS` holds still, so a finger can still scroll a dense chart. */
 const DRAG_THRESHOLD_PX = 4;
-const LONG_PRESS_MS = 400;
+export const LONG_PRESS_MS = 400;
 
 /** Which screen direction a drag committed to at the moment it armed — the larger of `|dx|` and
  *  `|dy|` at that instant wins, a tie picking `'x'`. Decided once and held for the rest of the
@@ -22,6 +22,11 @@ export type DragAxis = 'x' | 'y';
 
 function axisFor(dxPx: number, dyPx: number): DragAxis {
   return Math.abs(dyPx) > Math.abs(dxPx) ? 'y' : 'x';
+}
+
+/** Did a pointer travel far enough to be a drag, not a click? Distance in px, any direction. */
+export function crossesDragThreshold(dxPx: number, dyPx: number): boolean {
+  return Math.hypot(dxPx, dyPx) >= DRAG_THRESHOLD_PX;
 }
 
 /** Is this button event the primary (left-click, touch, pen) one? A right-click and a middle-click
@@ -143,8 +148,8 @@ export function createPointerGesture(
       const dyPx = e.clientY - originY;
       if (!armed) {
         if (e.pointerType === 'touch') return; // waits for the long-press timer instead
-        const travelPx = arm2D ? Math.hypot(dxPx, dyPx) : Math.abs(dxPx);
-        if (travelPx < DRAG_THRESHOLD_PX) return;
+        const crossed = arm2D ? crossesDragThreshold(dxPx, dyPx) : Math.abs(dxPx) >= DRAG_THRESHOLD_PX;
+        if (!crossed) return;
         if (!arm(e, e)) {
           reset();
           return;
