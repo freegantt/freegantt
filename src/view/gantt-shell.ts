@@ -1061,6 +1061,10 @@ export class GanttShell {
     this.#pointerHover = new PointerHover({
       rowIdForEntry: (id) => this.#layout.rowIdForEntry(id),
       repaint: () => this.#refreshAffordances(),
+      // No handler, no payload: the hover path allocates nothing.
+      announce: (from, to) => {
+        if (this.#events.hasHandler('hoverChange')) this.#emit('hoverChange', { from, to });
+      },
     });
     this.#entrySelection = new EntrySelection(this.#entrySelectionPorts());
     this.#treeCollapse = new TreeCollapse(this.#treeCollapseContext());
@@ -1486,7 +1490,7 @@ export class GanttShell {
         activateFromClick: (entry, detail, target) => this.#activateFromClick(entry, detail, target),
       },
       subjectEntryOf: (hit) => this.#subjectEntryOf(hit),
-      setHovered: (barId) => this.#pointerHover.setBar(barId),
+      setHovered: (barId, pointerType) => this.#pointerHover.setBar(barId, pointerType),
       setHoveredRow: (rowId) => this.#pointerHover.setRow(rowId),
       contentXAtPaneOffset: (offsetX) => offsetX + this.#viewport.scroll.x.state.position,
       // The sticky header sits in flow ahead of the rows (`view/styles.ts`'s `.fg-header`), so a
@@ -1992,6 +1996,11 @@ export class GanttShell {
    *  So no two of them can disagree about what is selected. */
   get selectedEntryIds(): readonly EntryId[] {
     return this.#entrySelection.entryIds;
+  }
+
+  /** The Entry whose bar a mouse or pen is over, or `undefined`. */
+  get hoveredEntryId(): EntryId | undefined {
+    return this.#pointerHover.reportedEntryId;
   }
 
   get variants(): readonly EntryVariant[] {
@@ -3538,6 +3547,7 @@ export class GanttShell {
     });
     this.#lastBarById.clear();
     for (const bar of frame.bars) this.#lastBarById.set(bar.id, bar);
+    this.#pointerHover.forgetUndrawnBar((id) => this.#lastBarById.has(id));
     // The grid pane's spacer mirrors the header's own band count. So both panes resolve
     // their header height from the same `--fg-band-height` expression, and cannot drift.
     // A changed band stack is a changed header height, and the rows' viewport is the pane box minus

@@ -505,7 +505,7 @@ point only. `docs/06-plugin-authoring.md` has the full contract.
 
 ## Events
 
-Gantt events (`entryMove`, `selectionChange`, `collapseChange`, `navigationChange`, …) fire on the
+Gantt events (`entryMove`, `selectionChange`, `hoverChange`, `collapseChange`, `navigationChange`, …) fire on the
 `Gantt`. Data events (`change`, `beforeChange`) fire on the `Dataset`. Every mutating interaction has
 a cancelable `before*` pair where veto applies.
 

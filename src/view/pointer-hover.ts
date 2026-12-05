@@ -12,6 +12,8 @@ export interface PointerHoverPorts {
   rowIdForEntry(id: EntryId): RowId | undefined;
   /** Repaints the hover ring and the gesture affordances that follow it. */
   repaint(): void;
+  /** Tells the app the hovered Entry moved. */
+  announce(from: EntryId | undefined, to: EntryId | undefined): void;
 }
 
 /** What the pointer is over. One instance per Gantt (I2). */
@@ -19,6 +21,9 @@ export class PointerHover {
   #ports: PointerHoverPorts;
   #barId: BarId | undefined;
   #rowId: RowId | undefined;
+  /** The bar the app was told about. It differs from `#barId` when a touch moved the paint, and
+   *  when the frame stopped drawing the bar. */
+  #reportedBarId: BarId | undefined;
 
   constructor(ports: PointerHoverPorts) {
     this.#ports = ports;
@@ -37,15 +42,40 @@ export class PointerHover {
     return this.#ports.rowIdForEntry(entryIdOfBar(this.#barId));
   }
 
-  setBar(next: BarId | undefined): void {
-    if (this.#barId === next) return;
-    this.#barId = next;
-    this.#ports.repaint();
+  /** The Entry the app was told the pointer is over. */
+  get reportedEntryId(): EntryId | undefined {
+    return this.#reportedBarId === undefined ? undefined : entryIdOfBar(this.#reportedBarId);
+  }
+
+  /** `pointerType` is the pointer event's own. A touch paints hover but never reports it. */
+  setBar(next: BarId | undefined, pointerType: string): void {
+    if (this.#barId !== next) {
+      this.#barId = next;
+      this.#ports.repaint();
+    }
+    // A touch has no hover; a tap selects, and selectionChange tells the app.
+    this.#report(pointerType === 'touch' ? undefined : next);
+  }
+
+  /** Clears the reported hover once a frame no longer draws its bar. The paint stays: the next
+   *  pointer move owns it. */
+  forgetUndrawnBar(isDrawn: (id: BarId) => boolean): void {
+    if (this.#reportedBarId === undefined || isDrawn(this.#reportedBarId)) return;
+    this.#report(undefined);
   }
 
   setRow(next: RowId | undefined): void {
     if (this.#rowId === next) return;
     this.#rowId = next;
     this.#ports.repaint();
+  }
+
+  /** Announces only when the bar changed, so the Entry ids are built on a change alone (I5). */
+  #report(next: BarId | undefined): void {
+    if (this.#reportedBarId === next) return;
+    const from = this.reportedEntryId;
+    this.#reportedBarId = next;
+    const to = this.reportedEntryId;
+    if (from !== to) this.#ports.announce(from, to);
   }
 }

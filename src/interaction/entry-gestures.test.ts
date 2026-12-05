@@ -1008,6 +1008,21 @@ describe('attachEntryGestures — hover (S3.2)', () => {
     expect(hovered).toEqual([barId(B), undefined, undefined]);
   });
 
+  it("reports the event's pointerType with each hover", () => {
+    const pane = document.createElement('div');
+    const container = document.createElement('div');
+    const rowLayer = document.createElement('div');
+    const types: string[] = [];
+    const { ctx } = makeContext({ setHovered: (_id, pointerType) => types.push(pointerType) });
+    attachEntryGestures(pane, rowLayer, container, ctx);
+
+    pane.dispatchEvent(move(1, { pointerType: 'mouse' }));
+    pane.dispatchEvent(move(1, { pointerType: 'touch' }));
+    pane.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'pen' }));
+
+    expect(types).toEqual(['mouse', 'touch', 'pen']);
+  });
+
   it('detach() stops reporting hover', () => {
     const pane = document.createElement('div');
     const container = document.createElement('div');

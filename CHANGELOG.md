@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ## [Unreleased]
 
+### Added
+
+- `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
+
+### Upgrading from 0.3.0
+
+#### Low impact
+
+**`GanttEventMap` has a new key: `hoverChange`.**
+
+- Who it reaches: code with an exhaustive `switch` or a mapped type over the keys of `GanttEventMap`.
+- Fix: handle the new key, or ignore it.
+
 ## [0.3.0] - 2026-11-24
 
 This release is about **dense boards**: timelines where a row holds several bars side by side, where rows have different heights, and where each header cell carries its own meaning.
