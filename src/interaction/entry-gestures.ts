@@ -194,12 +194,10 @@ export function attachEntryGestures(
       // the row under the pointer, not how far it moved. `elementFromPoint` would read the bar itself, since the bar tracks the
       // pointer during the drag.
       //
-      // #425 axis lock: the owner's ruling ("if you start dragging vertically it only allows
-      // vertical, and vice versa") only bears on a move gesture — a resize already reads nothing
-      // but its own edge's horizontal travel, so `grabbedEdge` (set only for a resize) opts it out.
-      // A row-axis move zeroes `dxPx` (the bar's dates hold still) and omits `contentY` when the
-      // axis is time instead (`options.contentY === undefined` is `dropFor`'s own "no row drop" read,
-      // `view/gesture-pipeline.ts`).
+      // Axis rule for a move drag. A resize reads only its own edge's horizontal travel, so it
+      // ignores the axis. With `moveAxis: 'single'`, a row-axis move zeroes `dxPx` and a time-axis
+      // move omits `contentY`. With `'both'`, `dragShiftsTime` and `dragReorders` send both values
+      // whenever the session may reorder.
       move(e, dxPx, dyPx, axis): void {
         // The live preview always tracks the pointer at full resolution (never quantized to a snap
         // unit) so the grabbed spot on the bar never drifts from the cursor mid-drag. Snapping still

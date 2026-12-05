@@ -15,8 +15,8 @@ export type EntryGesture = { kind: 'move' } | { kind: 'resize'; edge: 'start' | 
 
 /** How a bar move drag reads the pointer. `'single'` (the default) holds a drag to the axis it
  *  starts on: a vertical start changes only the row, a horizontal start changes only the time.
- *  `'both'` changes the row and the time in one drag. An Entry that `reorder` refuses moves in
- *  time only. */
+ *  `'both'` changes the row and the time in one drag. If `reorder` refuses one moved Entry, the
+ *  whole drag moves in time only. */
 export type MoveAxis = 'single' | 'both';
 
 /** Alt suspends snapping for fine placement during a gesture — `entry-gestures.ts` reads

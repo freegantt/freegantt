@@ -126,10 +126,13 @@ describe('moveAxis', () => {
 
   it('follows an assigned capabilities object at the next drag with no re-mount', async () => {
     const { container, dataset, gantt, moves } = mount({ moveAxis: 'both' });
+    const before = dataset.entries.get('a')!.read('start');
     gantt.capabilities = { reorder: false };
 
     await dragBarTo(container, 120, 90);
 
+    expect(moves.at(-1)?.shiftsTime).toBe(true);
+    expect(dataset.entries.get('a')!.read('start')).not.toBe(before);
     expect(moves.at(-1)?.place).toBeUndefined();
     expect(dataset.entries.get('a')!.read('parentId')).toBe('p1');
     gantt.destroy();

@@ -318,7 +318,6 @@ export class GesturePipeline {
         (gesture.kind === 'move' && bars.every((bar) => this.#deps.canGesture('reorder', bar.id)));
       return reordersAnswer;
     };
-    // `movedTopMost` and `sourceRowIndex` are read only when a drop resolves, so they wait for it.
     const movedTopMost = gesture.kind === 'resize' ? [] : this.#movedTopMost(anchor.id, bars);
     let sourceRowIndex = gesture.kind === 'resize' ? -1 : this.#deps.rowIndexForEntry(anchor.id);
     // #425: the last resolved zone for this drag, so `rowDropZoneAt`'s hysteresis measures against

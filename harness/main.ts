@@ -433,7 +433,7 @@ gantt.on('entryMove', (move) => {
       `moved ${move.entry} under ${move.place.parentId ?? 'the root'} at ${move.place.siblingIndex}`,
     );
   }
-  if (move.place !== undefined && move.shiftsTime) {
+  if (move.shiftsTime) {
     prependLogLine(log, `moved ${move.entry} to start ${move.start.toString()}`);
   }
 });

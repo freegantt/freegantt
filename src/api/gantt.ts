@@ -240,7 +240,7 @@ export interface GanttOptionsBase<TProps = unknown> {
    *  (the same editable-cell-wins precedence `Enter` already gives the editor). */
   pointerActivation?: PointerActivation;
   /** Live. Default `'single'`: a bar drag changes the row or the time, whichever way it starts.
-   *  With `'both'`, one drag changes both and commits one undo step. An `entryMove` then carries
+   *  With `'both'`, one drag changes both and commits one undo step. An `entryMove` then can carry
    *  `place` and `shiftsTime: true` together. If `reorder` refuses any moved Entry, the whole drag
    *  moves in time only. The next drag reads a new value. A drag under way keeps its own. */
   moveAxis?: MoveAxis;

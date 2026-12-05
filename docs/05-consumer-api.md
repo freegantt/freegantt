@@ -212,11 +212,10 @@ import { Gantt, Dataset } from 'freegantt';
 
 const dataset = new Dataset({ timeZone: 'UTC', entries: [] });
 const board = new Gantt({ container: '#board', dataset, moveAxis: 'both' });
-// In this grouping, a row change has no meaning. The bar keeps its row and still moves in time.
-board.setCapabilityRule('reorder', false);
+// A drag that changes the row also changes the time. Each change has its own check.
 board.on('entryMove', (move) => {
-  if (move.place !== undefined) assignCrew(move.entries[0], move.place.parentId);
-  if (move.shiftsTime) reschedule(move.entries[0], move.start, move.end);
+  if (move.place !== undefined) assignCrew(move.entry, move.place.parentId);
+  if (move.shiftsTime) reschedule(move.entry, move.start, move.end);
 });
 ```
 

@@ -1478,6 +1478,9 @@ describe('a vertical drag moves a bar to another row (#425)', () => {
       const session = pipeline.session(entryId('a'), { kind: 'move' })!;
 
       session.preview(50, { contentY: 200 });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(appliedRowDrops).not.toHaveLength(0);
+      expect(appliedRowDrops.every((drop) => drop === undefined)).toBe(true);
       await session.commit(50, { contentY: 200 });
 
       const move = emitted[1]![1] as EntryMove;
@@ -1486,7 +1489,6 @@ describe('a vertical drag moves a bar to another row (#425)', () => {
       const edit = written[0]!.get(entryId('a'))!;
       expect(edit.parentId).toBeUndefined();
       expect(edit.siblingIndex).toBeUndefined();
-      expect(appliedRowDrops.every((drop) => drop === undefined)).toBe(true);
     });
 
     it('a move session asks reorder once and keeps the answer, so a rule change waits for the next session', async () => {
@@ -1506,7 +1508,7 @@ describe('a vertical drag moves a bar to another row (#425)', () => {
     });
 
     it('a move session of several Entries drops on rows only when every moved Entry may reorder', async () => {
-      const { deps, emitted } = withTree({
+      const { deps, emitted, appliedRowDrops } = withTree({
         rowDropZoneAt: () => intoP2(),
         selectedEntryIds: () => [entryId('a'), entryId('b')],
         canGesture: (capability, id) => capability !== 'reorder' || id !== entryId('b'),
@@ -1515,6 +1517,10 @@ describe('a vertical drag moves a bar to another row (#425)', () => {
       const session = pipeline.session(entryId('a'), { kind: 'move' })!;
 
       expect(session.reorders).toBe(false);
+      session.preview(50, { contentY: 200 });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(appliedRowDrops).not.toHaveLength(0);
+      expect(appliedRowDrops.every((drop) => drop === undefined)).toBe(true);
       await session.commit(50, { contentY: 200 });
 
       const move = emitted[1]![1] as EntryMove;

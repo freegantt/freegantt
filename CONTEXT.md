@@ -782,7 +782,7 @@ _Avoid_: diagonal drag (a `'both'` drag is a **Move axis** setting, not a gestur
 **Move axis**:
 The Gantt option `moveAxis`: whether a bar move drag holds to one **Drag axis** (`'single'`, the
 default) or reads both axes at once (`'both'`). A `'both'` drag moves the bar to another row and
-another time in one transaction and one undo step, and its `entryMove` carries `place` and
+another time in one transaction and one undo step, and its `entryMove` can carry `place` and
 `shiftsTime: true` together. It asks **Reorder** for every moved Entry when it arms. One refusal
 makes the whole drag time-only, and the row never previews. The option is live: the next bar grab
 reads the new value, and a drag under way keeps its own. It does not affect a grid row drag.
