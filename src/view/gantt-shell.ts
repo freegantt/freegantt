@@ -25,6 +25,7 @@ import type {
   ResolvedTodayHighlight,
   RowHeight,
   LaneRule,
+  DragLabelResolver,
   HeaderTickRenderer,
   Overscan,
   PresetRef,
@@ -398,6 +399,8 @@ export interface GanttShellOptions {
   pointerActivation?: PointerActivation;
   /** Live. See `Gantt`'s `moveAxis` option. */
   moveAxis?: MoveAxis;
+  /** Live. See `Gantt`'s `dragLabel` option. */
+  dragLabel?: DragLabelResolver;
   /** Live. What a drag snaps to on this Gantt, over the showing preset's own `snap`.
    *  Omitted, the preset decides. */
   snap?: SnapSetting;
@@ -687,6 +690,8 @@ export class GanttShell {
   #pointerActivation: PointerActivation = 'click';
   /** How a bar move drag reads the pointer. Each bar grab reads it again. */
   #moveAxis: MoveAxis = 'single';
+  /** The app's Cursor line text. It changes no paint on its own, so it is a plain field. */
+  #dragLabel: DragLabelResolver | undefined;
   #convenienceChords: ConvenienceChords = {};
   #resolvedConvenienceChords = resolveConvenienceChords(undefined);
   #capabilities!: ResolvedCapabilities;
@@ -1364,6 +1369,7 @@ export class GanttShell {
     this.#resolvedViewportGestures = resolveViewportGestures(this.#viewportGestures);
     this.#pointerActivation = options.pointerActivation ?? 'click';
     this.#moveAxis = options.moveAxis ?? 'single';
+    this.#dragLabel = options.dragLabel;
     this.#convenienceChords = options.convenienceChords ?? {};
     this.#resolvedConvenienceChords = resolveConvenienceChords(this.#convenienceChords);
     this.#capabilities = this.#resolveCapabilities();
@@ -1424,6 +1430,7 @@ export class GanttShell {
       ...(this.#options.rolledUpEditsFor ? { rolledUpEditsFor: this.#options.rolledUpEditsFor } : {}),
       committedEntriesById: () => this.#options.dataset.entries.storedValues,
       locale: () => this.#frameSettings.effectiveLocale,
+      dragLabel: () => this.#dragLabel,
       applyGestureState: (preview, pendingBarIds, cursor, rowDrop) => {
         setOptional(this.#interactionState, 'preview', preview);
         this.#previewDatasetRevision = this.#options.dataset.datasetRevision;
@@ -2257,6 +2264,15 @@ export class GanttShell {
   /** Live: the next bar grab reads the new value. A drag under way keeps its own. */
   set moveAxis(next: MoveAxis) {
     this.#moveAxis = next;
+  }
+
+  get dragLabel(): DragLabelResolver | undefined {
+    return this.#dragLabel;
+  }
+
+  /** Live: the next painted frame of a drag reads it. A drag under way picks it up. */
+  set dragLabel(next: DragLabelResolver | undefined) {
+    this.#dragLabel = next;
   }
 
   get convenienceChords(): ConvenienceChords {

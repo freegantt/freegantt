@@ -219,6 +219,31 @@ board.on('entryMove', (move) => {
 });
 ```
 
+### Show your own text in the Cursor line label
+
+During a bar drag or a resize, a label sits on the Cursor line. It shows the snapped date under the
+pointer. Set `dragLabel` to show your own text. The function runs once per painted frame. The context
+holds the grabbed `entry`, its `start` and `end` with `gantt.snap` applied, and the `kind` of drag.
+An Alt release writes the unsnapped dates. A resize adds the `edge`. A drop on another row adds the
+tree `place`. `time` is the Dataset zone, for day math. Return `undefined` to keep the date. Return
+`''` to hide the label and keep the line. The option is live.
+
+```ts
+import { Gantt, Dataset, formatDate } from 'freegantt';
+
+const dataset = new Dataset({ timeZone: 'UTC', entries: [] });
+const board = new Gantt({
+  container: '#board',
+  dataset,
+  snap: { unit: 'day', increment: 1 },
+  dragLabel: (context) => {
+    if (context.kind === 'reorder') return undefined;
+    const days = context.time.diffDays(context.start, context.end);
+    return `Ends ${formatDate(context.end, context)} - ${days} days`;
+  },
+});
+```
+
 ### Lock an Entry
 
 `locked` is a core Field: the app sets it. The user cannot edit, move, or delete that one row, in
@@ -419,6 +444,7 @@ write.
 - `gridResizable: false` — lock the grid pane: the splitter no longer drags and shows no resize cursor, and no column paints a resizer grip, whatever its own `resizable` says. Default `true`. Live. Locks the gesture, not the value — `gantt.gridWidth = 240` and `gantt.gridColumns = […]` still write. Neither `beforeGridWidthChange` nor `beforeGridColumnsChange` fires for a gesture that can no longer arm — this is what keeps a `gridWidth: 'fitColumns'` pane from turning into a fixed px width on a stray drag.
 - `lanes` — which Rows hold Lanes: `{ laneCount: (row) => 2, laneOf: (entry) => 0 }`. `laneCount` gets the Row's `entry`, `kind` and `depth`, so a header Row can hold Lanes. `laneOf` gets the Entry whose Bar it places. A Lane is a band inside a Row. A Row with n Lanes is `2 * --fg-lane-padding + n * --fg-lane-height + (n - 1) * --fg-lane-gap` tall. A `rowHeight` function sees `laneCount` and `laneHeight`. The timeline pane draws one empty `.fg-lane` guide per Lane. Size comes from tokens only. Live. `frame.rows[i].lanes` lists each Lane's `top` and `height`.
 - `rowHeight` — how tall a Row is. A number gives every Row that height in px. A number that is 0, negative or not finite gives the default. A Row with Lanes is never shorter than its Lanes. A function answers per Row, once per layout pass: `rowHeight: (ctx) => (ctx.depth === 0 ? 48 : 40)`. The context holds `entry`, `kind`, `depth`, `laneCount`, `laneHeight` and `defaultHeight`. `defaultHeight` is the `--fg-row-height` value, so a function never restates it. Give a height above 0, or the Row takes the default. The default is `--fg-row-height`. Live. A bar centres in its Row. The grid pane and the timeline pane share each Row's height.
+- `dragLabel` — the app's text for the Cursor line label during a bar drag or a resize: `dragLabel: ({ kind, entry, start, end, edge, place, instant, time }) => \`${time.diffDays(start, end)} days\``. Return `undefined` to keep the library date. Live.
 - `headerTickRenderer` — draw and flag one header tick: `headerTickRenderer: ({ band, tick, time, locale, rangeStart }) => ({ content: { tag: 'span', text: 'M' }, flags: ['off'] })`. Live.
   - **Gets:** `band` is the header band index, and band 0 is the coarsest. `tick` is the tick. `time` is the Dataset zone, so `time.startOf(tick.instant, 'day')` gives the tick's own day. `locale` is the Gantt locale. `rangeStart` is the first Instant of the axis.
   - **Returns:** `{ content?, flags? }`, or `undefined`. `content` is an `ElementDescription` that replaces the library label. `flags` is a list of tokens. Return `undefined`, or leave `content` out, to keep the library label.

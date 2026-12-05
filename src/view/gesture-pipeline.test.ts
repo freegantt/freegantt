@@ -15,7 +15,16 @@ import type {
 import { entryDouble, entryDoubles } from '../layout/entry-double.js';
 import { PLANNED_ROW_KIND } from '../layout/rows/row-source.js';
 import type { PlannedRow } from '../layout/rows/row-source.js';
-import type { Bar, RowDropZone, RowsForDrop, TimeScale, ViewPreset } from '../layout/index.js';
+import { cursorLabelForX } from '../layout/index.js';
+import type {
+  Bar,
+  DragLabelContext,
+  DragLabelResolver,
+  RowDropZone,
+  RowsForDrop,
+  TimeScale,
+  ViewPreset,
+} from '../layout/index.js';
 import type { EntryMove, EntryMoveDetail } from './event-bus.js';
 
 /** `view/` may not import `time/` (I1) — a linear px<->ms fake stands in for the bound `TimeScale`;
@@ -1461,6 +1470,42 @@ describe('a vertical drag moves a bar to another row (#425)', () => {
     expect(move.start).toBe(50);
   });
 
+  it('dragLabel carries the tree place of a move that drops on another row', async () => {
+    const seen: DragLabelContext[] = [];
+    const { p2, deps } = withTree({
+      rowDropZoneAt: () => intoP2(),
+      dragLabel: () => (context) => {
+        seen.push(context);
+        return 'x';
+      },
+    });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(50, { cursorX: 50, contentY: 200 });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(seen.at(-1)?.place?.parentId).toBe(p2.id);
+    expect(seen.at(-1)).toMatchObject({ kind: 'move', start: 50, end: 150 });
+  });
+
+  it('dragLabel carries the tree place of a reorder and the anchor own dates', async () => {
+    const seen: DragLabelContext[] = [];
+    const { p2, deps } = withTree({
+      rowDropZoneAt: () => intoP2(),
+      dragLabel: () => (context) => {
+        seen.push(context);
+        return 'x';
+      },
+    });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'reorder' })!;
+
+    session.preview(0, { cursorX: 50, contentY: 200 });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(seen.at(-1)?.place?.parentId).toBe(p2.id);
+    expect(seen.at(-1)).toMatchObject({ kind: 'reorder', start: 0, end: 100 });
+  });
+
   describe('a move session and the reorder capability', () => {
     it('a move session whose grabbed Entry may not reorder resolves time-only: no place, no row paint', async () => {
       const { deps, emitted, appliedRowDrops } = withTree({
@@ -2136,5 +2181,198 @@ describe('a grid row drag reorders or re-parents its Entry (#602)', () => {
       entryId: entryId('a'),
       droppedReason: 'data-changed',
     });
+  });
+});
+
+describe('GesturePipeline dragLabel', () => {
+  /** A custom snap rule that rounds to tens, so a raw pointer travel snaps visibly on the linear scale. */
+  const snapToTens = (_zone: string, at: Instant): Instant => (Math.round(Number(at) / 10) * 10) as Instant;
+
+  function withLabel(
+    entries: readonly Entry[],
+    dragLabel: DragLabelResolver | undefined,
+    overrides: Partial<GesturePipelineDeps> = {},
+  ) {
+    const cursors: ({ x: number; label: string } | undefined)[] = [];
+    const wired = withRoster(entries, {
+      snap: () => snapToTens,
+      dragLabel: () => dragLabel,
+      applyGestureState: (_preview, _pending, cursor) => cursors.push(cursor),
+      ...overrides,
+    });
+    return { ...wired, cursors };
+  }
+
+  const nextFrame = (): Promise<unknown> => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  it('with no dragLabel the label equals cursorLabelForX at the pointer', async () => {
+    const { deps, cursors } = withLabel([entry('a', 100, 200)], undefined);
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(50, { suspendSnap: true, cursorX: 120 });
+    await nextFrame();
+
+    expect(cursors.at(-1)?.label).toBe(cursorLabelForX(120, linearScale, snapToTens));
+  });
+
+  it('a resize label reads the snapped proposed end and the edge', async () => {
+    const seen: DragLabelContext[] = [];
+    const { deps } = withLabel([entry('a', 100, 200)], (context) => {
+      seen.push(context);
+      return 'x';
+    });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'resize', edge: 'end' })!;
+
+    session.preview(33, { suspendSnap: true, cursorX: 233 });
+    await nextFrame();
+
+    expect(seen.at(-1)).toMatchObject({ kind: 'resize', edge: 'end', start: 100, end: 230, instant: 230 });
+    expect(seen.at(-1)?.entry.id).toBe(entryId('a'));
+  });
+
+  it('a move label reads both dates shifted by the snapped step', async () => {
+    const seen: DragLabelContext[] = [];
+    const { deps } = withLabel([entry('a', 100, 200)], (context) => {
+      seen.push(context);
+      return 'x';
+    });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(33, { suspendSnap: true, cursorX: 133 });
+    await nextFrame();
+
+    expect(seen.at(-1)).toMatchObject({ kind: 'move', start: 130, end: 230 });
+    expect(seen.at(-1)).not.toHaveProperty('edge');
+  });
+
+  it('paints the text the resolver returns', async () => {
+    const { deps, cursors } = withLabel([entry('a', 100, 200)], (context) => `ends ${context.end}`);
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(33, { suspendSnap: true, cursorX: 133 });
+    await nextFrame();
+
+    expect(cursors.at(-1)).toEqual({ x: 133, label: 'ends 230' });
+  });
+
+  it('undefined from dragLabel keeps the library text', async () => {
+    const { deps, cursors } = withLabel([entry('a', 100, 200)], () => undefined);
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(33, { suspendSnap: true, cursorX: 133 });
+    await nextFrame();
+
+    expect(cursors.at(-1)?.label).toBe(cursorLabelForX(133, linearScale, snapToTens));
+  });
+
+  it("'' from dragLabel paints an empty label", async () => {
+    const { deps, cursors } = withLabel([entry('a', 100, 200)], () => '');
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(33, { suspendSnap: true, cursorX: 133 });
+    await nextFrame();
+
+    expect(cursors.at(-1)).toEqual({ x: 133, label: '' });
+  });
+
+  it('a label shows the committed dates of a multi-selection move', async () => {
+    const a = entry('a', 100, 200);
+    const b = entry('b', 300, 400);
+    const seen: DragLabelContext[] = [];
+    const { deps, emitted } = withLabel(
+      [a, b],
+      (context) => {
+        seen.push(context);
+        return 'x';
+      },
+      { selectedEntryIds: () => [a.id, b.id] },
+    );
+    const session = new GesturePipeline(deps).session(a.id, { kind: 'move' })!;
+
+    session.preview(37, { suspendSnap: true, cursorX: 137 });
+    await nextFrame();
+    await session.commit(37);
+
+    const move = emitted.find(([name]) => name === 'entryMove')![1] as EntryMove;
+    expect([seen.at(-1)?.start, seen.at(-1)?.end]).toEqual([move.start, move.end]);
+  });
+
+  it('a label shows the committed dates of a parent bar move', async () => {
+    const parent = entry('phase', 100, 400);
+    const child = entry('child', 100, 200);
+    const seen: DragLabelContext[] = [];
+    const { deps, emitted } = withLabel(
+      [parent, child],
+      (context) => {
+        seen.push(context);
+        return 'x';
+      },
+      { entriesMovedBy: (grabbed) => (grabbed.id === parent.id ? [parent, child] : [grabbed]) },
+    );
+    const session = new GesturePipeline(deps).session(parent.id, { kind: 'move' })!;
+
+    session.preview(37, { suspendSnap: true, cursorX: 137 });
+    await nextFrame();
+    await session.commit(37);
+
+    const move = emitted.find(([name]) => name === 'entryMove')![1] as EntryMove;
+    expect([seen.at(-1)?.start, seen.at(-1)?.end]).toEqual([move.start, move.end]);
+  });
+
+  it('a reorder label carries the anchor own dates', async () => {
+    const seen: DragLabelContext[] = [];
+    const { deps } = withLabel([entry('a', 100, 200)], (context) => {
+      seen.push(context);
+      return 'x';
+    });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'reorder' })!;
+
+    session.preview(0, { suspendSnap: true, cursorX: 150 });
+    await nextFrame();
+
+    expect(seen.at(-1)).toMatchObject({ kind: 'reorder', start: 100, end: 200 });
+  });
+
+  it('a throwing dragLabel paints the library text and reports renderer-failed once per drag', async () => {
+    const { deps, cursors, reported } = withLabel([entry('a', 100, 200)], () => {
+      throw new Error('boom');
+    });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(33, { suspendSnap: true, cursorX: 133 });
+    await nextFrame();
+    session.preview(43, { suspendSnap: true, cursorX: 143 });
+    await nextFrame();
+
+    expect(cursors.at(-1)?.label).toBe(cursorLabelForX(143, linearScale, snapToTens));
+    expect(reported.filter((report) => report.code === 'renderer-failed')).toHaveLength(1);
+    expect(reported[0]).toMatchObject({ severity: 'warning', by: 'core' });
+  });
+
+  it('runs the resolver once per painted frame, not once per preview call', async () => {
+    const resolver = vi.fn(() => 'x');
+    const { deps } = withLabel([entry('a', 100, 200)], resolver);
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(10, { suspendSnap: true, cursorX: 110 });
+    session.preview(20, { suspendSnap: true, cursorX: 120 });
+    session.preview(30, { suspendSnap: true, cursorX: 130 });
+    await nextFrame();
+
+    expect(resolver).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops asking once the drag cancels', async () => {
+    const resolver = vi.fn(() => 'x');
+    const { deps, cursors } = withLabel([entry('a', 100, 200)], resolver);
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(10, { suspendSnap: true, cursorX: 110 });
+    await nextFrame();
+    session.cancel();
+    await nextFrame();
+
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(cursors.at(-1)).toBeUndefined();
   });
 });
