@@ -223,10 +223,10 @@ board.on('entryMove', (move) => {
 
 During a bar drag or a resize, a label sits on the Cursor line. It shows the snapped date under the
 pointer. Set `dragLabel` to show your own text. The function runs once per painted frame. The context
-holds the grabbed `entry`, its `start` and `end` as the drop writes them, and the `kind` of drag. A
-resize adds the `edge`. A drop on another row adds the tree `place`. `time` is the Dataset zone, for
-day math. Return `undefined` to keep the date. Return `''` to hide the label and keep the line. The
-option is live. `start` and `end` stay snapped when the user holds Alt to write unsnapped dates.
+holds the grabbed `entry`, its `start` and `end` with `gantt.snap` applied, and the `kind` of drag.
+An Alt release writes the unsnapped dates. A resize adds the `edge`. A drop on another row adds the
+tree `place`. `time` is the Dataset zone, for day math. Return `undefined` to keep the date. Return
+`''` to hide the label and keep the line. The option is live.
 
 ```ts
 import { Gantt, Dataset, formatDate } from 'freegantt';

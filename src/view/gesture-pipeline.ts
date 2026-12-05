@@ -1204,7 +1204,7 @@ export class GesturePipeline {
     }
   }
 
-  /** What the live drag proposes for its grabbed Entry, with the dates the commit writes. */
+  /** What the live drag proposes for its grabbed Entry, with its dates snapped to `gantt.snap`. */
   #dragLabelSubject(): DragLabelSubject | undefined {
     const live = this.#dragLabelAnchor;
     if (live === undefined) return undefined;
@@ -1223,8 +1223,8 @@ export class GesturePipeline {
     };
   }
 
-  /** The grabbed Entry's dates if the user lets go now. A reorder keeps the Entry's own dates. An
-   *  Entry that does not span time has no dates to show. */
+  /** The grabbed Entry's dates, snapped to `gantt.snap`. An Alt release writes unsnapped dates. A
+   *  reorder keeps the Entry's own dates. An Entry that does not span time has no dates to show. */
   #proposedSpan(gesture: EntryGesture, entry: Entry): { start: Instant; end: Instant } | undefined {
     if (!spansTime(entry)) return undefined;
     if (gesture.kind === 'reorder') return { start: entry.start, end: entry.end };

@@ -12,10 +12,11 @@ export interface DragLabelContext extends FormatContext {
   readonly kind: 'move' | 'resize' | 'reorder';
   /** The Entry the user grabbed. */
   readonly entry: Entry;
-  /** The grabbed Entry's start if the user lets go now. It snaps to `gantt.snap` like the commit.
-   *  An Alt release writes unsnapped dates, and this value stays snapped. */
+  /** The grabbed Entry's start, snapped to `gantt.snap`. An Alt release writes the unsnapped date,
+   *  and this value stays snapped. */
   readonly start: Instant;
-  /** The grabbed Entry's end if the user lets go now. It snaps like `start`. */
+  /** The grabbed Entry's end, snapped to `gantt.snap`. An Alt release writes the unsnapped date,
+   *  and this value stays snapped. */
   readonly end: Instant;
   /** The edge the user drags. Set for a resize only. */
   readonly edge?: 'start' | 'end';
