@@ -11,8 +11,9 @@
 // itself still writes nothing — it exists only so a double-click cannot start a native text range.
 //
 // A timeline click asks the shell to activate the timeline. It never asks after a bar move or
-// resize, a pan, a press that travelled 4 px or more, a press that began on a Bar, handle or port,
-// a Shift, Ctrl or Meta press, a right or middle press, a touch long-press, or a `pointercancel`.
+// resize, a pan, or a press that travelled 4 px or more. It never asks after a press that began on
+// a Bar, handle or port. It never asks after a Shift, Ctrl or Meta press, or a right or middle
+// press. It never asks after a touch long-press or a `pointercancel`.
 
 import type { Entry, EntryId, BarId } from '../model/index.js';
 import { entryIdOfBar } from '../model/index.js';
@@ -465,15 +466,18 @@ export function attachEntryGestures(
 
   /** The timeline click the browser confirmed. It runs after the pointerup that cleared the Selection. */
   function onWindowClick(e: MouseEvent): void {
-    if (!cleanTimelineClick || !isInsidePane(e)) return;
+    const wasClean = cleanTimelineClick;
     cleanTimelineClick = false;
+    cleanDoubleClick = false;
+    if (!wasClean || !isInsidePane(e)) return;
     cleanDoubleClick = e.detail >= 2;
     ctx.activation.activateTimeline({ x: e.clientX, y: e.clientY }, e, 'click');
   }
 
   function onWindowDoubleClick(e: MouseEvent): void {
-    if (!cleanDoubleClick || !isInsidePane(e)) return;
+    const wasClean = cleanDoubleClick;
     cleanDoubleClick = false;
+    if (!wasClean || !isInsidePane(e)) return;
     ctx.activation.activateTimeline({ x: e.clientX, y: e.clientY }, e, 'dblclick');
   }
 

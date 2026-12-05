@@ -683,11 +683,12 @@ describe('attachEntryGestures — timeline activation', () => {
   });
 
   it('a click outside the pane does not ask', () => {
-    const { pane, container, timelineActivations, cleanUp } = mounted();
+    const { pane, container, clickOnPane, timelineActivations, cleanUp } = mounted();
 
     pane.dispatchEvent(down(EMPTY_X));
     pane.dispatchEvent(up(EMPTY_X));
     container.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    clickOnPane();
 
     expect(timelineActivations).toEqual([]);
     cleanUp();
