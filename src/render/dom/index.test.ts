@@ -1936,6 +1936,80 @@ describe('render/dom backend', () => {
     timeline.remove();
   });
 
+  describe('the Placeholder bar', () => {
+    function mountedWithOneBar() {
+      const backend = paintingBackend();
+      const { grid, timeline } = mountSurfaces();
+      backend.mount({ grid, timeline });
+      const frame = computeFrame({
+        entries: sampleEntries.slice(0, 1),
+        scale,
+        preset,
+        visible: { x: 0, y: 0, width: 0, height: 0 },
+        rowHeight: 32,
+        revision: 0,
+        datasetRevision: 0,
+        variants: variantRegistry,
+      });
+      backend.sync(frame);
+      const release = (): void => {
+        backend.destroy();
+        grid.remove();
+        timeline.remove();
+      };
+      return { backend, timeline, release };
+    }
+
+    it('mounts on the first paint that names it, and parks hidden when the state drops it', () => {
+      const { backend, timeline, release } = mountedWithOneBar();
+      expect(timeline.querySelector('.fg-placeholder-bar')).toBeNull();
+
+      backend.applyState({ placeholderBar: { x: 40, y: 6, width: 90, height: 20, label: 'Pour slab' } });
+      const node = timeline.querySelector<HTMLElement>('.fg-placeholder-bar')!;
+      expect(node.hidden).toBe(false);
+      expect(node.style.transform).toBe('translate(40px, 6px)');
+      expect(node.style.width).toBe('90px');
+      expect(node.style.height).toBe('20px');
+      expect(node.querySelector('.fg-placeholder-bar-label')!.textContent).toBe('Pour slab');
+      expect(node.parentElement).toBe(timeline.querySelector('.fg-bars'));
+
+      backend.applyState({});
+      expect(node.hidden).toBe(true);
+      release();
+    });
+
+    it('is not mounted on a Gantt that never starts an external drag', () => {
+      const { backend, timeline, release } = mountedWithOneBar();
+      backend.applyState({ cursorX: 10, cursorLabel: 'x' });
+      backend.applyState({});
+      expect(timeline.querySelector('.fg-placeholder-bar')).toBeNull();
+      release();
+    });
+
+    it('paints its label as text, not HTML', () => {
+      const { backend, timeline, release } = mountedWithOneBar();
+      backend.applyState({ placeholderBar: { x: 0, y: 0, width: 50, height: 20, label: '<b>bold</b>' } });
+      const label = timeline.querySelector('.fg-placeholder-bar-label')!;
+      expect(label.textContent).toBe('<b>bold</b>');
+      expect(label.querySelector('b')).toBeNull();
+      release();
+    });
+
+    it('is never a bar hit', () => {
+      const { backend, timeline, release } = mountedWithOneBar();
+      backend.applyState({ placeholderBar: { x: 0, y: 0, width: 50, height: 20, label: '' } });
+      const node = timeline.querySelector<HTMLElement>('.fg-placeholder-bar')!;
+      const original = document.elementFromPoint.bind(document);
+      document.elementFromPoint = () => node;
+      try {
+        expect(backend.hitTest(point(5, 5))?.kind).not.toBe('bar');
+      } finally {
+        document.elementFromPoint = original;
+      }
+      release();
+    });
+  });
+
   it('applyState paints the Cursor line singleton at cursorX and parks it when cursorX drops (D-S3-15)', () => {
     const backend = paintingBackend();
     const { grid, timeline } = mountSurfaces();

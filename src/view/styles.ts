@@ -586,6 +586,10 @@ ${DARK_COLOR_TOKENS}
 /* The caller's own grabbed bar (BarPreview.extra: false). It comes after 'pending' and 'ghost' so
    its opacity wins: a bar the pointer is carrying reads solid, whatever else it also is. */
 .fg-bar[data-state~="dragging"] { box-shadow: var(--fg-drag-shadow); opacity: 1; }
+/* An external drag's Placeholder bar: the bar of an Entry the app has not created yet. It reads the
+   bar tokens and the in-flight drag opacity, and never takes the pointer. */
+.fg-placeholder-bar { position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; overflow: hidden; pointer-events: none; opacity: var(--fg-ghost-opacity, ${DEFAULT_GHOST_OPACITY}); background: var(--fg-bar-fill); color: var(--fg-bar-label-color); border-radius: var(--fg-bar-radius, ${DEFAULT_BAR_RADIUS_PX}px); }
+.fg-placeholder-bar-label { min-width: 0; padding-inline: var(--fg-bar-label-gap, ${DEFAULT_BAR_LABEL_GAP_PX}px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* movableBarId's cursor is a boolean attribute, not an inline style — cursor is not one of
    the geometry properties no-inline-style-outside-geometry allows inline. */
 .fg-bar[data-movable] { cursor: grab; }

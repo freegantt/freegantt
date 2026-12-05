@@ -60,6 +60,7 @@ function makeContext(
 
   const ctx: EntryGestureContext = {
     moveAxis: () => 'single',
+    dragsOut: () => false,
     hitTest: () => undefined,
     entryFor: (barId: BarId) => {
       const id = entryIdOfBar(barId);
@@ -102,6 +103,7 @@ function makeContext(
           return Promise.resolve(true);
         },
         cancel: () => {},
+        dragOut: () => {},
       };
     },
   };

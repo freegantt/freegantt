@@ -15,6 +15,8 @@ import type {
   MoveAxis,
   ConvenienceChords,
   GanttHit,
+  ExternalDrag,
+  ExternalDragOptions,
 } from '../view/index.js';
 import { TimeScaleModel, pickDefined, resolveRowSource } from '../layout/index.js';
 import type {
@@ -75,9 +77,14 @@ import type {
   ProposedEdits,
   TimeSpan,
 } from '../model/index.js';
-import { CustomRowSourceNotFilterableOrSortableError, PluginSetupError } from '../model/index.js';
+import {
+  CustomRowSourceNotFilterableOrSortableError,
+  InvalidDragEventError,
+  InvalidDurationError,
+  PluginSetupError,
+} from '../model/index.js';
 import { attemptMutation } from './attempt-mutation.js';
-import { now, toInstant } from '../time/index.js';
+import { isUsableDuration, now, toInstant } from '../time/index.js';
 import {
   barMovesOf,
   extraEditsFor,
@@ -106,6 +113,7 @@ import {
   attachKeyboardEditing,
   attachColumnGestures,
   attachConnect,
+  beginExternalDragStream,
 } from '../interaction/index.js';
 
 /** Public, loose. What `GanttOptions.dateLines` and `Gantt.dateLines` both take (S1.13). */
@@ -247,6 +255,10 @@ export interface GanttOptionsBase<TProps = unknown> {
    *  `place` and `shiftsTime: true` together. If `reorder` refuses any moved Entry, the whole drag
    *  moves in time only. The next drag reads a new value. A drag under way keeps its own. */
   moveAxis?: MoveAxis;
+  /** Live. Default `false`. A bar move released outside the Gantt writes nothing and fires
+   *  `entryDragOut`, so the app can take the Entry into its own list. The next pointer move reads
+   *  a new value. */
+  allowDragOut?: boolean;
   /** Live. The app's text for the Cursor line label during a bar drag or a resize. Default: the
    *  library text, the snapped date under the pointer. The function runs once per painted frame.
    *  Return `undefined` to keep the library text, or `''` to hide the label and keep the line. */
@@ -491,6 +503,7 @@ export class Gantt<TProps = unknown> {
         'capabilities',
         'pointerActivation',
         'moveAxis',
+        'allowDragOut',
         'dragLabel',
         'snap',
         'viewportGestures',
@@ -548,6 +561,7 @@ export class Gantt<TProps = unknown> {
         keyboardEditing: attachKeyboardEditing,
         columnGestures: attachColumnGestures,
         connect: attachConnect,
+        externalDrag: beginExternalDragStream,
         // S3.3: `GanttShell`'s own `dataset` option is `model/`'s narrow `Dataset`
         // interface ("a view never opens a transaction"). This class holds the full `api/Dataset`,
         // so a committed gesture draft reaches the store through here, not through the shell.
@@ -1245,6 +1259,36 @@ export class Gantt<TProps = unknown> {
 
   set moveAxis(next: MoveAxis) {
     this.#shell.moveAxis = next;
+  }
+
+  /** Live: the next pointer move reads the new value. See `GanttOptions.allowDragOut`. */
+  get allowDragOut(): boolean {
+    return this.#shell.allowDragOut;
+  }
+
+  set allowDragOut(next: boolean) {
+    this.#shell.allowDragOut = next;
+  }
+
+  /** Starts a drag from the app's own element outside the Gantt. Call it synchronously from that
+   *  element's `pointerdown` listener. Core paints a Placeholder bar, snaps it, shows the Drop
+   *  target, scrolls the rows at their edge, and ends on release, Escape or `cancel()`. Core writes
+   *  nothing: the app creates the Entry from the drop.
+   *
+   *  Touch: give the element `touch-action: none`, or the browser takes the press for a scroll and the
+   *  400 ms long press never arms. Give the element `user-select: none` and `draggable="false"` too,
+   *  so the browser starts no text selection or native drag.
+   *  @throws InvalidDragEventError when `options.event` is not a `pointerdown`.
+   *  @throws InvalidDurationError when `options.duration` has an unknown unit, a negative or non-finite
+   *  value, or a fraction of a `day` or larger unit. */
+  beginExternalDrag(options: ExternalDragOptions): ExternalDrag {
+    if (options.event.type !== 'pointerdown') {
+      throw new InvalidDragEventError('beginExternalDrag', options.event.type);
+    }
+    if (!isUsableDuration(options.duration)) {
+      throw new InvalidDurationError('beginExternalDrag', options.duration);
+    }
+    return this.#shell.beginExternalDrag(options);
   }
 
   /** Live. See `GanttOptions.dragLabel`. The next painted frame of a drag reads it. */

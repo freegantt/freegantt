@@ -33,6 +33,7 @@ export type {
   EntryFieldEdit,
   EntryActivate,
   TimelineActivate,
+  EntryDragOut,
   ConnectEnds,
 } from './event-bus.js';
 export type { ConnectHandler } from './connect-proposal.js';
@@ -66,6 +67,16 @@ export type {
   SelectionForGestures,
   ActivationForGestures,
 } from './entry-gesture-context.js';
+export type {
+  ExternalDrag,
+  ExternalDragContext,
+  ExternalDragOptions,
+  ExternalDragSession,
+  ExternalDragSpec,
+  ExternalDrop,
+} from './external-drag-context.js';
+export { ExternalDragPipeline } from './external-drag-pipeline.js';
+export type { ExternalDragPaint, ExternalDragPipelineDeps } from './external-drag-pipeline.js';
 export type {
   ColumnGestureContext,
   ColumnGestureCommit,

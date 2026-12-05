@@ -68,6 +68,12 @@ export function createRowEdgeScroll(ports: RowEdgeScrollPorts): RowEdgeScroll {
     lastFrameMs = now;
     const before = ports.scrollY.state.position;
     ports.scrollY.panTo(before + (speed * elapsedMs) / 1000);
+    // A frame that shares its clock tick with the last one covers no time, so it moves nothing and
+    // the rows are not at an end. Only a step that covered time and still moved nothing ends the loop.
+    if (elapsedMs === 0) {
+      startLooping();
+      return;
+    }
     // The rows sit at a content end: nothing moved, so the loop ends until the pointer moves.
     if (ports.scrollY.state.position === before) return;
     onScrolled();

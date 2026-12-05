@@ -132,6 +132,45 @@ describe('createPointerGesture — mouse/pen threshold (D-S3-5)', () => {
   });
 });
 
+describe('createPointerGesture — a pointer the browser no longer tracks', () => {
+  it('ends the gesture and cancels when the capture throws on a mouse arm', () => {
+    const pane = document.createElement('div');
+    mockPointerCapture(pane);
+    pane.setPointerCapture = () => {
+      throw new DOMException('no such pointer', 'NotFoundError');
+    };
+    const { callbacks, calls } = makeCallbacks();
+    const drag = createPointerGesture(pane, callbacks);
+
+    drag.down(down(0, { pointerType: 'mouse' }));
+    expect(() => drag.move(move(DRAG_THRESHOLD_PX + 1, { pointerType: 'mouse' }))).not.toThrow();
+    drag.move(move(DRAG_THRESHOLD_PX + 9, { pointerType: 'mouse' }));
+
+    expect(calls).toEqual(['start', 'cancel']);
+  });
+
+  it('ends the gesture and cancels when the capture throws on a touch long-press', () => {
+    vi.useFakeTimers();
+    try {
+      const pane = document.createElement('div');
+      pane.setPointerCapture = () => {
+        throw new DOMException('no such pointer', 'NotFoundError');
+      };
+      pane.releasePointerCapture = vi.fn();
+      const { callbacks, calls } = makeCallbacks();
+      const drag = createPointerGesture(pane, callbacks);
+
+      drag.down(down(0, { pointerType: 'touch' }));
+      expect(() => vi.advanceTimersByTime(LONG_PRESS_MS)).not.toThrow();
+
+      expect(calls).toEqual(['start', 'cancel']);
+      expect(drag.up(up(0, { pointerType: 'touch' }))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('createPointerGesture — arms on travel over either axis (#425)', () => {
   it('a pure vertical move past the threshold arms and reports dyPx', () => {
     const pane = document.createElement('div');

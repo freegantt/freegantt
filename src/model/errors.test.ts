@@ -10,7 +10,12 @@
 // `'unreadable-cell-value'` beside `'unreadable-value'` would drop out of `Extract` and break the
 // literal, rather than shipping as two names for one fault.
 import { describe, expect, it } from 'vitest';
-import { DuplicateEntryIdError, SiblingIndexOutOfRangeError } from './errors.js';
+import {
+  DuplicateEntryIdError,
+  InvalidDragEventError,
+  InvalidDurationError,
+  SiblingIndexOutOfRangeError,
+} from './errors.js';
 import type { BuiltInThrownCode } from './errors.js';
 import type { BuiltInReportCode } from './error-report.js';
 import { entryId } from './ids.js';
@@ -47,6 +52,33 @@ describe('DuplicateEntryIdError', () => {
 
     expect(error.message).toBe(
       'entries.syncChanges: the delta both upserts and removes id "t7". Name each id in one list only.',
+    );
+  });
+});
+
+describe('InvalidDragEventError', () => {
+  it('names the caller and the event type it got', () => {
+    const error = new InvalidDragEventError('beginExternalDrag', 'pointerup');
+
+    expect(error.code).toBe('invalid-drag-event');
+    expect(error.operation).toBe('beginExternalDrag');
+    expect(error.eventType).toBe('pointerup');
+    expect(error.message).toBe(
+      'beginExternalDrag: the event is a "pointerup". Pass the "pointerdown" event that starts the drag, from inside its listener.',
+    );
+  });
+});
+
+describe('InvalidDurationError', () => {
+  it('names the caller and the duration it got', () => {
+    const duration = { value: 1.5, unit: 'day' } as const;
+    const error = new InvalidDurationError('beginExternalDrag', duration);
+
+    expect(error.code).toBe('invalid-duration');
+    expect(error.operation).toBe('beginExternalDrag');
+    expect(error.duration).toBe(duration);
+    expect(error.message).toBe(
+      'beginExternalDrag: the duration is 1.5 day. Use a unit Gantt knows and a value of 0 or more. A day or larger unit takes a whole number.',
     );
   });
 });

@@ -8,3 +8,4 @@ export type { ColumnGestureContext } from '../view/index.js';
 export { createPointerGesture } from './pointer-gesture.js';
 export type { PointerGestureCallbacks, PointerGestureController } from './pointer-gesture.js';
 export { attachConnect } from './connect.js';
+export { beginExternalDragStream } from './external-drag.js';

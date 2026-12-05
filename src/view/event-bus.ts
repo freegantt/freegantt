@@ -8,7 +8,9 @@
 
 import type { ConnectorEnd, TimeScaleFit } from '../layout/index.js';
 import type {
+  ClientPoint,
   Disposer,
+  Duration,
   Entry,
   EntryId,
   ErrorReport,
@@ -104,6 +106,21 @@ export interface TimelineActivate {
   readonly lane?: number;
   /** The word `EntryActivate.cause` uses: which gesture `pointerActivation` asked for. */
   readonly cause: 'click' | 'dblclick';
+}
+
+/** What `entryDragOut` carries: a bar move released outside the Gantt while `allowDragOut` is on.
+ *  Nothing was written, and the bar is back where it was. The app decides what the release means. */
+export interface EntryDragOut {
+  /** The Entry whose bar the user grabbed. */
+  readonly entry: Entry;
+  /** Every Entry the drag carried, grabbed first. A move would have written the same set. */
+  readonly entries: readonly Entry[];
+  /** Where the pointer was released, in viewport coordinates. */
+  readonly at: ClientPoint;
+  /** How long the grabbed Entry lasts: calendar days when its dates sit on day starts, else
+   *  milliseconds. It is the `duration` that `beginExternalDrag` takes, so a drag out and a drag back
+   *  in keep the same span. */
+  readonly duration: Duration;
 }
 
 /** One Viewport Batch completed. Chrome re-reads these, or reads the live Gantt getters.
@@ -269,6 +286,9 @@ export interface GanttEventMap {
    *  click has cleared the Selection. A click that a handler stops from propagating does not fire
    *  it. Writes nothing, so it has no `before*` pair — the same reason `entryActivate` has none. */
   timelineActivate: TimelineActivate;
+  /** A bar move released outside the Gantt while `allowDragOut` is on. Writes nothing, so it has no
+   *  `before*` pair — the same reason `entryActivate` has none. */
+  entryDragOut: EntryDragOut;
   /** A connect drag dropped on a bar edge of another Entry. Sync or async veto: returning `false`,
    *  or a Promise that settles `false`, joins nothing. A returned Promise holds the preview line
    *  until it settles. Fires only while a plugin registers a connect handler with

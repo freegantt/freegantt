@@ -51,6 +51,7 @@ where they do something beyond re-export.
 | `time/zone.ts` | `toPlain(), fromPlain(), startOfDay(), addDays(), addMonths(), addYears(), diffDays(), stepBy(), startOf(), SUPPORTED_TIME_UNITS` | All zone-aware arithmetic, on `temporal-polyfill`'s tree-shaken `/fns` API. The private `UNITS` table is the single source of truth for which units can step and floor — `stepBy` and `startOf` both dispatch through it so they cannot disagree. |
 | `time/input.ts` | `toInstant(), toEndInstant()` | The one place a loose `InstantInput` becomes a stored `Instant`. It lives in `time/` rather than at the `api/` boundary because resolving a Plain time needs the zone and the DST fold/gap policy only `zone.ts` has — and because advancing a date-only `end` by one day is itself zone-aware arithmetic, confined to this layer. |
 | `time/date-only-end.ts` | `startOfNextDay(), startOfLastCoveredDay()` | The calendar arithmetic behind a date-only `end`: where the next local day starts, and where the last day a span covers starts. Both walk a calendar day through `zone.ts`, never a fixed millisecond count, so a DST-shortened or -lengthened day still lands correctly. |
+| `time/duration.ts` | `isUsableDuration()` | Says whether a `Duration` has a known unit, a finite value of 0 or more, and a whole count of a calendar unit. |
 | `time/zoned-time.ts` | `ZonedTime, createZonedTime()` | The zone-bound façade a plugin author reaches through `Dataset.time`. Every method forwards to `zone.ts`; no extra arithmetic. |
 | `time/scale.ts` | `createTimeScale(), TimeScale, ViewPreset, pxPerMsForPreset(), pxPerMsForUnitWidth()` | Instants ⇄ pixels, plus the shipped zoom presets as frozen config objects. `ticks()` walks calendar boundaries; `MAX_TICKS` guards a misconfigured step from looping forever. |
 | `time/format.ts` | `formatDate(), dateFormatter(), formatDateTime(), formatInclusiveDate(), formatStartAndEnd(), joinStartAndEnd(), lastCoveredInstant(), dropRepeatedGranularity()` | The display-side formatting helpers — inclusive ends, locale-bound labels, a start-and-end pair joined one way. Kept small and pure so any consumer-facing text goes through one path. |
@@ -130,6 +131,8 @@ where they do something beyond re-export.
 | `layout/connectors/clip-path.ts` | `clipPath(), boundsOf(), boundsTouchWindow()` | Clips a connector path to the window. |
 | `layout/connectors/frame-connector.ts` | `FrameConnector` | One connector as the frame carries it. |
 | `layout/frame-row.ts` | `FrameRow` | The painted-row shape `computeFrame` emits and a cell renderer reads. |
+| `layout/span-duration.ts` | `spanDuration()` | How long an Entry's span is, as a `Duration`: calendar days when both dates sit on day starts, else elapsed milliseconds. A drag out reports it so a drag back in keeps the span. |
+| `layout/placeholder-bar.ts` | `externalDropSpan(), placeholderBarBox()` | Pure math for an external drag: the snapped span a release lands on, and where the Placeholder bar paints for it. |
 | `layout/pick-defined.ts` | `pickDefined()` | Copies only defined keys from a patch onto a settings object. |
 | `layout/entry-rule.ts` | `compileEntryRule(), EntryRule, EntryPredicate, FieldMatch, EntryRulePorts` | One match syntax for "which Entry does this rule claim?" — a variant's `when` and a row source's `childrenAsSegments` both compile through this, so `bars/` and `rows/` never import each other over it. |
 | `layout/registration-table.ts` | `createRegistrationTable()` | Stack-per-key registration with a disposer that removes exactly its own entry. Named leaf that `extensions/` may import. |
@@ -210,8 +213,11 @@ where they do something beyond re-export.
 | `view/capability.ts` | `resolveCapabilities()` | Merges the consumer's `Interactions` overrides with the per-kind default table; returns `Capabilities` with a `can(capability, entry)` method (invariant I14). |
 | `view/affordance-projection.ts` | `projectAffordances()` | Pure projection of hovered/movable/resizable paint tokens from hover, selection, and capability resolution. |
 | `view/entry-gesture-context.ts` | `EntryGestureContext, EntryGestureSession, EntryHit` | The type-seam between `view/` (which implements it) and `interaction/` (which drives it). |
+| `view/external-drag-context.ts` | `ExternalDragOptions, ExternalDrop, ExternalDrag, ExternalDragSpec, ExternalDragSession, ExternalDragContext` | The type-seam for a drag that starts outside the chart: what a drop answers, and what `interaction/` calls to preview, commit or cancel it. |
+| `view/external-drag-pipeline.ts` | `ExternalDragPipeline` | Turns a pointer over the chart into a snapped drop, a Placeholder bar, a Cursor line and a Drop target. Refuses over a group header. Follows the rows edge only inside the timeline pane. |
 | `view/gesture-pipeline.ts` | `GesturePipeline` | Owns the full gesture lifecycle for move/resize — entry resolution, draft math, preview rAF coalescing, snap resolution, and a commit pipeline with sync/async veto. |
 | `view/row-drop.ts` | `resolveRowDrop(), RowDrop, RowDropInput, RowDropRefusal, PlacedEntry` | The one resolver a vertical drag's preview and commit both call: wires `dropPlaceFor` and `canPlace` together, refuses a drop onto the moved Entry's own subtree, and turns a `place` answer into `siblingBlockMove`'s writes. |
+| `view/snap-unit.ts` | `resolveSnapUnit()` | The one answer for what unit a drag snaps to. A bar drag and an external drag both call it. |
 | `view/entry-step.ts` | `resolveEntryStep(), EntryStep, EntryStepInput, EntryStepVerdict, EntryStepRefusal, ENTRY_STEP_REFUSAL_TEXT, entryStepRefusalMessage()` | Turns one keyboard step (`up`, `down`, `indent`, `outdent`) into the Tree place it writes, or a refusal with its reason. It asks the same place rule as a row drop. |
 | `view/entry-step-tree.ts` | `EntryStepTree` | Holds the moves a run of keyboard steps made so far. Each later step reads the Tree as the earlier steps left it. |
 | `view/viewport-gestures.ts` | `resolveViewportGestures()` | Resolves per-gesture on/off flags for wheel zoom/pan and keyboard pan. |
@@ -233,6 +239,7 @@ where they do something beyond re-export.
 
 | file | exports | what it is for |
 | --- | --- | --- |
+| `interaction/external-drag.ts` | `beginExternalDragStream()` | Reads the pointer for one external drag from the app's own `pointerdown`. It arms, previews, commits or cancels the session, and stops Escape from clearing the Selection. |
 | `interaction/connect.ts` | `attachConnect()` | The Connect controller: a drag from a connector port to a port of another bar. It proposes the two ends on a drop and writes nothing itself. |
 | `interaction/entry-gestures.ts` | `attachEntryGestures()` | Wires pointer events on entries into the `EntryGestureContext`'s session lifecycle. |
 | `interaction/row-reorder-drag.ts` | `createRowReorderDrag()` | A grid row drag over its own pointer stream: grabs the row's subject and arms a `{ kind: 'reorder' }` session, tree-only, no date write. |

@@ -17,7 +17,7 @@ import type { FieldKey } from './field.js';
 import type { EntryId } from './ids.js';
 import type { ChangeSet } from './change-set.js';
 import type { PluginId } from './plugin.js';
-import type { TimeSpan, TimeUnit } from './time.js';
+import type { Duration, TimeSpan, TimeUnit } from './time.js';
 
 /** Every code a consumer can catch, one closed union (#333, narrowed by #380). Every `super(…)` below
  *  writes its literal `satisfies BuiltInThrownCode`, so `super('invlid-instant')` is a compile error
@@ -87,7 +87,9 @@ export type BuiltInThrownCode =
   | 'duplicate-dependency-id'
   | 'dependency-store-not-installed'
   | 'scheduling-not-installed'
-  | 'invalid-working-calendar';
+  | 'invalid-working-calendar'
+  | 'invalid-drag-event'
+  | 'invalid-duration';
 
 /** Codes core throws for an invariant no consumer can reach. Not published: a code you cannot reach
  *  is a code you cannot catch, so it does not belong in a consumer's `switch`. Each one still carries
@@ -148,6 +150,41 @@ export class InvalidSnapIncrementError extends FreeGanttError {
     this.name = 'InvalidSnapIncrementError';
     this.unit = unit;
     this.increment = increment;
+  }
+}
+
+/** `code: 'invalid-drag-event'` — `beginExternalDrag` got an event that is not a `pointerdown`. The drag
+ *  needs the live press: a stored or synthetic event names a pointer the browser no longer tracks. */
+export class InvalidDragEventError extends FreeGanttError {
+  readonly operation: string;
+  readonly eventType: string;
+
+  constructor(operation: string, eventType: string) {
+    super(
+      'invalid-drag-event' satisfies BuiltInThrownCode,
+      `${operation}: the event is a "${eventType}". Pass the "pointerdown" event that starts the drag, from inside its listener.`,
+    );
+    this.name = 'InvalidDragEventError';
+    this.operation = operation;
+    this.eventType = eventType;
+  }
+}
+
+/** `code: 'invalid-duration'` — a `Duration` whose `unit` Gantt does not know, whose `value` is
+ *  negative or not finite, or whose `value` is a fraction of a `day` or larger unit. A calendar unit
+ *  has no fixed length in milliseconds, so a fraction of one has no meaning. */
+export class InvalidDurationError extends FreeGanttError {
+  readonly operation: string;
+  readonly duration: Duration;
+
+  constructor(operation: string, duration: Duration) {
+    super(
+      'invalid-duration' satisfies BuiltInThrownCode,
+      `${operation}: the duration is ${duration.value} ${duration.unit}. Use a unit Gantt knows and a value of 0 or more. A day or larger unit takes a whole number.`,
+    );
+    this.name = 'InvalidDurationError';
+    this.operation = operation;
+    this.duration = duration;
   }
 }
 

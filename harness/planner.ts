@@ -25,6 +25,7 @@ import { plannerEntryInputs, plannerFieldOptions, plannerSpan } from '../fixture
 import type { PlannerEntryProps } from '../fixtures/planner-dataset.js';
 import { mountPlannerToolbar } from './planner-toolbar.js';
 import { mountPageBrief } from './docs/page-brief.js';
+import { mountPlannerBacklog } from './planner-backlog.js';
 
 mountHarnessChrome();
 
@@ -194,6 +195,8 @@ const gantt = new Gantt({
   // Every bar this page paints that no variant above matches.
   barRenderer: phaseBar,
   variants: PLANNER_VARIANTS,
+  // A bar released over the Unscheduled list below leaves the schedule (`planner-backlog.ts`).
+  allowDragOut: true,
 });
 
 // ---- Chrome ----------------------------------------------------------------------------------
@@ -269,6 +272,9 @@ renderSelection();
 gantt.installPlugin(tooltips());
 gantt.installPlugin(contextMenu());
 gantt.installPlugin(inlineEditing());
+
+// The Unscheduled list takes an Entry out of the schedule when a bar is released over it.
+mountPlannerBacklog({ gantt, dataset, container: document.querySelector<HTMLDivElement>('#backlog')! });
 
 // A test seam, the same one every other harness page exposes.
 window.__gantt = gantt;

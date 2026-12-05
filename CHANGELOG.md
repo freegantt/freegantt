@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- The new `allowDragOut` Gantt option and the `entryDragOut` event hand a bar to your own list. A bar move released outside the Gantt writes nothing, and `entryDragOut` fires with the Entry, every Entry the drag carried, the release point and the Entry's `duration`. ([#706](https://github.com/freegantt/freegantt/issues/706))
+- `allowDragOut` is `false` by default and changes live. A bar held outside the Gantt parks at home and stops the row edge scroll.
+- Harness: on _Planner_, drag a bar onto the Unscheduled list below the chart to take its Entry out of the schedule.
+- `gantt.beginExternalDrag({ event, duration, label? })` drags an item from your own list onto the chart. Call it from the item's `pointerdown`. Core paints a Placeholder bar, snaps it, shows the Drop target and scrolls the rows at their edge. It writes nothing. `drag.dropped` settles with `{ place, start, end, lane? }`, or with `undefined` on a release elsewhere, Escape or `drag.cancel()`. You create the Entry: `entries.add({ id, ...drop.place, start: drop.start, end: drop.end })`. ([#706](https://github.com/freegantt/freegantt/issues/706))
+- A drop over a group header is refused. The release that ends a drag never clears the Selection. A drop into a row that draws its children as segments makes a child of that row's Entry. Pass the `duration` from `entryDragOut` straight back to keep the span.
+- New types `ExternalDragOptions`, `ExternalDrag` and `ExternalDrop`. New errors `InvalidDragEventError`, for an event that is not a `pointerdown`, and `InvalidDurationError`, for a negative, non-finite or fractional-day duration.
+- Harness: on _Planner_, drag an item from the Unscheduled list onto the chart. A Placeholder bar and the Drop target show where the Entry lands, and the release adds it there.
 - The new `dragLabel` Gantt option sets the app's own text in the Cursor line label during a bar drag or a resize. A function gets the grabbed Entry, its snapped start and end, and the drop place. `undefined` keeps the library date.
 - Harness: the generic page shows the new length in days in the Cursor line label during a resize.
 - `gantt.hitTest(clientX, clientY)` answers the pane, Row, Instant, Lane, and Bar or Connector under a client point. ([#703](https://github.com/freegantt/freegantt/issues/703))
@@ -26,6 +33,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 ### Upgrading from 0.3.0
 
 #### Low impact
+
+**`GanttEventMap` has a new key: `entryDragOut`.**
+
+- Who it reaches: code that builds a `GanttEventMap` object by hand, or a type that lists every key of it.
+- Fix: add the new key, or ignore it.
+
+**`BuiltInThrownCode` has two new members: `'invalid-drag-event'` and `'invalid-duration'`.**
+
+- Who it reaches: code that switches on `error.code` and checks that every member has a case.
+- Fix: add a case for each new code, or let the default branch take them.
 
 **`GanttEventMap` has a new key, `timelineActivate`.**
 

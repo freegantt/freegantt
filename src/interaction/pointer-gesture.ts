@@ -122,8 +122,16 @@ export function createPointerGesture(
     const dy = at.clientY - originY;
     axisPending = dx === 0 && dy === 0;
     if (!axisPending) axis = axisFor(dx, dy);
+    try {
+      pane.setPointerCapture(e.pointerId);
+    } catch {
+      // A pointer the browser no longer tracks cannot be captured; the gesture ends instead of
+      // throwing from a timer.
+      reset();
+      callbacks.cancel();
+      return false;
+    }
     armed = true;
-    pane.setPointerCapture(e.pointerId);
     return true;
   }
 

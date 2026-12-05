@@ -14,6 +14,8 @@ import {
   UnknownGridColumnError,
   UnsupportedUnitError,
   InvalidSnapIncrementError,
+  InvalidDragEventError,
+  InvalidDurationError,
   TimeScaleModel,
   MS,
   entryId,
@@ -10800,6 +10802,125 @@ describe('Gantt — the keyboard moves an Entry in the tree', () => {
         'freegantt.outdentEntry',
       ]),
     );
+    gantt.destroy();
+  });
+});
+
+describe('Gantt.beginExternalDrag', () => {
+  const press = (type: string, init: PointerEventInit = {}): PointerEvent =>
+    new PointerEvent(type, { pointerId: 7, pointerType: 'mouse', button: 0, buttons: 1, ...init });
+
+  function mount(): { container: HTMLDivElement; dataset: Dataset; gantt: Gantt } {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dataset = new Dataset({ entries: sampleEntries, timeZone: 'UTC' });
+    const gantt = new Gantt({ container, dataset });
+    const timeline = container.querySelector<HTMLElement>('.fg-timeline-pane')!;
+    timeline.setPointerCapture = vi.fn();
+    timeline.releasePointerCapture = vi.fn();
+    return { container, dataset, gantt };
+  }
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('throws InvalidDragEventError for an event that is not a pointerdown', () => {
+    const { gantt } = mount();
+
+    expect(() =>
+      gantt.beginExternalDrag({ event: press('pointerup'), duration: { value: 1, unit: 'day' } }),
+    ).toThrow(InvalidDragEventError);
+    gantt.destroy();
+  });
+
+  it('throws InvalidDurationError for a fraction of a day, a negative value and an unknown unit', () => {
+    const { gantt } = mount();
+    const begin = (duration: Duration) => () =>
+      gantt.beginExternalDrag({ event: press('pointerdown'), duration });
+
+    expect(begin({ value: 1.5, unit: 'day' })).toThrow(InvalidDurationError);
+    expect(begin({ value: -1, unit: 'hour' })).toThrow(InvalidDurationError);
+    expect(begin({ value: 1, unit: 'fortnight' as Duration['unit'] })).toThrow(InvalidDurationError);
+    gantt.destroy();
+  });
+
+  it('throws before it captures anything', () => {
+    const { container, gantt } = mount();
+    const capture = vi.fn();
+    container.querySelector<HTMLElement>('.fg-timeline-pane')!.setPointerCapture = capture;
+
+    expect(() =>
+      gantt.beginExternalDrag({ event: press('pointerup'), duration: { value: 1, unit: 'day' } }),
+    ).toThrow();
+    document.dispatchEvent(press('pointermove', { clientX: 90, clientY: 90 }));
+
+    expect(capture).not.toHaveBeenCalled();
+    gantt.destroy();
+  });
+
+  it('keeps the Selection when Escape cancels an armed drag', async () => {
+    const { container, gantt } = mount();
+    gantt.selectedEntryIds = [entryId(sampleEntries[0]!.id)];
+    const drag = gantt.beginExternalDrag({
+      event: press('pointerdown', { clientX: 5, clientY: 5 }),
+      duration: { value: 2, unit: 'day' },
+    });
+    document.dispatchEvent(press('pointermove', { clientX: 40, clientY: 40 }));
+
+    container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+    await expect(drag.dropped).resolves.toBeUndefined();
+    expect(gantt.selectedEntryIds).toEqual([entryId(sampleEntries[0]!.id)]);
+    gantt.destroy();
+  });
+
+  it('cancels the first drag when a second one begins', async () => {
+    const { gantt } = mount();
+    const first = gantt.beginExternalDrag({
+      event: press('pointerdown'),
+      duration: { value: 1, unit: 'day' },
+    });
+
+    const second = gantt.beginExternalDrag({
+      event: press('pointerdown'),
+      duration: { value: 1, unit: 'day' },
+    });
+
+    await expect(first.dropped).resolves.toBeUndefined();
+    second.cancel();
+    await expect(second.dropped).resolves.toBeUndefined();
+    gantt.destroy();
+  });
+
+  it('settles a live drag with undefined when the Gantt is destroyed', async () => {
+    const { gantt } = mount();
+    const drag = gantt.beginExternalDrag({
+      event: press('pointerdown'),
+      duration: { value: 1, unit: 'day' },
+    });
+
+    gantt.destroy();
+
+    await expect(drag.dropped).resolves.toBeUndefined();
+  });
+
+  it('writes nothing to the Dataset', async () => {
+    const { dataset, gantt } = mount();
+    const changes = vi.fn();
+    dataset.on('change', changes);
+    const drag = gantt.beginExternalDrag({
+      event: press('pointerdown', { clientX: 5, clientY: 5 }),
+      duration: { value: 2, unit: 'day' },
+      label: 'New',
+    });
+    document.dispatchEvent(press('pointermove', { clientX: 40, clientY: 40 }));
+    document.dispatchEvent(press('pointerup', { clientX: 40, clientY: 40, buttons: 0 }));
+
+    await drag.dropped;
+
+    expect(changes).not.toHaveBeenCalled();
+    expect(dataset.canUndo).toBe(false);
     gantt.destroy();
   });
 });

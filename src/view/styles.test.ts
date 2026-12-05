@@ -120,6 +120,15 @@ describe('ensureBaseStyles', () => {
     expect(css).toContain('.fg-live-region, .fg-visually-hidden {');
   });
 
+  it('the Placeholder bar reads the ghost opacity token and never takes the pointer', () => {
+    clearStyles();
+    ensureBaseStyles(document);
+    const css = document.head.querySelector('style[data-freegantt-styles]')?.textContent ?? '';
+    const rule = /\.fg-placeholder-bar \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toContain('opacity: var(--fg-ghost-opacity');
+    expect(rule).toContain('pointer-events: none');
+  });
+
   it('a header label never grows, so the column align places it the way it places a cell', () => {
     clearStyles();
     ensureBaseStyles(document);

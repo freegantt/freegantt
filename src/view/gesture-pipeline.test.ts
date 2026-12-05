@@ -25,7 +25,7 @@ import type {
   TimeScale,
   ViewPreset,
 } from '../layout/index.js';
-import type { EntryMove, EntryMoveDetail } from './event-bus.js';
+import type { EntryDragOut, EntryMove, EntryMoveDetail } from './event-bus.js';
 
 /** `view/` may not import `time/` (I1) — a linear px<->ms fake stands in for the bound `TimeScale`;
  *  paired with `snap: () => 'none'` (the default dep below) this is exactly what
@@ -486,6 +486,27 @@ describe('GesturePipeline.session (D-GH-1/D-GH-2)', () => {
     session.cancel();
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
+    expect(applied.at(-1)).toBeUndefined();
+  });
+
+  it('dragOut() fires entryDragOut with the grabbed Entry first, clears the preview and writes nothing', async () => {
+    const { deps, emitted, applied } = withRoster([entry('a', 100, 200), entry('b', 300, 400)], {
+      selectedEntryIds: () => [entryId('b'), entryId('a')],
+    });
+    const pipeline = new GesturePipeline(deps);
+    const session = pipeline.session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(50);
+    session.dragOut({ x: 9, y: 4 });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    const [name, payload] = emitted.at(-1) as [string, EntryDragOut];
+    expect(name).toBe('entryDragOut');
+    expect(payload.entry.id).toBe('a');
+    expect(payload.entries.map((moved) => moved.id)).toEqual(['a', 'b']);
+    expect(payload.at).toEqual({ x: 9, y: 4 });
+    expect(payload.duration).toEqual({ value: 100, unit: 'millisecond' });
+    expect(emitted.map(([event]) => event)).toEqual(['entryDragOut']);
     expect(applied.at(-1)).toBeUndefined();
   });
 
