@@ -517,6 +517,10 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
   let cursorLine: HTMLElement | undefined;
   let cursorLineLabel: HTMLElement | undefined;
   let cursorLineHeight = 0;
+  // An external drag's Placeholder bar. Built on the first paint that names it, so a Gantt that never
+  // starts one carries no extra node. It sits in `.fg-bars`, the coordinate origin a bar uses.
+  let placeholderBar: HTMLElement | undefined;
+  let placeholderBarLabel: HTMLElement | undefined;
   // One ruler per backend instance (I2 — never module-level). Built in mount(), off the bar
   // layer's own computed font, and never rebuilt after — a label's font does not change mid-life.
   let textRuler: TextRuler | undefined;
@@ -805,6 +809,30 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
     cursorLineLabel.hidden = label === undefined || label === '';
     cursorLineLabel.style.transform = `translateX(${x}px)`;
     cursorLineLabel.textContent = label ?? '';
+  }
+
+  /** Moves the Placeholder bar to `box`, or parks it when `box` is undefined. The label goes in as text
+   *  (I13), so an app-supplied name never parses as HTML. */
+  function paintPlaceholderBar(box: InteractionState['placeholderBar']): void {
+    if (box === undefined) {
+      if (placeholderBar !== undefined) placeholderBar.hidden = true;
+      return;
+    }
+    if (barLayer === undefined) return;
+    if (placeholderBar === undefined || placeholderBarLabel === undefined) {
+      placeholderBar = document.createElement('div');
+      placeholderBar.className = 'fg-placeholder-bar';
+      placeholderBar.setAttribute('aria-hidden', 'true');
+      placeholderBarLabel = document.createElement('span');
+      placeholderBarLabel.className = 'fg-placeholder-bar-label';
+      placeholderBar.append(placeholderBarLabel);
+      barLayer.append(placeholderBar);
+    }
+    placeholderBar.hidden = false;
+    placeholderBar.style.transform = `translate(${box.x}px, ${box.y}px)`;
+    placeholderBar.style.width = `${box.width}px`;
+    placeholderBar.style.height = `${box.height}px`;
+    placeholderBarLabel.textContent = box.label;
   }
 
   /** S5.7: a resize drag's live width, painted on the header cell and every currently
@@ -1908,6 +1936,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
 
       paintPreview(state.preview);
       paintCursorLine(state.cursorX, state.cursorLabel);
+      paintPlaceholderBar(state.placeholderBar);
       paintColumnResizePreview(state.columnResizePreview);
       paintColumnReorderPreview(state.columnReorderPreview);
       paintRowDrop(state.rowDrop);
@@ -1990,6 +2019,8 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
       cursorLine = undefined;
       cursorLineLabel = undefined;
       cursorLineHeight = 0;
+      placeholderBar = undefined;
+      placeholderBarLabel = undefined;
       paintedDropRowId = undefined;
       paintedDropToken = undefined;
       fgContainer?.removeEventListener('pointermove', trackPointer, true);

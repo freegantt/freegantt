@@ -80,6 +80,9 @@ export interface InteractionState {
    *  "at the end"). Undefined outside a reorder drag — a hot-path paint only (one transform, one
    *  attribute), no frame recompute. */
   columnReorderPreview?: { columnKey: string; offsetPx: number; beforeColumnKey: string | null };
+  /** An external drag's Placeholder bar, in `.fg-bars` coordinates: the bar of an Entry the app has not
+   *  created yet. Undefined parks it. A backend that paints no bars ignores it. */
+  placeholderBar?: { x: number; y: number; width: number; height: number; label: string };
   /** #425: a vertical drag's live target — the row it would land before/into/after, or (`'end'`)
    *  past the last row; `rowId` is `undefined` only for that past-the-last-row case. `depth` and
    *  `lineY` are what the Insertion line paints (`lineY` is `undefined` for an `into` drop — the

@@ -150,7 +150,7 @@ not a consumer's to set" below for the four channels.
 | `--fg-hover-ring` | `rgb(26 24 21 / 0.22)` | `rgb(236 234 227 / 0.26)` | `.fg-bar[data-state~="hovered"]` — the hovered bar's inset hairline |
 | `--fg-drag-shadow` | `0 2px 0 rgb(26 24 21 / 0.18)` | `0 2px 0 rgb(0 0 0 / 0.45)` | `.fg-bar[data-state~="dragging"]` — the dragged bar's lift |
 | `--fg-selection-color` | `oklch(0.55 0.13 245)` | `oklch(0.72 0.13 245)` | `.fg-bar[data-state~="selected"]` outline, offset 2px off the bar (pending uses the same token, dotted); the column reorder drop indicator; the open cell editor's ring |
-| `--fg-ghost-opacity` | `0.4` | — | `.fg-bar[data-state~="ghost"]` |
+| `--fg-ghost-opacity` | `0.4` | — | `.fg-bar[data-state~="ghost"]`, `.fg-placeholder-bar` |
 | `--fg-pending-opacity` | `0.6` | — | `.fg-bar[data-state~="pending"]` |
 | `--fg-drop-line-color` | `oklch(0.55 0.13 245)` | `oklch(0.72 0.13 245)` | `.fg-row[data-drop="into"]`/`.fg-row-band[data-drop="into"]` outline; `.fg-drop-line` background — a vertical drag's target row and its Insertion line |
 | `--fg-drop-refused-bg` | `rgb(180 105 14 / 0.14)` | `rgb(224 163 64 / 0.18)` | `.fg-row[data-drop="refused"]`/`.fg-row-band[data-drop="refused"]` — the row a vertical drag may not land on |
@@ -351,6 +351,8 @@ rename.
 | `.fg-date-line-label` | Date line chip. |
 | `.fg-cursor-line` | Hot-path cursor stroke under the pointer. |
 | `.fg-cursor-line-label` | Cursor line chip, always below the header bands. |
+| `.fg-placeholder-bar` | The bar of an Entry an external drag has not created yet. Mounted on the first external drag, so a Gantt that never starts one has no such node. It reads `--fg-bar-fill`, `--fg-bar-label-color`, `--fg-bar-radius` and `--fg-ghost-opacity`, and never takes the pointer. |
+| `.fg-placeholder-bar-label` | The text the Placeholder bar shows. |
 | `.fg-drop-line` | A vertical drag's Insertion line — one in the grid pane, inset by the target depth, one full-width in the timeline pane. |
 | `.fg-drop-note` | The note beside the pointer that says why a drag refuses its drop. Hidden except while a refused row sits under the pointer. |
 | `.fg-decorations-under` | Decoration layer below the bars. |

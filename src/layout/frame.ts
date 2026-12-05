@@ -502,7 +502,7 @@ function laneOfEntry(lanes: LaneLayout | undefined, entry: Entry | undefined): n
 
 /** Where a Bar sits vertically. In a Row with Lanes it takes its Lane's top and height, and the
  *  last Lane takes a Bar whose Lane the Row does not hold. In a Row with none it centres. */
-function barPlacementIn(
+export function barPlacementIn(
   rowLanes: readonly FrameLane[],
   lane: number | undefined,
   rowTop: number,
