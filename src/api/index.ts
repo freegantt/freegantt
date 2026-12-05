@@ -122,6 +122,8 @@ export type {
   DateLineInput,
   DateLine,
   DateLineLabelPlacement,
+  DragLabelContext,
+  DragLabelResolver,
   HeaderTickContext,
   HeaderTickPaint,
   HeaderTickRenderer,

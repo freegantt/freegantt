@@ -36,6 +36,8 @@ import type {
   RowHeightContext,
   RowHeightResolver,
   LaneRule,
+  DragLabelContext,
+  DragLabelResolver,
   HeaderTickContext,
   HeaderTickPaint,
   HeaderTickRenderer,
@@ -244,6 +246,10 @@ export interface GanttOptionsBase<TProps = unknown> {
    *  `place` and `shiftsTime: true` together. If `reorder` refuses any moved Entry, the whole drag
    *  moves in time only. The next drag reads a new value. A drag under way keeps its own. */
   moveAxis?: MoveAxis;
+  /** Live. The app's text for the Cursor line label during a bar drag or a resize. Default: the
+   *  library text, the snapped date under the pointer. The function runs once per painted frame.
+   *  Return `undefined` to keep the library text, or `''` to hide the label and keep the line. */
+  dragLabel?: DragLabelResolver;
   /** Live. What a drag and a keyboard nudge snap to: `{ unit, increment }`, `'tick'` for
    *  one tick of whatever preset is showing, or `'none'`. Omitted, the showing preset's own `snap`
    *  decides — which is `'tick'` for every shipped preset. */
@@ -420,6 +426,8 @@ export type { DateLine };
 // `dateLineLabelPlacement`'s own type (#318 follow-up), passed through the same way.
 export type {
   DateLineLabelPlacement,
+  DragLabelContext,
+  DragLabelResolver,
   HeaderTickContext,
   HeaderTickPaint,
   HeaderTickRenderer,
@@ -482,6 +490,7 @@ export class Gantt<TProps = unknown> {
         'capabilities',
         'pointerActivation',
         'moveAxis',
+        'dragLabel',
         'snap',
         'viewportGestures',
         'convenienceChords',
@@ -1235,6 +1244,15 @@ export class Gantt<TProps = unknown> {
 
   set moveAxis(next: MoveAxis) {
     this.#shell.moveAxis = next;
+  }
+
+  /** Live. See `GanttOptions.dragLabel`. The next painted frame of a drag reads it. */
+  get dragLabel(): DragLabelResolver | undefined {
+    return this.#shell.dragLabel;
+  }
+
+  set dragLabel(next: DragLabelResolver | undefined) {
+    this.#shell.dragLabel = next;
   }
 
   /** Live (#262): the next keystroke reads the new flags; no remount. */

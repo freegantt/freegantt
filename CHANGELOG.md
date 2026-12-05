@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- The new `dragLabel` Gantt option sets the app's own text in the Cursor line label during a bar drag or a resize. A function gets the grabbed Entry, its snapped start and end, and the drop place. `undefined` keeps the library date.
 - The new `moveAxis` Gantt option lets one bar drag change the row and the time.
 - `'single'` (the default) keeps the 0.3.0 axis lock.
 - `'both'` moves the bar to the row and the time under the pointer, as one undo step.
