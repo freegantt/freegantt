@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Dataset, Gantt } from './index.js';
+import { Dataset, Gantt, definePlugin } from './index.js';
 import type { GanttEventMap, GanttOptions } from './index.js';
 import { sampleEntries } from '../../fixtures/sample-dataset.js';
 
@@ -77,6 +77,59 @@ describe('timelineActivate', () => {
     clickAt(40, 5);
 
     expect(fired).toEqual([]);
+  });
+
+  it('does not fire on a connector line', () => {
+    const { container, fired, elementAt, clickAt } = mount();
+    const line = document.createElement('div');
+    line.className = 'fg-connector';
+    line.dataset['connectorId'] = 'link-1';
+    container.querySelector('.fg-timeline-pane')!.append(line);
+    elementAt(line);
+
+    clickAt(40, 5);
+
+    expect(fired).toEqual([]);
+  });
+
+  it('does not fire in the header band', () => {
+    const { container, fired, clickAt } = mount();
+    Object.defineProperty(container.querySelector('.fg-grid-spacer')!, 'offsetHeight', { value: 40 });
+
+    clickAt(40, 5);
+
+    expect(fired).toEqual([]);
+  });
+
+  it('does not fire on a connect port of a bar', () => {
+    const connecting = definePlugin({
+      id: 'test.connect',
+      view(ctx) {
+        ctx.view.onConnect(() => undefined);
+      },
+    });
+    const { container, timeline, fired, elementAt, clickAt } = mount({ plugins: [connecting] });
+    elementAt(container.querySelector('.fg-bar'));
+    timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 5, bubbles: true }));
+    const port = Array.from(container.querySelectorAll<HTMLElement>('.fg-connector-port')).find(
+      (candidate) => !candidate.hidden,
+    );
+    expect(port).toBeDefined();
+    elementAt(port ?? null);
+
+    clickAt(40, 5);
+
+    expect(fired).toEqual([]);
+  });
+
+  it('names the lane under the click when the row has Lanes', () => {
+    const { fired, clickAt } = mount({ lanes: { laneCount: () => 2, laneOf: () => 0 } });
+
+    clickAt(40, 5);
+    clickAt(40, 60);
+
+    expect(fired.map((payload) => payload.lane)).toEqual([0, 1]);
+    expect(fired[1]?.rowId).toBe(fired[0]?.rowId);
   });
 
   it('fires once for a double-click in click mode', () => {

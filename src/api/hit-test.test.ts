@@ -49,6 +49,17 @@ describe('Gantt.hitTest', () => {
     gantt.destroy();
   });
 
+  it('answers undefined on a grid scrollbar, outside the visible box of the grid pane', () => {
+    const { grid, gantt, stubElementAt } = mount();
+    stubElementAt(grid);
+
+    expect(gantt.hitTest(5, 5)?.pane).toBe('grid');
+    expect(gantt.hitTest(399, 299)?.pane).toBe('grid');
+    expect(gantt.hitTest(401, 5)).toBeUndefined();
+    expect(gantt.hitTest(5, 301)).toBeUndefined();
+    gantt.destroy();
+  });
+
   it('answers undefined over an element outside both panes', () => {
     const { container, gantt, stubElementAt } = mount();
     stubElementAt(container.querySelector('.fg-splitter'));
