@@ -125,6 +125,7 @@ function makeContext(overrides: ContextOverrides = {}): {
       const entries = entriesForGesture(grabbed, gesture.kind === 'resize' ? 'resize' : 'move');
       if (entries.length === 0) return undefined;
       return {
+        reorders: gesture.kind !== 'resize',
         preview: (dxPx, options) => {
           const draft = draftFor(gesture, entries, dxPx, options);
           previews.push(draft);
@@ -1480,6 +1481,7 @@ describe('attachEntryGestures — multi-part bars and visible row order (S4.10)'
       session: (grabbed) => {
         grabbedIds.push(grabbed);
         return {
+          reorders: true,
           preview: () => {},
           commit: () => Promise.resolve(true),
           nudge: () => Promise.resolve(true),

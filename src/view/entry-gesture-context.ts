@@ -43,6 +43,9 @@ export type EntryHit =
  *  `interaction/entry-gestures.ts`'s pointer machine holds this one object instead of separately
  *  tracking `armedEntries`/`grabbedId`/`grabbedEdge`. */
 export interface EntryGestureSession {
+  /** True when this session may drop its Entries on another row. That is a reorder session, or a
+   *  move session whose every Entry may reorder. It resolves once, on first read, and holds. */
+  readonly reorders: boolean;
   /** Raw-pixel preview, coalesced on the pipeline's own rAF. `entry-gestures.ts` always
    *  passes `{ suspendSnap: true }` so the grabbed spot on the bar tracks the pointer with no drift. */
   preview(dxPx: number, options?: DraftOptions): void;
