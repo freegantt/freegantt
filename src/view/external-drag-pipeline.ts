@@ -73,8 +73,8 @@ export class ExternalDragPipeline {
   }
 
   /** The seam `interaction/` drives, bound to the element that captures the pointer. */
-  contextFor(captureTarget: HTMLElement): ExternalDragContext {
-    return { captureTarget, session: (spec) => this.session(spec) };
+  contextFor(parts: Pick<ExternalDragContext, 'captureTarget' | 'container'>): ExternalDragContext {
+    return { ...parts, session: (spec) => this.session(spec) };
   }
 
   session(spec: ExternalDragSpec): ExternalDragSession {

@@ -64,4 +64,7 @@ export interface ExternalDragContext {
   /** The element that captures the pointer: library-owned, so a re-render of the app's list cannot
    *  lose the capture. */
   readonly captureTarget: HTMLElement;
+  /** The Gantt's root element. The press belongs to the app's own element, so a move or a release that
+   *  lands inside it never reaches the Gantt's own click and selection handling. */
+  readonly container: HTMLElement;
 }

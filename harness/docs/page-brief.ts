@@ -35,11 +35,13 @@ const PAGE_BRIEFS: Record<HarnessPageId, PageBrief> = {
       'Weekend shading, the today line, and Day / Week / Month zoom',
       'Tooltips, a context menu, inline editing, and undo / redo',
       'Drag a bar onto the Unscheduled list to take its Entry out of the schedule (allowDragOut)',
+      'Drag an Unscheduled item onto the chart to schedule it: a Placeholder bar, a Drop target, and a snapped drop (beginExternalDrag)',
     ],
     config: [
       "gridColumns: [{ field: 'owner', columnRenderer }, …]",
       "barRenderer: ({ entry }) => ({ style: { '--fg-bar-fill': … } })",
       "allowDragOut: true; gantt.on('entryDragOut', ({ entry, at, duration }) => …)",
+      "gantt.beginExternalDrag({ event, duration, label }).dropped → { place, start, end }",
       "document.documentElement.setAttribute('data-fg-theme', 'dark')",
       ':root.theme-paper { --fg-pane-bg: …; --fg-bar-fill: … }',
     ],

@@ -35,6 +35,7 @@ export function beginExternalDragStream(
   let session: ExternalDragSession | undefined;
   let armed = false;
   let ended = false;
+  let released = false;
 
   function end(drop: ExternalDrop | undefined): void {
     if (ended) return;
@@ -47,7 +48,32 @@ export function beginExternalDragStream(
     gesture.detach();
     session?.cancel();
     session = undefined;
+    if (!released) holdBackRelease();
     settle(drop);
+  }
+
+  /** The press is the app's, so a move or release inside the Gantt must not reach its click path. That
+   *  path would select, or clear the Selection, for a press it never saw begin. */
+  function keepFromGantt(e: Event): void {
+    if (e.target instanceof Node && ctx.container.contains(e.target)) e.stopPropagation();
+  }
+
+  /** The drag ended with the button still down. The release that follows is the app's, so the Gantt
+   *  never sees it. The next press ends this hold, in case the release never came. */
+  function holdBackRelease(): void {
+    const onRelease = (e: PointerEvent): void => {
+      if (e.pointerId !== event.pointerId) return;
+      keepFromGantt(e);
+      stopHolding();
+    };
+    const stopHolding = (): void => {
+      doc.removeEventListener('pointerup', onRelease, true);
+      doc.removeEventListener('pointercancel', stopHolding, true);
+      doc.removeEventListener('pointerdown', stopHolding, true);
+    };
+    doc.addEventListener('pointerup', onRelease, true);
+    doc.addEventListener('pointercancel', stopHolding, true);
+    doc.addEventListener('pointerdown', stopHolding, true);
   }
 
   const gesture = createPointerGesture(
@@ -80,15 +106,19 @@ export function beginExternalDragStream(
       return;
     }
     gesture.move(e);
+    if (armed) keepFromGantt(e);
   }
 
   function onPointerUp(e: PointerEvent): void {
     if (e.pointerId !== event.pointerId) return;
+    released = true;
+    keepFromGantt(e);
     if (!gesture.up(e)) end(undefined);
   }
 
   function onPointerCancel(e: PointerEvent): void {
     if (e.pointerId !== event.pointerId) return;
+    released = true;
     gesture.pointercancel(e);
     end(undefined);
   }

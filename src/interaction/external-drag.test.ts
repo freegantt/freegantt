@@ -39,13 +39,16 @@ function setup(...given: [] | [ExternalDrop | undefined]) {
       calls.push('cancel');
     },
   };
+  const container = document.createElement('div');
   const captureTarget = document.createElement('div');
+  container.append(captureTarget);
   const setCapture = vi.fn();
   captureTarget.setPointerCapture = setCapture;
   captureTarget.releasePointerCapture = vi.fn();
-  document.body.append(captureTarget);
+  document.body.append(container);
   const ctx: ExternalDragContext = {
     captureTarget,
+    container,
     session: () => {
       calls.push('session');
       return session;
@@ -240,5 +243,61 @@ describe('beginExternalDragStream', () => {
 
     expect(early.defaultPrevented).toBe(false);
     expect(late.defaultPrevented).toBe(true);
+  });
+
+  it('keeps an armed release inside the Gantt from its own click handling', () => {
+    const { begin, captureTarget } = setup();
+    begin();
+    const reached = vi.fn();
+    captureTarget.addEventListener('pointerup', reached);
+    const moved = vi.fn();
+    captureTarget.addEventListener('pointermove', moved);
+
+    captureTarget.dispatchEvent(pointer('pointermove', { clientX: 30, clientY: 0 }));
+    captureTarget.dispatchEvent(pointer('pointerup', { clientX: 31, clientY: 0, buttons: 0 }));
+
+    expect(moved).not.toHaveBeenCalled();
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it('leaves a release outside the Gantt to the app', () => {
+    const { begin } = setup();
+    begin();
+    const outside = document.createElement('p');
+    document.body.append(outside);
+    const reached = vi.fn();
+    outside.addEventListener('pointerup', reached);
+
+    outside.dispatchEvent(pointer('pointerup', { buttons: 0 }));
+
+    expect(reached).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the release that follows an Escape from the Gantt, once', () => {
+    const { begin, captureTarget } = setup();
+    begin();
+    captureTarget.dispatchEvent(pointer('pointermove', { clientX: 30, clientY: 0 }));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    const reached = vi.fn();
+    captureTarget.addEventListener('pointerup', reached);
+
+    captureTarget.dispatchEvent(pointer('pointerup', { buttons: 0 }));
+    captureTarget.dispatchEvent(pointer('pointerup', { buttons: 0 }));
+
+    expect(reached).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops holding back a release once the next press starts', () => {
+    const { begin, captureTarget } = setup();
+    begin().cancel();
+    const reached = vi.fn();
+    captureTarget.addEventListener('pointerup', reached);
+
+    captureTarget.dispatchEvent(pointer('pointerdown', { pointerId: 1 }));
+    captureTarget.dispatchEvent(pointer('pointerup', { buttons: 0 }));
+
+    expect(reached).toHaveBeenCalledTimes(1);
   });
 });

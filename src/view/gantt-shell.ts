@@ -1542,7 +1542,13 @@ export class GanttShell {
     if (this.#destroyed || begin === undefined) {
       return { dropped: Promise.resolve(undefined), cancel: () => undefined };
     }
-    const drag = begin(this.#externalDragPipeline().contextFor(this.#panes.timeline), options);
+    const drag = begin(
+      this.#externalDragPipeline().contextFor({
+        captureTarget: this.#panes.timeline,
+        container: this.#container,
+      }),
+      options,
+    );
     this.#liveExternalDrag = drag;
     return drag;
   }

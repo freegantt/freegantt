@@ -1,6 +1,7 @@
 // The planner page's Unscheduled list: a place to park an Entry that has no date yet. A bar
-// released over the list leaves the schedule (`entryDragOut`). The list owns what an item is; the
-// library reports only where the pointer was released and how long the Entry lasted.
+// released over the list leaves the schedule (`entryDragOut`), and an item dragged onto the chart
+// joins it (`beginExternalDrag`). The list owns what an item is; the library reports only where the
+// pointer was released, how long the Entry lasted, and where a drop lands.
 
 import type { Dataset, Duration, Entry, Gantt } from 'freegantt';
 import type { PlannerEntryProps } from '../fixtures/planner-dataset.js';
@@ -33,19 +34,39 @@ export function mountPlannerBacklog({ gantt, dataset, container }: PlannerBacklo
       list.replaceChildren(
         Object.assign(document.createElement('li'), {
           className: 'demo-backlog-empty',
-          textContent: 'Drag a bar here to take it off the schedule.',
+          textContent: 'Drag a bar here to take it off the schedule, or drag an item onto the chart.',
         }),
       );
       return;
     }
-    list.replaceChildren(
-      ...items.map((item) =>
-        Object.assign(document.createElement('li'), {
-          className: 'demo-backlog-item',
-          textContent: item.name,
-        }),
-      ),
-    );
+    list.replaceChildren(...items.map(renderItem));
+  }
+
+  function renderItem(item: BacklogItem): HTMLLIElement {
+    const element = Object.assign(document.createElement('li'), {
+      className: 'demo-backlog-item',
+      textContent: item.name,
+      draggable: false,
+    });
+    element.addEventListener('pointerdown', (event) => void dragOntoChart(item, event));
+    return element;
+  }
+
+  /** The drop says where the Entry goes. The list writes it, because core writes nothing. */
+  async function dragOntoChart(item: BacklogItem, event: PointerEvent): Promise<void> {
+    const drag = gantt.beginExternalDrag({ event, duration: item.duration, label: item.name });
+    const drop = await drag.dropped;
+    if (drop === undefined) return;
+    dataset.entries.add({
+      id: item.id,
+      name: item.name,
+      ...(item.props === undefined ? {} : { props: item.props }),
+      ...drop.place,
+      start: drop.start,
+      end: drop.end,
+    });
+    items.splice(items.indexOf(item), 1);
+    render();
   }
 
   /** A phase carries its children, and a list item holds one Entry, so a phase stays on the chart. */
