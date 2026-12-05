@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - If `reorder` refuses any moved Entry, the whole drag moves in time only.
 - `moveAxis` changes live. The next bar drag reads the new value.
 - Under `'both'`, an `entryMove` can carry `place` and `shiftsTime: true` together.
+- The generic harness page has a Move axis select. `'both'` changes row and time in one bar drag.
 
 ## [0.3.0] - 2026-11-24
 
