@@ -98,6 +98,46 @@ export function resolveRowDrop(input: RowDropInput): RowDrop {
   return { kind: 'place', place, moves: placedEntriesFor(movedTopMost, place, rows) };
 }
 
+/** What an external drag reads about the row under it: where a new Entry lands, or why nothing can
+ *  land there. `drop` carries what the Insertion line paints, and is absent when the view does not
+ *  mirror the tree, so there is no line to draw. */
+export type ExternalPlaceAnswer =
+  | { readonly place: TreePlace; readonly drop: DropPlace | undefined }
+  | { readonly refused: 'groupHeader' | 'entryGone'; readonly rowId: RowId | undefined };
+
+/** What a person reads when an external drop refuses. The note near the pointer shows it. */
+export const EXTERNAL_DROP_REFUSAL_TEXT: Readonly<Record<'groupHeader' | 'entryGone', string>> =
+  Object.freeze({
+    groupHeader: 'Nothing is added here. A group header takes no entry.',
+    entryGone: 'Nothing is added here. The target entry no longer exists.',
+  });
+
+/**
+ * Where an Entry the app has not created yet lands, for the row zone under the pointer. No Entry
+ * moves, so no capability and no cycle is in question: only the row can refuse.
+ *
+ * A group header refuses even in a view that does not mirror the tree, because a header stands for no
+ * Entry. A plain row in such a view has no tree rank to offer, so the Entry lands at the end of the
+ * root list. A row that draws its children as segments still takes the Entry as its child.
+ */
+export function treePlaceForExternalDrop(input: {
+  zone: RowDropZone;
+  rows: RowsForDrop;
+  verticalDropOffered: boolean;
+}): ExternalPlaceAnswer {
+  const { zone, rows } = input;
+  const rootEnd: ExternalPlaceAnswer = {
+    place: { parentId: undefined, siblingIndex: rows.rootEntries().length },
+    drop: undefined,
+  };
+  if (zone.kind === ROW_DROP_ZONE_KIND.sourceRow) return rootEnd;
+
+  const answer = dropPlaceFor(zone, rows);
+  if ('refused' in answer) return { refused: answer.refused, rowId: answer.rowId };
+  if (!input.verticalDropOffered && !intoChildrenAsSegmentsRow(zone, rows)) return rootEnd;
+  return { place: { parentId: answer.parentId, siblingIndex: answer.index }, drop: answer };
+}
+
 /** Why a drop under `parentId` refuses for the moved Entries, or `undefined` when every one of them
  *  may land there. The drag and the keyboard step both ask this, so the two doors share one rule.
  *

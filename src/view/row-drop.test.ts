@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveRowDrop } from './row-drop.js';
+import { resolveRowDrop, treePlaceForExternalDrop } from './row-drop.js';
 import type { RowDropInput } from './row-drop.js';
 import type { RowsForDrop } from '../layout/row-drop-target.js';
 import type { RowDropZone } from '../layout/row-drop-zone.js';
@@ -207,5 +207,41 @@ describe('resolveRowDrop', () => {
     if (drop.kind !== 'place') throw new Error('expected a place');
     expect(drop.moves).toHaveLength(1);
     expect(drop.moves[0]!.id).toBe(P1.id);
+  });
+});
+
+describe('treePlaceForExternalDrop', () => {
+  const external = (zone: RowDropZone, verticalDropOffered = true) =>
+    treePlaceForExternalDrop({ zone, rows: rowsForDrop(), verticalDropOffered });
+
+  it("an into drop on a row is the row's last child", () => {
+    expect(external(rowZone(3, 'into'))).toMatchObject({ place: { parentId: P2.id, siblingIndex: 1 } });
+  });
+
+  it("a drop on a row's top quarter is the row's sibling at its rank", () => {
+    expect(external(rowZone(2, 'before'))).toMatchObject({ place: { parentId: P1.id, siblingIndex: 1 } });
+  });
+
+  it("a drop into a segments row is a child of that row's Entry", () => {
+    expect(external(rowZone(7, 'into'))).toMatchObject({ place: { parentId: g.id, siblingIndex: 0 } });
+  });
+
+  it('a drop into a segments row places even when the row source offers no vertical drop', () => {
+    expect(external(rowZone(7, 'into'), false)).toMatchObject({ place: { parentId: g.id } });
+  });
+
+  it('a drop below the last row is the end of the root list', () => {
+    expect(external({ kind: 'belowLastRow' })).toMatchObject({ place: { siblingIndex: 4 } });
+  });
+
+  it('a drop on a group header refuses, whether or not the source offers a vertical drop', () => {
+    expect(external(rowZone(6, 'into'))).toEqual({ refused: 'groupHeader', rowId: HEADER_ROW.id });
+    expect(external(rowZone(6, 'into'), false)).toEqual({ refused: 'groupHeader', rowId: HEADER_ROW.id });
+  });
+
+  it('a drop on a plain row in a view that does not mirror the tree lands at the root end', () => {
+    const answer = external(rowZone(3, 'before'), false);
+    expect(answer).toMatchObject({ place: { siblingIndex: 4 } });
+    expect('place' in answer && answer.place.parentId).toBeUndefined();
   });
 });

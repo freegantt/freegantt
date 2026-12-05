@@ -68,6 +68,16 @@ export type {
   ActivationForGestures,
 } from './entry-gesture-context.js';
 export type {
+  ExternalDrag,
+  ExternalDragContext,
+  ExternalDragOptions,
+  ExternalDragSession,
+  ExternalDragSpec,
+  ExternalDrop,
+} from './external-drag-context.js';
+export { ExternalDragPipeline } from './external-drag-pipeline.js';
+export type { ExternalDragPaint, ExternalDragPipelineDeps } from './external-drag-pipeline.js';
+export type {
   ColumnGestureContext,
   ColumnGestureCommit,
   ColumnReorderPreview,

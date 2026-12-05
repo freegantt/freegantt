@@ -24,6 +24,7 @@ import type {
   TimeScale,
   ViewPreset,
 } from '../layout/index.js';
+import { resolveSnapUnit } from './snap-unit.js';
 import type {
   Entry,
   StoredEntry,
@@ -639,18 +640,8 @@ export class GesturePipeline {
     return entries;
   }
 
-  /** A `'tick'` snap resolves to the current preset's own tick unit; Alt (`suspendSnap`)
-   *  always wins and falls back to raw millisecond placement. Which setting arrives here —
-   *  the Gantt's own or the showing preset's — is `GanttShell`'s answer, not this file's. */
   #resolveSnap(suspendSnap: boolean | undefined): SnapUnit {
-    if (suspendSnap) return 'none';
-    const snap = this.#deps.snap();
-    if (snap === 'none') return 'none';
-    if (snap === 'tick') {
-      const preset = this.#deps.preset();
-      return { unit: preset.tickUnit, increment: preset.tickIncrement };
-    }
-    return snap;
+    return resolveSnapUnit(this.#deps.snap(), this.#deps.preset(), suspendSnap);
   }
 
   /** The px width of one resolved snap unit, anchored at the grabbed edge's own
