@@ -181,3 +181,36 @@ test('a second end-handle drag after the first clamps to zero length still refus
   const after = await committedSpan(page, entryId);
   expect(after.end).toBeGreaterThanOrEqual(after.start);
 });
+
+// A resize shows the app's day count in the Cursor line label. A move keeps the library date.
+test('a resize drag shows the app text in the Cursor line label', async ({ page }) => {
+  await page.goto('/generic.html');
+  const bar = await visibleResizableBar(page);
+  const box = (await bar.boundingBox())!;
+  const label = page.locator('#gantt .fg-cursor-line-label');
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 60, box.y + box.height / 2, { steps: 5 });
+
+  await expect(label).toHaveText(/^\d+ days$/);
+  await page.mouse.up();
+  await expect(label).toBeHidden();
+});
+
+test('a move drag keeps the library date in the Cursor line label', async ({ page }) => {
+  await page.goto('/generic.html');
+  const bar = await visibleResizableBar(page);
+  const box = (await bar.boundingBox())!;
+  const label = page.locator('#gantt .fg-cursor-line-label');
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 5 });
+
+  await expect(label).toBeVisible();
+  await expect(label).not.toHaveText(/days/);
+  await expect(label).not.toHaveText('');
+  await page.mouse.up();
+});

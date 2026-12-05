@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - A drop over a group header is refused. The release that ends a drag never clears the Selection. A drop into a row that draws its children as segments makes a child of that row's Entry. Pass the `duration` from `entryDragOut` straight back to keep the span.
 - New types `ExternalDragOptions`, `ExternalDrag` and `ExternalDrop`. New errors `InvalidDragEventError`, for an event that is not a `pointerdown`, and `InvalidDurationError`, for a negative, non-finite or fractional-day duration.
 - Harness: on _Planner_, drag an item from the Unscheduled list onto the chart. A Placeholder bar and the Drop target show where the Entry lands, and the release adds it there.
+- The new `dragLabel` Gantt option sets the app's own text in the Cursor line label during a bar drag or a resize. A function gets the grabbed Entry, its snapped start and end, and the drop place. `undefined` keeps the library date.
+- Harness: the generic page shows the new length in days in the Cursor line label during a resize.
 - `gantt.hitTest(clientX, clientY)` answers the pane, Row, Instant, Lane, and Bar or Connector under a client point. ([#703](https://github.com/freegantt/freegantt/issues/703))
 - `timelineActivate` fires on a click on empty timeline space, with the Row, the exact Instant and the Lane. It writes nothing, so the app adds its own Entry. It follows `pointerActivation`. ([#703](https://github.com/freegantt/freegantt/issues/703))
 - Harness: on _Hierarchy and timeline_, click an empty day on the segments row to add a bar there. A readout names the row, day and lane under the pointer.

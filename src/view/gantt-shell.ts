@@ -27,6 +27,7 @@ import type {
   RowDropZone,
   RowsForDrop,
   LaneRule,
+  DragLabelResolver,
   HeaderTickRenderer,
   Overscan,
   PresetRef,
@@ -410,6 +411,8 @@ export interface GanttShellOptions {
   moveAxis?: MoveAxis;
   /** Live. See `Gantt`'s `allowDragOut` option. */
   allowDragOut?: boolean;
+  /** Live. See `Gantt`'s `dragLabel` option. */
+  dragLabel?: DragLabelResolver;
   /** Live. What a drag snaps to on this Gantt, over the showing preset's own `snap`.
    *  Omitted, the preset decides. */
   snap?: SnapSetting;
@@ -700,6 +703,8 @@ export class GanttShell {
   /** How a bar move drag reads the pointer. Each bar grab reads it again. */
   #moveAxis: MoveAxis = 'single';
   #allowDragOut = false;
+  /** The app's Cursor line text. It changes no paint on its own, so it is a plain field. */
+  #dragLabel: DragLabelResolver | undefined;
   #convenienceChords: ConvenienceChords = {};
   #resolvedConvenienceChords = resolveConvenienceChords(undefined);
   #capabilities!: ResolvedCapabilities;
@@ -1382,6 +1387,7 @@ export class GanttShell {
     this.#pointerActivation = options.pointerActivation ?? 'click';
     this.#moveAxis = options.moveAxis ?? 'single';
     this.#allowDragOut = options.allowDragOut ?? false;
+    this.#dragLabel = options.dragLabel;
     this.#convenienceChords = options.convenienceChords ?? {};
     this.#resolvedConvenienceChords = resolveConvenienceChords(this.#convenienceChords);
     this.#capabilities = this.#resolveCapabilities();
@@ -1442,6 +1448,7 @@ export class GanttShell {
       ...(this.#options.rolledUpEditsFor ? { rolledUpEditsFor: this.#options.rolledUpEditsFor } : {}),
       committedEntriesById: () => this.#options.dataset.entries.storedValues,
       locale: () => this.#frameSettings.effectiveLocale,
+      dragLabel: () => this.#dragLabel,
       applyGestureState: (preview, pendingBarIds, cursor, rowDrop) => {
         setOptional(this.#interactionState, 'preview', preview);
         this.#previewDatasetRevision = this.#options.dataset.datasetRevision;
@@ -2354,6 +2361,15 @@ export class GanttShell {
   /** Live: the next pointer move of a bar drag reads the new value. */
   set allowDragOut(next: boolean) {
     this.#allowDragOut = next;
+  }
+
+  get dragLabel(): DragLabelResolver | undefined {
+    return this.#dragLabel;
+  }
+
+  /** Live: the next painted frame of a drag reads it. A drag under way picks it up. */
+  set dragLabel(next: DragLabelResolver | undefined) {
+    this.#dragLabel = next;
   }
 
   get convenienceChords(): ConvenienceChords {

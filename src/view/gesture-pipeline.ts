@@ -6,7 +6,10 @@
 // "Host" is a retired word, #64, for smuggling two concepts under one name.)
 
 import {
+  cursorInstantForX,
+  cursorLabelAt,
   cursorLabelForX,
+  dragLabelContext,
   draftForMove,
   draftForResize,
   previewOffsets,
@@ -16,6 +19,8 @@ import {
 import type {
   Bar,
   BarPreview,
+  DragLabelResolver,
+  DragLabelSubject,
   DropPlace,
   RowDropZone,
   RowsForDrop,
@@ -162,6 +167,8 @@ export interface GesturePipelineDeps {
   committedEntriesById(): ReadonlyMap<EntryId, StoredEntry>;
   /** Locale for `cursorLabelForX` — the same value header ticks already use. */
   locale?(): Intl.LocalesArgument | undefined;
+  /** The app's Cursor line text, read once per painted frame. `undefined` keeps the library text. */
+  dragLabel?(): DragLabelResolver | undefined;
   /** One `InteractionState` write for the live or held preview and the pending-bar
    *  ids. `undefined` preview parks bars on committed geometry; `undefined` pendingBarIds clears the
    *  `pending` token. There is no arm lock (#272/#273 — `session()` supersedes a held gesture instead
@@ -279,6 +286,13 @@ export class GesturePipeline {
   #held: HeldGesture | undefined;
   /** Content-x of the live pointer, coalesced with the preview on the same rAF. */
   #scheduledCursorX: number | undefined;
+  /** Horizontal travel of the live pointer, coalesced with the cursor. `dragLabel` reads it. */
+  #scheduledDxPx = 0;
+  /** The grabbed Entry and gesture of the live drag. `dragLabel` describes this Entry. It is
+   *  `undefined` once the drag commits or cancels. */
+  #dragLabelAnchor: { readonly gesture: EntryGesture; readonly entry: Entry } | undefined;
+  /** One `renderer-failed` report per drag: a throwing `dragLabel` would otherwise report each frame. */
+  #dragLabelFaultReported = false;
 
   constructor(deps: GesturePipelineDeps) {
     this.#deps = deps;
@@ -306,6 +320,8 @@ export class GesturePipeline {
     const bars = this.#entriesForGesture(grabbed, capability, edge);
     if (bars.length === 0) return undefined;
     const anchor = bars[0]!;
+    this.#dragLabelAnchor = { gesture, entry: anchor };
+    this.#dragLabelFaultReported = false;
     // A reorder never drafts a date (D2), so `#proposalFor` — the only reader of this — never runs
     // for one either (`proposalFor` below). Computing it there anyway would draft dates nothing reads.
     const draftedEntries = gesture.kind === 'reorder' ? undefined : this.#draftedEntries(bars, capability);
@@ -350,7 +366,7 @@ export class GesturePipeline {
     };
     const previewNow = (dxPx: number, options: DraftOptions | undefined): void => {
       const drop = dropFor(options, true);
-      this.#preview(proposalFor(dxPx, options, drop), options?.cursorX);
+      this.#preview(proposalFor(dxPx, options, drop), options?.cursorX, dxPx);
       if (options?.contentY !== undefined && reorders())
         this.#deps.rowHoverExpand.holdOver(intoRowOf(drop), previewAgain);
     };
@@ -806,6 +822,7 @@ export class GesturePipeline {
    *  holds the **commit draft** as preview and marks the bars `pending` until it settles. */
   #commit(gesture: EntryGesture, proposal: GestureProposal): Promise<boolean> {
     this.#scheduledCursorX = undefined;
+    this.#dragLabelAnchor = undefined;
     // A refused drop (or any drag whose draft ended up writing nothing) leaves the pointer up with
     // no commit to settle — `#settle` never runs, so its own `#preview(undefined)` never fires
     // either. Clear the paint here instead, or a refused row keeps its highlight until a later
@@ -1152,24 +1169,91 @@ export class GesturePipeline {
 
   /** Coalesces on the pipeline's own rAF — a drag's every pointermove replaces the scheduled
    *  draft, but only the last one before the next frame is ever painted. */
-  #preview(proposal: GestureProposal | undefined, cursorX?: number): void {
+  #preview(proposal: GestureProposal | undefined, cursorX?: number, dxPx = 0): void {
     this.#scheduledProposal = proposal;
     this.#scheduledCursorX = proposal === undefined ? undefined : cursorX;
+    this.#scheduledDxPx = dxPx;
+    if (proposal === undefined) this.#dragLabelAnchor = undefined;
     this.#previewFrame.request();
   }
 
-  /** Label snaps even while the bar preview is unsnapped. */
+  /** Label snaps even while the bar preview is unsnapped. The app's `dragLabel` text replaces the
+   *  library text when it returns a string. */
   #computeCursor(): { x: number; label: string } | undefined {
-    if (this.#scheduledCursorX === undefined) return undefined;
+    const x = this.#scheduledCursorX;
+    if (x === undefined) return undefined;
+    const scale = this.#deps.timeScale();
+    const locale = this.#deps.locale?.();
+    const resolver = this.#deps.dragLabel?.();
+    if (resolver === undefined) {
+      return { x, label: cursorLabelForX(x, scale, this.#resolveSnap(false), locale) };
+    }
+    const instant = cursorInstantForX(x, scale, this.#resolveSnap(false));
+    const libraryText = cursorLabelAt(instant, scale, locale);
+    return { x, label: this.#appDragLabel(resolver, instant) ?? libraryText };
+  }
+
+  /** The app's text for this frame, or `undefined` for the library text. A throw falls back to the
+   *  library text and reports once per drag, because a frame that throws once throws every frame. */
+  #appDragLabel(resolver: DragLabelResolver, instant: Instant): string | undefined {
+    const subject = this.#dragLabelSubject();
+    if (subject === undefined) return undefined;
+    try {
+      return resolver(dragLabelContext(subject, instant, this.#deps.timeScale(), this.#deps.locale?.()));
+    } catch (error) {
+      this.#reportDragLabelFault(error);
+      return undefined;
+    }
+  }
+
+  /** What the live drag proposes for its grabbed Entry, with its dates snapped to `gantt.snap`. */
+  #dragLabelSubject(): DragLabelSubject | undefined {
+    const live = this.#dragLabelAnchor;
+    if (live === undefined) return undefined;
+    const { gesture, entry } = live;
+    const span = this.#proposedSpan(gesture, entry);
+    if (span === undefined) return undefined;
+    const drop = this.#scheduledProposal?.drop;
+    const place =
+      drop?.kind === 'place' ? drop.moves.find((moved) => moved.id === entry.id)?.place : undefined;
     return {
-      x: this.#scheduledCursorX,
-      label: cursorLabelForX(
-        this.#scheduledCursorX,
-        this.#deps.timeScale(),
-        this.#resolveSnap(false),
-        this.#deps.locale?.(),
-      ),
+      kind: gesture.kind,
+      entry,
+      ...span,
+      ...(gesture.kind === 'resize' ? { edge: gesture.edge } : undefined),
+      ...(place === undefined ? undefined : { place }),
     };
+  }
+
+  /** The grabbed Entry's dates, snapped to `gantt.snap`. An Alt release writes unsnapped dates. A
+   *  reorder keeps the Entry's own dates. An Entry that does not span time has no dates to show. */
+  #proposedSpan(gesture: EntryGesture, entry: Entry): { start: Instant; end: Instant } | undefined {
+    if (!spansTime(entry)) return undefined;
+    if (gesture.kind === 'reorder') return { start: entry.start, end: entry.end };
+    const base = {
+      zone: this.#deps.timeZone(),
+      scale: this.#deps.timeScale(),
+      snap: this.#resolveSnap(false),
+      entries: [entry],
+      dxPx: this.#scheduledDxPx,
+    };
+    const edits =
+      gesture.kind === 'resize' ? draftForResize({ ...base, edge: gesture.edge }) : draftForMove(base);
+    const edit = edits.get(entry.id);
+    const span = edit === undefined ? undefined : spanAfterEdit(entry, edit);
+    return span?.start === undefined || span.end === undefined
+      ? undefined
+      : { start: span.start, end: span.end };
+  }
+
+  #reportDragLabelFault(error: unknown): void {
+    if (this.#dragLabelFaultReported) return;
+    this.#dragLabelFaultReported = true;
+    const message = 'The dragLabel function threw — the Cursor line label shows the library text.';
+    this.#deps.raiseError(
+      { code: 'renderer-failed', message, severity: 'warning', by: 'core', cause: error },
+      () => console.error(`FreeGantt: ${message}`, error),
+    );
   }
 
   /** The extension hook sees `writes` and the bars follow `paints`. A parent bar's own translated

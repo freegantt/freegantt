@@ -828,6 +828,21 @@ export interface DomTarget {
 }
 
 // @public
+export interface DragLabelContext extends FormatContext {
+    readonly edge?: 'start' | 'end';
+    readonly end: Instant;
+    readonly entry: Entry;
+    readonly instant: Instant;
+    readonly kind: 'move' | 'resize' | 'reorder';
+    readonly place?: TreePlace;
+    readonly start: Instant;
+    readonly time: ZonedTime;
+}
+
+// @public
+export type DragLabelResolver = (context: DragLabelContext) => string | undefined;
+
+// @public
 export class DuplicateDependencyIdError extends FreeGanttError {
     constructor(dependencyId: string, operation: string);
     // (undocumented)
@@ -1550,6 +1565,8 @@ export class Gantt<TProps = unknown> {
     set dateLines(lines: readonly DateLineInput[]);
     // (undocumented)
     destroy(): void;
+    get dragLabel(): DragLabelResolver | undefined;
+    set dragLabel(next: DragLabelResolver | undefined);
     // (undocumented)
     expand(id: RowId | string): void;
     // (undocumented)
@@ -1749,6 +1766,7 @@ export interface GanttOptionsBase<TProps = unknown> {
     dataset: Dataset<TProps>;
     dateLineLabelPlacement?: DateLineLabelPlacement;
     dateLines?: readonly DateLineInput[];
+    dragLabel?: DragLabelResolver;
     gridCellRenderer?: GridCellRenderer;
     gridColumns?: readonly GridColumnInput[];
     gridResizable?: boolean;

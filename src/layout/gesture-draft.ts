@@ -216,14 +216,23 @@ export function previewOffsets(input: PreviewOffsetsInput): readonly BarPreview[
   return out;
 }
 
-/** The Cursor line label at content `x` — `instantForX` → `snapInstant` →
- *  `formatDate`. All `time/` work stays in this file so `view/` never formats a date. */
+/** The Instant the Cursor line reads at content `x`, snapped. */
+export function cursorInstantForX(x: number, scale: TimeScale, snap: SnapUnit): Instant {
+  return snapInstant(scale.timeZone, scale.instantForX(x), snap);
+}
+
+/** The library text of the Cursor line label for a snapped `instant`. All `time/` work stays in this
+ *  file so `view/` never formats a date. */
+export function cursorLabelAt(instant: Instant, scale: TimeScale, locale?: Intl.LocalesArgument): string {
+  return formatDate(instant, { timeZone: scale.timeZone, locale });
+}
+
+/** The Cursor line label at content `x`: the snapped Instant under the pointer, formatted. */
 export function cursorLabelForX(
   x: number,
   scale: TimeScale,
   snap: SnapUnit,
   locale?: Intl.LocalesArgument,
 ): string {
-  const snapped = snapInstant(scale.timeZone, scale.instantForX(x), snap);
-  return formatDate(snapped, { timeZone: scale.timeZone, locale });
+  return cursorLabelAt(cursorInstantForX(x, scale, snap), scale, locale);
 }
