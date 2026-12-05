@@ -77,6 +77,36 @@ export class ExternalDragPipeline {
     return { ...parts, session: (spec) => this.session(spec) };
   }
 
+  /** Where the Placeholder bar sits for a zone: in the zone's row, or in the line below the last row.
+   *  A drop `into` a row of segments aims at the Lane under the pointer. */
+  #placeholderBox(
+    zone: RowDropZone,
+    rows: RowsForDrop,
+    side: string | undefined,
+    hit: GanttHit,
+    span: ReturnType<typeof externalDropSpan>,
+  ): { readonly box: ReturnType<typeof placeholderBarBox>; readonly lane: number | undefined } {
+    const deps = this.#deps;
+    const rowIndex = zone.kind === 'row' ? zone.rowIndex : rows.rows.length;
+    const row = rows.rows[rowIndex];
+    const lane =
+      side === 'into' && row?.childrenAsSegments === true && hit.rowId === row.id ? hit.lane : undefined;
+    const lastRowIndex = rows.rows.length - 1;
+    const fallbackRowIndex = lastRowIndex >= 0 ? lastRowIndex : undefined;
+    const rowHeightIndex = row !== undefined ? rowIndex : fallbackRowIndex;
+    const box = placeholderBarBox({
+      scale: deps.timeScale(),
+      span,
+      rowTop: rows.rowTop(rowIndex),
+      rowHeight: rowHeightIndex === undefined ? deps.barHeightPx() : rows.rowHeightAt(rowHeightIndex),
+      lanes: row === undefined ? [] : deps.lanesOfRow(rowIndex),
+      lane,
+      barHeightPx: deps.barHeightPx(),
+      minBarWidthPx: deps.minBarWidthPx(),
+    });
+    return { box, lane };
+  }
+
   session(spec: ExternalDragSpec): ExternalDragSession {
     const deps = this.#deps;
     // The first zone is `belowLastRow`, never `sourceRow`: a first `sourceRow` would hold the top of
@@ -110,28 +140,7 @@ export class ExternalDragPipeline {
         snap,
         duration: spec.duration,
       });
-      const rowIndex = zone.kind === 'row' ? zone.rowIndex : rows.rows.length;
-      const row = rows.rows[rowIndex];
-      const lane =
-        answer.drop?.side === 'into' && row?.childrenAsSegments === true && hit.rowId === row.id
-          ? hit.lane
-          : undefined;
-      const lastRowIndex = rows.rows.length - 1;
-      const box = placeholderBarBox({
-        scale: deps.timeScale(),
-        span,
-        rowTop: rows.rowTop(rowIndex),
-        rowHeight:
-          row !== undefined
-            ? rows.rowHeightAt(rowIndex)
-            : lastRowIndex >= 0
-              ? rows.rowHeightAt(lastRowIndex)
-              : deps.barHeightPx(),
-        lanes: row === undefined ? [] : deps.lanesOfRow(rowIndex),
-        lane,
-        barHeightPx: deps.barHeightPx(),
-        minBarWidthPx: deps.minBarWidthPx(),
-      });
+      const { box, lane } = this.#placeholderBox(zone, rows, answer.drop?.side, hit, span);
       const cursorX = deps.contentXAtClientX(at.x);
       const drop: ExternalDrop = {
         place: answer.place,
