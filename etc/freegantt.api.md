@@ -1546,6 +1546,7 @@ export class Gantt<TProps = unknown> {
     set headerTickRenderer(renderer: HeaderTickRenderer | undefined);
     get hiddenGridColumns(): readonly FieldKey[];
     hideGridColumn(field: FieldKey): void;
+    hitTest(clientX: number, clientY: number): GanttHit | undefined;
     installPlugin(plugin: ChromePlugin): void;
     get lanes(): LaneRule | undefined;
     set lanes(rule: LaneRule | undefined);
@@ -1680,6 +1681,16 @@ export interface GanttEvents {
     // (undocumented)
     off<K extends keyof GanttEventMap>(name: K, handler: GanttEventHandler<K>): void;
     on<K extends keyof GanttEventMap>(name: K, handler: GanttEventHandler<K>): Disposer;
+}
+
+// @public
+export interface GanttHit {
+    readonly connectorId?: string;
+    readonly entryId?: EntryId;
+    readonly instant?: Instant;
+    readonly lane?: number;
+    readonly pane: PaneName;
+    readonly rowId?: RowId;
 }
 
 // @public (undocumented)

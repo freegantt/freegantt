@@ -92,9 +92,15 @@ export interface InteractionState {
     | { refusedRowId: RowId | undefined; note: string };
 }
 
-/** What `hitTest` found: a bar in the timeline pane, or a row in the grid pane (#185). A row hit
- *  names the row, and the row is what owns Entries — a backend never invents a Bar id for it. */
-export type HitResult = BarHit | RowHit;
+/** What `hitTest` found: a bar or a connector in the timeline pane, or a row in the grid pane (#185).
+ *  A row hit names the row, and the row is what owns Entries — a backend never invents a Bar id for it. */
+export type HitResult = BarHit | RowHit | ConnectorHit;
+
+/** The point landed on a drawn connector line. `connectorId` is the provider id of the connector. */
+export interface ConnectorHit {
+  kind: 'connector';
+  connectorId: string;
+}
 
 export interface BarHit {
   kind: 'bar';

@@ -30,7 +30,14 @@ import type {
   FrameConnector,
   PlannedRowKind,
 } from '../../layout/index.js';
-import type { RenderBackend, RenderSurfaces, InteractionState, HitResult, RowHit } from '../backend.js';
+import type {
+  RenderBackend,
+  RenderSurfaces,
+  InteractionState,
+  HitResult,
+  RowHit,
+  ConnectorHit,
+} from '../backend.js';
 import {
   DEFAULT_DATE_LINE_LABEL_PLACEMENT,
   entryIdOfBar,
@@ -59,6 +66,8 @@ import {
   BAR_HANDLE_CLASS,
   BAR_TESTID,
   COLUMN_HEADER_CLASS,
+  CONNECTOR_CLASS,
+  CONNECTOR_ID_KEY,
   VISUALLY_HIDDEN_CLASS,
   DEFAULT_BAR_LABEL_GAP_PX,
   ENTRY_ID_KEY,
@@ -770,6 +779,15 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
     const id = rowIdFromDataset(row.dataset[ROW_ID_KEY]);
     // A header row carries no Entry, so it is never selectable — `entriesForRow` answers none.
     return id === undefined ? null : { kind: 'row', rowId: id };
+  }
+
+  /** A connector line in the timeline pane. A connector with no provider id is no hit: nothing can
+   *  name it. */
+  function connectorHitUnder(el: Element | null): ConnectorHit | null {
+    const line = el?.closest<HTMLElement>(`.${CONNECTOR_CLASS}`);
+    if (!line || !timelineHost?.contains(line)) return null;
+    const connectorId = line.dataset[CONNECTOR_ID_KEY];
+    return connectorId === undefined ? null : { kind: 'connector', connectorId };
   }
 
   /** S3.8: parks the Cursor line when `x` is undefined; otherwise translates the stroke
@@ -1917,7 +1935,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
         const id = barIdFromDataset(bar.dataset[BAR_ID_KEY]);
         return id ? { kind: 'bar', barId: id } : null;
       }
-      return rowHitUnder(el);
+      return connectorHitUnder(el) ?? rowHitUnder(el);
     },
     destroy() {
       dateLines?.destroy();

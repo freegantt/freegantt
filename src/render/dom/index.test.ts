@@ -1792,6 +1792,45 @@ describe('render/dom backend', () => {
     timeline.remove();
   });
 
+  it('hitTest names the connector under the point', () => {
+    const backend = paintingBackend();
+    const { grid, timeline } = mountSurfaces();
+    backend.mount({ grid, timeline });
+    const frame = computeFrame({
+      entries: sampleEntries.slice(0, 2),
+      scale,
+      preset,
+      visible: { x: 0, y: 0, width: 0, height: 0 },
+      rowHeight: 32,
+      revision: 0,
+      datasetRevision: 0,
+      variants: variantRegistry,
+    });
+    backend.sync(frame);
+    backend.paintConnectors([
+      {
+        id: 'related:ab',
+        path: [
+          { cmd: 'M', x: 10, y: 16 },
+          { cmd: 'L', x: 20, y: 16 },
+        ],
+        flags: {},
+        flagTokens: '',
+      },
+    ]);
+
+    const line = timeline.querySelector<HTMLElement>('[data-connector-id="related:ab"]')!;
+    const original = document.elementFromPoint.bind(document);
+    document.elementFromPoint = (x: number, y: number) => (x === 5 && y === 5 ? line : original(x, y));
+
+    expect(backend.hitTest(point(5, 5))).toEqual({ kind: 'connector', connectorId: 'related:ab' });
+
+    document.elementFromPoint = original;
+    backend.destroy();
+    grid.remove();
+    timeline.remove();
+  });
+
   it('hitTest reports the edge of a resize handle, resolved against resizableEntryId (S3.4, D-S3-4)', () => {
     const backend = paintingBackend();
     const { grid, timeline } = mountSurfaces();

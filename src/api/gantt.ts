@@ -13,6 +13,7 @@ import type {
   ViewportGestures,
   PointerActivation,
   ConvenienceChords,
+  GanttHit,
 } from '../view/index.js';
 import { TimeScaleModel, pickDefined, resolveRowSource } from '../layout/index.js';
 import type {
@@ -1285,6 +1286,14 @@ export class Gantt<TProps = unknown> {
    *  the brand. */
   reveal(id: EntryId | string): void {
     this.#shell.reveal(id);
+  }
+
+  /** Call: `gantt.hitTest(event.clientX, event.clientY)`. Answers what lies under one client point
+   *  of this Gantt: the pane, the Row, the Instant, the Lane, and the Bar or Connector there.
+   *  `undefined` outside both panes, on the splitter, on a scrollbar, under a popup, and after
+   *  `destroy()`. It writes nothing and fires nothing. */
+  hitTest(clientX: number, clientY: number): GanttHit | undefined {
+    return this.#shell.hitTest({ x: clientX, y: clientY });
   }
 
   /** Live (S5.1, #404). See `GanttOptions.plugins`. Assigning diffs by `id`: a new

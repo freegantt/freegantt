@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ## [Unreleased]
 
+### Added
+
+- `gantt.hitTest(clientX, clientY)` answers the pane, Row, Instant, Lane, and Bar or Connector under a client point.
+
 ## [0.3.0] - 2026-11-24
 
 This release is about **dense boards**: timelines where a row holds several bars side by side, where rows have different heights, and where each header cell carries its own meaning.

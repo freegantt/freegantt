@@ -49,6 +49,7 @@ export type { MountLayer } from './mount-layer.js';
 export type { GanttDom, DomTarget } from './gantt-dom.js';
 // #177: `GanttDom.paneOf` answers with it, and `pane-layout.ts` is where the panes themselves live.
 export type { PaneName } from './pane-layout.js';
+export type { GanttHit } from './gantt-hit.js';
 export type { DomEventHandler, DomEventOptions, PluginContextParts } from './plugin-ports.js';
 export type { ViewportGestures, ViewportGestureFlags } from './viewport-gestures.js';
 export type { ConvenienceChords } from './convenience-chords.js';

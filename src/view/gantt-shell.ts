@@ -63,6 +63,8 @@ import { RowDetails } from './row-details.js';
 import type { RowDetailsPorts } from './row-details.js';
 import { createDomBackend } from '../render/dom/index.js';
 import { readPixelProperty } from '../render/dom/pixel-property.js';
+import { hitAt } from './gantt-hit.js';
+import type { GanttHit, GanttHitOptions, GanttHitPorts } from './gantt-hit.js';
 import { PaneLayout } from './pane-layout.js';
 import type { Panes } from './pane-layout.js';
 import { resolveTheme } from './theme.js';
@@ -124,6 +126,7 @@ import {
   spansTime,
 } from '../model/index.js';
 import type {
+  ClientPoint,
   Dataset,
   Disposer,
   Entry,
@@ -1469,7 +1472,11 @@ export class GanttShell {
   /** What does a pointer or keyboard editing attachment ask this shell? */
   #entryGestureContext(): EntryGestureContext {
     return {
-      hitTest: (at) => this.#backend.hitTest(at) ?? undefined,
+      hitTest: (at) => {
+        const hit = this.#backend.hitTest(at);
+        // A connector is no Entry hit: selection and hover keep reading it as empty space.
+        return hit === null || hit.kind === 'connector' ? undefined : hit;
+      },
       entryFor: (barId) => this.#entryFor(barId),
       can: (capability, entry, edge) => this.#capabilities.can(capability, entry, edge),
       // #230 round 4: `interaction/` asks one collaborator, not four. `EntrySelection` answers all of it
@@ -1489,20 +1496,58 @@ export class GanttShell {
       setHovered: (barId) => this.#setHovered(barId),
       setHoveredRow: (rowId) => this.#setHoveredRow(rowId),
       contentXAtPaneOffset: (offsetX) => offsetX + this.#viewport.scroll.x.state.position,
-      // The sticky header sits in flow ahead of the rows (`view/styles.ts`'s `.fg-header`), so a
-      // pane-relative offset counts it. A row's own content-y (what `rowTop`/`rowIndexAtY` index)
-      // does not — subtract it here, once, so a caller never re-derives the header's height by hand.
-      // The timeline pane's top stands in for both panes'. The grid pane shares its top and its
-      // header height (`measureHeaderHeight`). So one client-y reading needs no pane argument.
-      contentYAtClientY: (clientY) =>
-        clientY -
-        this.#paneLayout.timelineTop() +
-        this.#viewport.scroll.y.state.position -
-        this.#paneLayout.measureHeaderHeight(),
+      contentYAtClientY: (clientY) => this.#contentYAtClientY(clientY),
       rowEdgeScroll: this.#rowEdgeScroll,
       session: (grabbed, gesture) => this.#gesturePipeline.session(grabbed, gesture),
       discardHeldGesture: () => this.#gesturePipeline.discardHeldGesture(),
     };
+  }
+
+  /** The sticky header sits in flow ahead of the rows (`view/styles.ts`'s `.fg-header`), so a
+   *  pane-relative offset counts it. A row's own content-y (what `rowTop`/`rowIndexAtY` index) does
+   *  not — subtract it here, once, so a caller never re-derives the header's height by hand. The
+   *  timeline pane's top stands in for both panes'. The grid pane shares its top and its header
+   *  height (`measureHeaderHeight`). So one client-y reading needs no pane argument. */
+  #contentYAtClientY(clientY: number): number {
+    return (
+      clientY -
+      this.#paneLayout.timelineTop() +
+      this.#viewport.scroll.y.state.position -
+      this.#paneLayout.measureHeaderHeight()
+    );
+  }
+
+  #contentXAtClientX(clientX: number): number {
+    return clientX - this.#paneLayout.paneBounds().timeline.left + this.#viewport.scroll.x.state.position;
+  }
+
+  #hitPorts?: GanttHitPorts;
+
+  /** The questions `hitAt` asks this shell, built once. */
+  #hitPortsOf(): GanttHitPorts {
+    this.#hitPorts ??= {
+      paneUnder: (at) => {
+        const element = this.#container.ownerDocument.elementFromPoint(at.x, at.y);
+        return element === null ? undefined : this.#paneLayout.paneOf(element);
+      },
+      paneBoxHolds: (pane, at) => this.#paneLayout.paneBoxHolds(pane, at),
+      contentXAtClientX: (clientX) => this.#contentXAtClientX(clientX),
+      contentYAtClientY: (clientY) => this.#contentYAtClientY(clientY),
+      rowAtY: (y) => this.#layout.rowAtY(y),
+      instantForX: (x) => this.#viewport.timeScale.instantForX(x),
+      backendHit: (at) => this.#backend.hitTest(at),
+    };
+    return this.#hitPorts;
+  }
+
+  /** What lies under this client point, in either pane. `undefined` after `destroy()`. Public
+   *  `Gantt.hitTest` is this call with the strict pane check. */
+  #hitAt(at: ClientPoint, options?: GanttHitOptions): GanttHit | undefined {
+    return this.#destroyed ? undefined : hitAt(at, this.#hitPortsOf(), options);
+  }
+
+  hitTest(at: ClientPoint): GanttHit | undefined {
+    return this.#hitAt(at);
   }
 
   /** Which double-click on this container activates an Entry? */
