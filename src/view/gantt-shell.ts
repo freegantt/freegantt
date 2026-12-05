@@ -174,6 +174,7 @@ import type { GanttShellPorts, PluginContextParts } from './plugin-ports.js';
 import { TreeCollapse } from './tree-collapse.js';
 import type { TreeCollapseContext } from './tree-collapse.js';
 import type { CollapseState } from './collapse-state.js';
+import { PointerHover } from './pointer-hover.js';
 import { EntrySelection } from './entry-selection.js';
 import type { EntrySelectionPorts } from './entry-selection.js';
 import { GesturePipeline } from './gesture-pipeline.js';
@@ -681,13 +682,8 @@ export class GanttShell {
   #convenienceChords: ConvenienceChords = {};
   #resolvedConvenienceChords = resolveConvenienceChords(undefined);
   #capabilities!: ResolvedCapabilities;
-  /** The raw hit under the pointer, reported by `EntrySelectionContext.setHovered` — undefined on
-   *  pointerleave or when nothing is wired (no `entryGestures` attachment). */
-  #hoveredBarId: BarId | undefined;
-  /** The grid row under the pointer, reported by `EntryGestureContext.setHoveredRow` — undefined
-   *  once the pointer leaves the grid pane. `#hoveredRow()` falls back to the hovered bar's own row,
-   *  so this holds only the half the timeline pane cannot answer. */
-  #hoveredRowId: RowId | undefined;
+  /** What the pointer is over: the hovered bar and grid row. Fed by `EntryGestureContext`. */
+  #pointerHover!: PointerHover;
   /** S5.5 (API gap, `s5.5-tooltips-and-context-menu.md` §5): the last-rendered frame's bars, indexed
    *  by bar id. `resolveTooltip` is its only reader. So a hover plugin working from the DOM after
    *  the fact can still build a real `TooltipRendererContext`. A bar's `x`/`y`/`width`/`height`/
@@ -1062,6 +1058,14 @@ export class GanttShell {
     );
     this.#teardown.add(() => this.#paneSizeAttachment.detach());
     this.#applyInteractionOptions();
+    this.#pointerHover = new PointerHover({
+      rowIdForEntry: (id) => this.#layout.rowIdForEntry(id),
+      repaint: () => this.#refreshAffordances(),
+      // No handler, no payload: the hover path allocates nothing.
+      announce: (from, to) => {
+        if (this.#events.hasHandler('hoverChange')) this.#emit('hoverChange', { from, to });
+      },
+    });
     this.#entrySelection = new EntrySelection(this.#entrySelectionPorts());
     this.#treeCollapse = new TreeCollapse(this.#treeCollapseContext());
     this.#rovingFocus = new RovingFocus(this.#panes, this.#rovingFocusPorts());
@@ -1486,8 +1490,8 @@ export class GanttShell {
         activateFromClick: (entry, detail, target) => this.#activateFromClick(entry, detail, target),
       },
       subjectEntryOf: (hit) => this.#subjectEntryOf(hit),
-      setHovered: (barId) => this.#setHovered(barId),
-      setHoveredRow: (rowId) => this.#setHoveredRow(rowId),
+      setHovered: (barId, pointerType) => this.#pointerHover.setBar(barId, pointerType),
+      setHoveredRow: (rowId) => this.#pointerHover.setRow(rowId),
       contentXAtPaneOffset: (offsetX) => offsetX + this.#viewport.scroll.x.state.position,
       // The sticky header sits in flow ahead of the rows (`view/styles.ts`'s `.fg-header`), so a
       // pane-relative offset counts it. A row's own content-y (what `rowTop`/`rowIndexAtY` index)
@@ -1992,6 +1996,11 @@ export class GanttShell {
    *  So no two of them can disagree about what is selected. */
   get selectedEntryIds(): readonly EntryId[] {
     return this.#entrySelection.entryIds;
+  }
+
+  /** The Entry whose bar a mouse or pen is over, or `undefined`. */
+  get hoveredEntryId(): EntryId | undefined {
+    return this.#pointerHover.reportedEntryId;
   }
 
   get variants(): readonly EntryVariant[] {
@@ -2881,27 +2890,6 @@ export class GanttShell {
     return command?.when?.(this.#buildCommandContext()) ?? false;
   }
 
-  #setHovered(next: BarId | undefined): void {
-    if (this.#hoveredBarId === next) return;
-    this.#hoveredBarId = next;
-    this.#refreshAffordances();
-  }
-
-  #setHoveredRow(next: RowId | undefined): void {
-    if (this.#hoveredRowId === next) return;
-    this.#hoveredRowId = next;
-    this.#refreshAffordances();
-  }
-
-  /** Which row reads as hovered. The grid pane names one directly. Over the timeline pane only a bar
-   *  is under the pointer, so the row comes off the frame that drew it. Asked once per affordance
-   *  refresh, never per pointer move beyond that (I5). */
-  #hoveredRow(): RowId | undefined {
-    if (this.#hoveredRowId !== undefined) return this.#hoveredRowId;
-    if (this.#hoveredBarId === undefined) return undefined;
-    return this.#layout.rowIdForEntry(entryIdOfBar(this.#hoveredBarId));
-  }
-
   /** Resolves `hoveredBarId`/`movableBarId`/`resizableEntryId` from the current hover and
    *  selection, writes them into the one long-lived `InteractionState`, and applies. Called whenever
    *  any of the three inputs change — never per pointer move beyond that (I5). `exactOptionalPropertyTypes`
@@ -2909,13 +2897,13 @@ export class GanttShell {
   #refreshAffordances(): void {
     const sole = this.#entrySelection.soleEntry();
     const ids = projectAffordances({
-      hoveredBarId: this.#hoveredBarId,
+      hoveredBarId: this.#pointerHover.paintedBarId,
       soleSelectedEntryId: sole,
       barIdsForEntry: (id) => this.#layout.barIdsForEntry(id),
       canGesture: (capability, id, edge) => this.#canGesture(capability, id, edge),
     });
     setOptional(this.#interactionState, 'hoveredBarId', ids.hoveredBarId);
-    setOptional(this.#interactionState, 'hoveredRowId', this.#hoveredRow());
+    setOptional(this.#interactionState, 'hoveredRowId', this.#pointerHover.rowId);
     setOptional(this.#interactionState, 'movableBarId', ids.movableBarId);
     setOptional(this.#interactionState, 'connectableBarId', ids.connectableBarId);
     setOptional(this.#interactionState, 'resizableEntryId', ids.resizableEntryId);
@@ -3559,6 +3547,7 @@ export class GanttShell {
     });
     this.#lastBarById.clear();
     for (const bar of frame.bars) this.#lastBarById.set(bar.id, bar);
+    this.#pointerHover.forgetUndrawnBar((id) => this.#lastBarById.has(id));
     // The grid pane's spacer mirrors the header's own band count. So both panes resolve
     // their header height from the same `--fg-band-height` expression, and cannot drift.
     // A changed band stack is a changed header height, and the rows' viewport is the pane box minus
