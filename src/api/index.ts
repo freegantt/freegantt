@@ -176,6 +176,7 @@ export type {
   ViewportGestures,
   ViewportGestureFlags,
   PointerActivation,
+  MoveAxis,
   ConvenienceChords,
   CollapseState,
 } from '../view/index.js';

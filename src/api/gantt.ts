@@ -12,6 +12,7 @@ import type {
   Theme,
   ViewportGestures,
   PointerActivation,
+  MoveAxis,
   ConvenienceChords,
   GanttHit,
 } from '../view/index.js';
@@ -239,6 +240,11 @@ export interface GanttOptionsBase<TProps = unknown> {
    *  `capabilities` refuses to write — a writable cell's double-click stays `inlineEditing()`'s own
    *  (the same editable-cell-wins precedence `Enter` already gives the editor). */
   pointerActivation?: PointerActivation;
+  /** Live. Default `'single'`: a bar drag changes the row or the time, whichever way it starts.
+   *  With `'both'`, one drag changes both and commits one undo step. An `entryMove` then can carry
+   *  `place` and `shiftsTime: true` together. If `reorder` refuses any moved Entry, the whole drag
+   *  moves in time only. The next drag reads a new value. A drag under way keeps its own. */
+  moveAxis?: MoveAxis;
   /** Live. What a drag and a keyboard nudge snap to: `{ unit, increment }`, `'tick'` for
    *  one tick of whatever preset is showing, or `'none'`. Omitted, the showing preset's own `snap`
    *  decides — which is `'tick'` for every shipped preset. */
@@ -476,6 +482,7 @@ export class Gantt<TProps = unknown> {
         'lanes',
         'capabilities',
         'pointerActivation',
+        'moveAxis',
         'snap',
         'viewportGestures',
         'convenienceChords',
@@ -1220,6 +1227,15 @@ export class Gantt<TProps = unknown> {
 
   set pointerActivation(next: PointerActivation) {
     this.#shell.pointerActivation = next;
+  }
+
+  /** Live: the next bar drag reads the new value. A drag already under way keeps its own. */
+  get moveAxis(): MoveAxis {
+    return this.#shell.moveAxis;
+  }
+
+  set moveAxis(next: MoveAxis) {
+    this.#shell.moveAxis = next;
   }
 
   /** Live (#262): the next keystroke reads the new flags; no remount. */

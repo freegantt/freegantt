@@ -1447,10 +1447,7 @@ describe('a vertical drag moves a bar to another row (#425)', () => {
   });
 
   it('a diagonal drag both reparents and shifts time — both report true/present', async () => {
-    // Exercises `#writesWithPlace`'s own merge directly, at the pipeline layer this test calls
-    // into by hand. #425 axis lock: `entry-gestures.ts` never feeds this pipeline a real drag with
-    // both a nonzero `dxPx` and a `contentY` together any more (a row-axis drag always zeroes
-    // `dxPx`), so this combination is a pipeline-level check, not a reachable drag any more.
+    // Exercises `#writesWithPlace`'s merge: a move session that gets both `dxPx` and `contentY`.
     const { p2, deps, emitted } = withTree({
       rowDropZoneAt: () => intoP2(),
     });
@@ -1462,6 +1459,89 @@ describe('a vertical drag moves a bar to another row (#425)', () => {
     expect(move.place?.parentId).toBe(p2.id);
     expect(move.shiftsTime).toBe(true);
     expect(move.start).toBe(50);
+  });
+
+  describe('a move session and the reorder capability', () => {
+    it('a move session whose grabbed Entry may not reorder resolves time-only: no place, no row paint', async () => {
+      const { deps, emitted, appliedRowDrops } = withTree({
+        rowDropZoneAt: () => intoP2(),
+        canGesture: (capability) => capability !== 'reorder',
+      });
+      const written: ProposedEdits[] = [];
+      const pipeline = new GesturePipeline({
+        ...deps,
+        commitEntryEdits: (edits) => {
+          written.push(edits);
+          return true;
+        },
+      });
+      const session = pipeline.session(entryId('a'), { kind: 'move' })!;
+
+      session.preview(50, { contentY: 200 });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(appliedRowDrops).not.toHaveLength(0);
+      expect(appliedRowDrops.every((drop) => drop === undefined)).toBe(true);
+      await session.commit(50, { contentY: 200 });
+
+      const move = emitted[1]![1] as EntryMove;
+      expect(move.shiftsTime).toBe(true);
+      expect(move.place).toBeUndefined();
+      const edit = written[0]!.get(entryId('a'))!;
+      expect(edit.parentId).toBeUndefined();
+      expect(edit.siblingIndex).toBeUndefined();
+    });
+
+    it('a move session asks reorder once and keeps the answer, so a rule change waits for the next session', async () => {
+      let reorderAllowed = false;
+      const { deps, emitted } = withTree({
+        rowDropZoneAt: () => intoP2(),
+        canGesture: (capability) => capability !== 'reorder' || reorderAllowed,
+      });
+      const pipeline = new GesturePipeline(deps);
+      const session = pipeline.session(entryId('a'), { kind: 'move' })!;
+      expect(session.reorders).toBe(false);
+      reorderAllowed = true;
+
+      await session.commit(50, { contentY: 200 });
+
+      expect((emitted[1]![1] as EntryMove).place).toBeUndefined();
+    });
+
+    it('a move session of several Entries drops on rows only when every moved Entry may reorder', async () => {
+      const { deps, emitted, appliedRowDrops } = withTree({
+        rowDropZoneAt: () => intoP2(),
+        selectedEntryIds: () => [entryId('a'), entryId('b')],
+        canGesture: (capability, id) => capability !== 'reorder' || id !== entryId('b'),
+      });
+      const pipeline = new GesturePipeline(deps);
+      const session = pipeline.session(entryId('a'), { kind: 'move' })!;
+
+      expect(session.reorders).toBe(false);
+      session.preview(50, { contentY: 200 });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(appliedRowDrops).not.toHaveLength(0);
+      expect(appliedRowDrops.every((drop) => drop === undefined)).toBe(true);
+      await session.commit(50, { contentY: 200 });
+
+      const move = emitted[1]![1] as EntryMove;
+      expect(move.place).toBeUndefined();
+      expect(move.shiftsTime).toBe(true);
+      expect(move.entries.every((detail) => detail.place === undefined)).toBe(true);
+    });
+
+    it('session.reorders is true for a reorder, false for a resize, and follows the grabbed Entry for a move', () => {
+      const allowed = withTree({ rowDropZoneAt: () => intoP2() });
+      const refused = withTree({ canGesture: (capability) => capability !== 'reorder' });
+
+      expect(new GesturePipeline(allowed.deps).session(entryId('a'), { kind: 'reorder' })!.reorders).toBe(
+        true,
+      );
+      expect(
+        new GesturePipeline(allowed.deps).session(entryId('a'), { kind: 'resize', edge: 'end' })!.reorders,
+      ).toBe(false);
+      expect(new GesturePipeline(allowed.deps).session(entryId('a'), { kind: 'move' })!.reorders).toBe(true);
+      expect(new GesturePipeline(refused.deps).session(entryId('a'), { kind: 'move' })!.reorders).toBe(false);
+    });
   });
 
   it("a time drag's payload narrows on shiftsTime before start/end read as Instant", async () => {

@@ -781,15 +781,24 @@ _Avoid_: `row move` (collides with `move`, the time-move gesture — see **Paren
 **Drag axis** (#425):
 Which screen direction a move drag commits to, decided once at arm time and held for the whole
 gesture: "if you start dragging vertically it only allows vertical, and vice versa" (owner ruling).
-The larger of horizontal and vertical travel at that instant wins; a tie picks horizontal. Locked to
-horizontal, the bar moves in time only — no row drop resolves, and `shiftsTime` alone reports the
-change. Locked to vertical, the bar moves between rows only — dates hold still, `shiftsTime` is
-`false`, and a refusal there commits nothing at all. `interaction/pointer-gesture.ts`'s own
-`DragAxis` (`'x' | 'y'`) names the screen fact for any future drag over the same primitive; this
-entry names what a move gesture reads it as. A resize gesture ignores it — it already reads nothing
-but its own edge's horizontal travel. A grid row drag has no axis choice: it only reorders.
-_Avoid_: diagonal drag (retired — an axis lock rules it out; before this, a drag off the source row
-could reparent and shift time in one gesture)
+This holds under `moveAxis: 'single'` (see **Move axis**). The larger of horizontal and vertical
+travel at that instant wins; a tie picks horizontal. Locked to horizontal, the bar moves in time
+only — no row drop resolves, and `shiftsTime` alone reports the change. Locked to vertical, the bar
+moves between rows only — dates hold still, `shiftsTime` is `false`, and a refusal there commits
+nothing at all. `interaction/pointer-gesture.ts`'s own `DragAxis` (`'x' | 'y'`) names the screen
+fact for any future drag over the same primitive; this entry names what a move gesture reads it as.
+A resize gesture ignores it — it already reads nothing but its own edge's horizontal travel. A grid
+row drag has no axis choice: it only reorders.
+_Avoid_: diagonal drag (a `'both'` drag is a **Move axis** setting, not a gesture type)
+
+**Move axis**:
+The Gantt option `moveAxis`: whether a bar move drag holds to one **Drag axis** (`'single'`, the
+default) or reads both axes at once (`'both'`). A `'both'` drag moves the bar to another row and
+another time in one transaction and one undo step, and its `entryMove` can carry `place` and
+`shiftsTime: true` together. It asks **Reorder** for every moved Entry when it arms. One refusal
+makes the whole drag time-only, and the row never previews. The option is live: the next bar grab
+reads the new value, and a drag under way keeps its own. It does not affect a grid row drag.
+_Avoid_: `dragAxis` (collides with **Drag axis**), `locked` as a value (collides with **Locked entry**)
 
 ### Theming and accessibility
 

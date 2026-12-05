@@ -461,3 +461,92 @@ test('holding a vertical bar drag at the bottom edge scrolls the rows, and the d
     .toBe(target.entryId);
   expect(await page.evaluate(() => window.__rowDragChangeCount)).toBe(1);
 });
+
+test("with Move axis 'both', a diagonal bar drag reparents and shifts dates in one undo step", async ({
+  page,
+}) => {
+  await gotoGeneric(page);
+  await page.selectOption('#move-axis-select', 'both');
+  await page.locator('#gantt').scrollIntoViewIfNeeded();
+
+  const rows = (await rowPlan(page)).filter((row) => row.hasOwnBar);
+  const pane = await timelinePaneBox(page);
+  const header = await headerBox(page);
+
+  const {
+    row: leaf,
+    grabX,
+    grabY,
+  } = await firstGrabbableBar(
+    page,
+    rows.filter((row) => row.childCount === 0),
+    pane,
+    header,
+  );
+  const leafParentId = await currentParentId(page, leaf.entryId);
+  const target = rows.find((row) => row.childCount > 0 && row.entryId !== leafParentId)!;
+  const targetBand = (await rowBand(page, target.rowId).boundingBox())!;
+  const startBefore = await page.evaluate(
+    (id) => Number(window.__gantt.dataset.entries.get(id)!.start),
+    leaf.entryId,
+  );
+
+  await countChangesFromHere(page);
+
+  const driftedX = Math.min(grabX + 120, pane.x + pane.width - 10);
+  await dragBarTo(page, grabX, grabY, driftedX, targetBand.y + targetBand.height / 2);
+  await page.mouse.up();
+
+  await expect.poll(() => currentParentId(page, leaf.entryId)).toBe(target.entryId);
+  expect(
+    await page.evaluate((id) => Number(window.__gantt.dataset.entries.get(id)!.start), leaf.entryId),
+  ).not.toBe(startBefore);
+  expect(await page.evaluate(() => window.__rowDragChangeCount)).toBe(1);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => currentParentId(page, leaf.entryId)).toBe(leafParentId);
+  expect(
+    await page.evaluate((id) => Number(window.__gantt.dataset.entries.get(id)!.start), leaf.entryId),
+  ).toBe(startBefore);
+});
+
+test('with Move axis \'both\' and "Lock tree" checked, a diagonal drag shifts dates only', async ({
+  page,
+}) => {
+  await gotoGeneric(page);
+  await page.selectOption('#move-axis-select', 'both');
+  await page.check('#lock-tree-checkbox');
+  await page.locator('#gantt').scrollIntoViewIfNeeded();
+
+  const rows = (await rowPlan(page)).filter((row) => row.hasOwnBar);
+  const pane = await timelinePaneBox(page);
+  const header = await headerBox(page);
+
+  const {
+    row: leaf,
+    grabX,
+    grabY,
+  } = await firstGrabbableBar(
+    page,
+    rows.filter((row) => row.childCount === 0),
+    pane,
+    header,
+  );
+  const leafParentId = await currentParentId(page, leaf.entryId);
+  const target = rows.find((row) => row.childCount > 0 && row.entryId !== leafParentId)!;
+  const targetBand = (await rowBand(page, target.rowId).boundingBox())!;
+  const startBefore = await page.evaluate(
+    (id) => Number(window.__gantt.dataset.entries.get(id)!.start),
+    leaf.entryId,
+  );
+
+  const driftedX = Math.min(grabX + 120, pane.x + pane.width - 10);
+  await dragBarTo(page, grabX, grabY, driftedX, targetBand.y + targetBand.height / 2);
+  await expect(page.locator('#gantt')).not.toHaveAttribute('data-drop', /.+/);
+  await page.mouse.up();
+
+  await expect
+    .poll(() => page.evaluate((id) => Number(window.__gantt.dataset.entries.get(id)!.start), leaf.entryId))
+    .not.toBe(startBefore);
+  expect(await currentParentId(page, leaf.entryId)).toBe(leafParentId);
+});

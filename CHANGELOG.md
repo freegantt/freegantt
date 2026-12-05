@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `gantt.hitTest(clientX, clientY)` answers the pane, Row, Instant, Lane, and Bar or Connector under a client point. ([#703](https://github.com/freegantt/freegantt/issues/703))
 - `timelineActivate` fires on a click on empty timeline space, with the Row, the exact Instant and the Lane. It writes nothing, so the app adds its own Entry. It follows `pointerActivation`. ([#703](https://github.com/freegantt/freegantt/issues/703))
 - Harness: on _Hierarchy and timeline_, click an empty day on the segments row to add a bar there. A readout names the row, day and lane under the pointer.
+- The new `moveAxis` Gantt option lets one bar drag change the row and the time.
+- `'single'` (the default) keeps the 0.3.0 axis lock.
+- `'both'` moves the bar to the row and the time under the pointer, as one undo step.
+- If `reorder` refuses any moved Entry, the whole drag moves in time only.
+- `moveAxis` changes live. The next bar drag reads the new value.
+- Under `'both'`, an `entryMove` can carry `place` and `shiftsTime: true` together.
+- The generic harness page has a Move axis select. `'both'` changes row and time in one bar drag.
 - `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
 - Harness: the dependencies page names the Entry under the pointer in its status bar.
 
