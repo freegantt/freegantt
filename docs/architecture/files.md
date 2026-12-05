@@ -51,6 +51,7 @@ where they do something beyond re-export.
 | `time/zone.ts` | `toPlain(), fromPlain(), startOfDay(), addDays(), addMonths(), addYears(), diffDays(), stepBy(), startOf(), SUPPORTED_TIME_UNITS` | All zone-aware arithmetic, on `temporal-polyfill`'s tree-shaken `/fns` API. The private `UNITS` table is the single source of truth for which units can step and floor — `stepBy` and `startOf` both dispatch through it so they cannot disagree. |
 | `time/input.ts` | `toInstant(), toEndInstant()` | The one place a loose `InstantInput` becomes a stored `Instant`. It lives in `time/` rather than at the `api/` boundary because resolving a Plain time needs the zone and the DST fold/gap policy only `zone.ts` has — and because advancing a date-only `end` by one day is itself zone-aware arithmetic, confined to this layer. |
 | `time/date-only-end.ts` | `startOfNextDay(), startOfLastCoveredDay()` | The calendar arithmetic behind a date-only `end`: where the next local day starts, and where the last day a span covers starts. Both walk a calendar day through `zone.ts`, never a fixed millisecond count, so a DST-shortened or -lengthened day still lands correctly. |
+| `time/duration.ts` | `isUsableDuration()` | Says whether a `Duration` has a known unit, a finite value of 0 or more, and a whole count of a calendar unit. |
 | `time/zoned-time.ts` | `ZonedTime, createZonedTime()` | The zone-bound façade a plugin author reaches through `Dataset.time`. Every method forwards to `zone.ts`; no extra arithmetic. |
 | `time/scale.ts` | `createTimeScale(), TimeScale, ViewPreset, pxPerMsForPreset(), pxPerMsForUnitWidth()` | Instants ⇄ pixels, plus the shipped zoom presets as frozen config objects. `ticks()` walks calendar boundaries; `MAX_TICKS` guards a misconfigured step from looping forever. |
 | `time/format.ts` | `formatDate(), dateFormatter(), formatDateTime(), formatInclusiveDate(), formatStartAndEnd(), joinStartAndEnd(), lastCoveredInstant(), dropRepeatedGranularity()` | The display-side formatting helpers — inclusive ends, locale-bound labels, a start-and-end pair joined one way. Kept small and pure so any consumer-facing text goes through one path. |
@@ -237,6 +238,7 @@ where they do something beyond re-export.
 
 | file | exports | what it is for |
 | --- | --- | --- |
+| `interaction/external-drag.ts` | `beginExternalDragStream()` | Reads the pointer for one external drag from the app's own `pointerdown`. It arms, previews, commits or cancels the session, and stops Escape from clearing the Selection. |
 | `interaction/connect.ts` | `attachConnect()` | The Connect controller: a drag from a connector port to a port of another bar. It proposes the two ends on a drop and writes nothing itself. |
 | `interaction/entry-gestures.ts` | `attachEntryGestures()` | Wires pointer events on entries into the `EntryGestureContext`'s session lifecycle. |
 | `interaction/row-reorder-drag.ts` | `createRowReorderDrag()` | A grid row drag over its own pointer stream: grabs the row's subject and arms a `{ kind: 'reorder' }` session, tree-only, no date write. |

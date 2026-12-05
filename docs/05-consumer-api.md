@@ -240,6 +240,40 @@ board.on('entryDragOut', ({ entry, at }) => {
 });
 ```
 
+### Drag an item from your own list onto the chart
+
+Call `gantt.beginExternalDrag` from your element's `pointerdown` listener. Call it synchronously: the
+event must still be dispatching. Core paints a Placeholder bar, snaps it, shows the Drop target, and
+scrolls the rows at their edge. Core writes nothing. `drag.dropped` settles once. It holds the drop
+after a release over the timeline pane. It holds `undefined` after Escape, `drag.cancel()`, a touch the
+browser took, or a release elsewhere. A drop over a group header is refused.
+
+The `duration` is the span of the Entry you will create. Pass the `duration` from `entryDragOut` to keep
+a span that left the chart. A call with an event that is not a `pointerdown` throws
+`InvalidDragEventError`. A negative, non-finite or fractional-day duration throws
+`InvalidDurationError`.
+
+```ts
+import { Gantt, Dataset } from 'freegantt';
+
+const dataset = new Dataset({ timeZone: 'UTC', entries: [] });
+const board = new Gantt({ container: '#board', dataset });
+const item = document.querySelector<HTMLElement>('#unscheduled-item')!;
+item.style.userSelect = 'none';
+item.style.touchAction = 'none';
+item.draggable = false;
+item.addEventListener('pointerdown', async (event) => {
+  const drag = board.beginExternalDrag({ event, duration: { value: 2, unit: 'day' }, label: 'Review' });
+  const drop = await drag.dropped;
+  if (drop === undefined) return;
+  dataset.entries.add({ id: 'review', name: 'Review', ...drop.place, start: drop.start, end: drop.end });
+});
+```
+
+Give the element three settings. `user-select: none` stops a text selection during the drag.
+`draggable="false"` stops the browser's own image or link drag. `touch-action: none` lets a touch
+press arm after the 400 ms long press, or the browser takes the press for a scroll.
+
 ### Lock an Entry
 
 `locked` is a core Field: the app sets it. The user cannot edit, move, or delete that one row, in

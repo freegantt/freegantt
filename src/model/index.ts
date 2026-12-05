@@ -100,6 +100,8 @@ export {
   FreeGanttError,
   UnsupportedUnitError,
   InvalidSnapIncrementError,
+  InvalidDragEventError,
+  InvalidDurationError,
   ContainerNotFoundError,
   InvalidInstantError,
   InvalidPlainTimeError,

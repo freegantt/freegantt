@@ -24,6 +24,8 @@ import type {
   TodayHighlight,
   ResolvedTodayHighlight,
   RowHeight,
+  RowDropZone,
+  RowsForDrop,
   LaneRule,
   HeaderTickRenderer,
   Overscan,
@@ -182,6 +184,9 @@ import { PointerHover } from './pointer-hover.js';
 import { EntrySelection } from './entry-selection.js';
 import type { EntrySelectionPorts } from './entry-selection.js';
 import { GesturePipeline } from './gesture-pipeline.js';
+import { ExternalDragPipeline } from './external-drag-pipeline.js';
+import type { ExternalDragPaint } from './external-drag-pipeline.js';
+import type { ExternalDrag, ExternalDragContext, ExternalDragOptions } from './external-drag-context.js';
 import type { GesturePipelineDeps } from './gesture-pipeline.js';
 import type { EntryStep } from './entry-step.js';
 
@@ -203,6 +208,9 @@ export type AttachEntryGestures = (
   container: HTMLElement,
   ctx: EntryGestureContext,
 ) => Detachable;
+
+/** Same DI shape again: `interaction/external-drag.ts` reads the pointer for one external drag. */
+export type BeginExternalDrag = (ctx: ExternalDragContext, options: ExternalDragOptions) => ExternalDrag;
 
 /** Same DI shape as `AttachEntryGestures` just above, and the same `ctx` instance.
  *  `interaction/keyboard-editing.ts`'s `attachKeyboardEditing` needs `session()`/`selection`/
@@ -277,6 +285,8 @@ export interface GanttShellWiring {
   columnGestures?: AttachColumnGestures;
   /** Injected, same reason as `entryGestures`. */
   connect?: AttachConnect;
+  /** Injected, same reason as `entryGestures`. */
+  externalDrag?: BeginExternalDrag;
   /** How a committed gesture draft reaches the store. `model/dataset.ts`'s `Dataset`
    *  (this shell's own `dataset` option) has no `transaction()` — "a view never opens a
    *  transaction". So `api/gantt.ts`, which holds the full `api/Dataset` the model interface narrows
@@ -704,6 +714,8 @@ export class GanttShell {
   /** D-GH-2: owns draft math, preview rAF coalescing and the commit pipeline for a move/resize
    *  gesture. Built once, from this shell's own primitives, right after `#capabilities` below. */
   #gesturePipeline!: GesturePipeline;
+  #externalDrag?: ExternalDragPipeline;
+  #liveExternalDrag?: ExternalDrag;
   /** #170: the five seams a plugin registers into, each carrying the refresh it owes. Renderers,
    *  decorations, Bar producers, per-kind capability defaults and Grid columns. */
   #registrations!: PluginRegistrations;
@@ -1085,6 +1097,8 @@ export class GanttShell {
     this.#liveRegion.attach();
     this.#teardown.add(() => this.#liveRegion.detach());
     this.#gesturePipeline = new GesturePipeline(this.#gesturePipelineDeps());
+    // Settles a drag still in flight, while the backend it paints on is still alive.
+    this.#teardown.add(() => this.#liveExternalDrag?.cancel());
     // One `EntryGestureContext`, shared by the pointer attachment and the keyboard one.
     // Both drive the same `#gesturePipeline.session()`, so there is no value in building two.
     const gestureContext = this.#entryGestureContext();
@@ -1439,41 +1453,98 @@ export class GanttShell {
         this.#paintConnectorsForPreview();
       },
       rowDropZoneAt: (contentY, sourceRowIndex, previous) =>
-        rowDropZoneAt(
-          {
-            y: contentY,
-            sourceRowIndex,
-            heights: {
-              indexAtY: (y) => this.#layout.rowIndexAtY(y),
-              topAt: (index) => this.#layout.rowTop(index),
-              rowHeightAt: (index) => this.#layout.rowHeightAt(index),
-              totalHeight: this.#contentSize.height,
-            },
-            rowCount: this.#layout.rowCount,
-            takesWholeRowInto: (index) => this.#layout.plannedRows()[index]?.childrenAsSegments === true,
-          },
-          previous,
-        ),
-      rowsForDrop: () => ({
-        rows: this.#layout.plannedRows(),
-        rowTop: (index) => this.#layout.rowTop(index),
-        rowHeightAt: (index) => this.#layout.rowHeightAt(index),
-        entryOf: (id) => this.#options.dataset.entries.get(id),
-        rootEntries: () => this.#options.dataset.entries.all.filter((entry) => entry.depth === 0),
-      }),
+        this.#rowDropZoneAt(contentY, sourceRowIndex, previous),
+      rowsForDrop: () => this.#rowsForDrop(),
       rowIndexForEntry: (id) => this.#layout.rowIndexForEntry(id),
       rowHoverExpand: this.#rowHoverExpand,
       canPlace: (entry, parentId) => this.#capabilities.canPlace(entry, parentId),
-      verticalDropOffered: () => {
-        const resolved = resolveRowSource(this.#frameSettings.rowSource);
-        return (
-          resolved.source === 'entries' &&
-          resolved.tree === true &&
-          resolved.sort === undefined &&
-          (this.#options.hierarchyFollowsParentId?.() ?? true)
-        );
-      },
+      verticalDropOffered: () => this.#verticalDropOffered(),
     };
+  }
+
+  #rowDropZoneAt(contentY: number, sourceRowIndex: number, previous: RowDropZone): RowDropZone {
+    return rowDropZoneAt(
+      {
+        y: contentY,
+        sourceRowIndex,
+        heights: {
+          indexAtY: (y) => this.#layout.rowIndexAtY(y),
+          topAt: (index) => this.#layout.rowTop(index),
+          rowHeightAt: (index) => this.#layout.rowHeightAt(index),
+          totalHeight: this.#contentSize.height,
+        },
+        rowCount: this.#layout.rowCount,
+        takesWholeRowInto: (index) => this.#layout.plannedRows()[index]?.childrenAsSegments === true,
+      },
+      previous,
+    );
+  }
+
+  #rowsForDrop(): RowsForDrop {
+    return {
+      rows: this.#layout.plannedRows(),
+      rowTop: (index) => this.#layout.rowTop(index),
+      rowHeightAt: (index) => this.#layout.rowHeightAt(index),
+      entryOf: (id) => this.#options.dataset.entries.get(id),
+      rootEntries: () => this.#options.dataset.entries.all.filter((entry) => entry.depth === 0),
+    };
+  }
+
+  /** Does a vertical drop write a tree place? Only a tree built from `parentId`, in tree order. */
+  #verticalDropOffered(): boolean {
+    const resolved = resolveRowSource(this.#frameSettings.rowSource);
+    return (
+      resolved.source === 'entries' &&
+      resolved.tree === true &&
+      resolved.sort === undefined &&
+      (this.#options.hierarchyFollowsParentId?.() ?? true)
+    );
+  }
+
+  /** The pipeline that resolves and paints an external drag, built once on the first drag. */
+  #externalDragPipeline(): ExternalDragPipeline {
+    this.#externalDrag ??= new ExternalDragPipeline({
+      hitAt: (at) => this.#hitAt(at, { skipTopElementCheck: true }),
+      timelinePaneHolds: (at) => this.#paneLayout.paneBoxHolds('timeline', at),
+      contentXAtClientX: (clientX) => this.#contentXAtClientX(clientX),
+      contentYAtClientY: (clientY) => this.#contentYAtClientY(clientY),
+      rowDropZoneAt: (contentY, sourceRowIndex, previous) =>
+        this.#rowDropZoneAt(contentY, sourceRowIndex, previous),
+      rowsForDrop: () => this.#rowsForDrop(),
+      verticalDropOffered: () => this.#verticalDropOffered(),
+      lanesOfRow: (index) => this.#layout.lanesOfRow(index),
+      snap: () => this.snap,
+      preset: () => this.#viewport.preset,
+      timeZone: () => this.#options.dataset.timeZone,
+      timeScale: () => this.#viewport.timeScale,
+      locale: () => this.#frameSettings.effectiveLocale,
+      barHeightPx: () => this.#frameSettings.barHeightPx,
+      minBarWidthPx: () => this.#frameSettings.minBarWidthPx,
+      rowEdgeScroll: this.#rowEdgeScroll,
+      paint: (paint) => this.#paintExternalDrag(paint),
+    });
+    return this.#externalDrag;
+  }
+
+  /** Paints one frame of an external drag, or parks it all when `paint` is `undefined`. */
+  #paintExternalDrag(paint: ExternalDragPaint | undefined): void {
+    setOptional(this.#interactionState, 'placeholderBar', paint?.placeholderBar);
+    setOptional(this.#interactionState, 'cursorX', paint?.cursorX);
+    setOptional(this.#interactionState, 'cursorLabel', paint?.cursorLabel);
+    setOptional(this.#interactionState, 'rowDrop', paint?.rowDrop);
+    this.#backend.applyState(this.#interactionState);
+  }
+
+  /** Starts one external drag. A drag already in flight ends first, so one drag lives at a time. */
+  beginExternalDrag(options: ExternalDragOptions): ExternalDrag {
+    this.#liveExternalDrag?.cancel();
+    const begin = this.#options.wiring.externalDrag;
+    if (this.#destroyed || begin === undefined) {
+      return { dropped: Promise.resolve(undefined), cancel: () => undefined };
+    }
+    const drag = begin(this.#externalDragPipeline().contextFor(this.#panes.timeline), options);
+    this.#liveExternalDrag = drag;
+    return drag;
   }
 
   /** Does this row hide child rows that a drop could land between? A row that draws its children as

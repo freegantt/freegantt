@@ -418,6 +418,11 @@ export class FrameSettings {
     };
   }
 
+  /** Bar height in px, from `--fg-bar-height` — the band a bar takes inside its row or Lane. */
+  get barHeightPx(): number {
+    return this.#metrics.barHeightPx;
+  }
+
   /** Minimum painted bar width in px, from `--fg-bar-min-width` — every bar's painted-span floor. */
   get minBarWidthPx(): number {
     return this.#metrics.minBarWidthPx;

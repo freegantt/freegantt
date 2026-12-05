@@ -76,3 +76,4 @@ export {
   resolvePreset,
 } from './presets.js';
 export type { ShippedPresetId, PresetId, PresetRef } from './presets.js';
+export { isUsableDuration } from './duration.js';

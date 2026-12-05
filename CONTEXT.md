@@ -807,6 +807,26 @@ the release point and the Entry's span as a `Duration`. The app decides what the
 resize and a grid row drag never drag out.
 _Avoid_: drop out, eject
 
+**External drag** (#706):
+A drag that starts on the app's own element outside the Gantt and ends on the chart. The app calls
+`gantt.beginExternalDrag` from the element's `pointerdown`. Core shows a **Placeholder bar** and the
+**Drop target**, snaps the span, and scrolls the rows while the pointer rests at their edge inside the
+timeline pane. It writes nothing. The drag settles with an **External drop**: a **Tree place**, a
+snapped `start` and `end`, and a `lane` over a row that draws its children as segments. A drop over a
+group header is refused, and a drop outside the timeline pane settles with `undefined`. Escape ends it
+and keeps the Selection.
+_Avoid_: HTML5 drag and drop, drag in
+
+**Placeholder bar**:
+The bar an **External drag** paints at the drop. It takes the default bar look and the ghost opacity
+token. It takes no pointer events, and it is no Entry.
+_Avoid_: ghost (the word names the bar a gesture previews)
+
+**External drop**:
+What an **External drag** answers on release: `place` (a **Tree place**), `start`, `end`, and `lane`
+when the pointer is in a Lane. The app writes the Entry from it.
+_Avoid_: drop result
+
 ### Theming and accessibility
 
 **Base stylesheet**:

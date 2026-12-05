@@ -203,6 +203,9 @@ export type {
   EntryActivate,
   TimelineActivate,
   EntryDragOut,
+  ExternalDrag,
+  ExternalDragOptions,
+  ExternalDrop,
   ConnectEnds,
   ConnectHandler,
 } from '../view/index.js';
@@ -327,6 +330,8 @@ export {
   FreeGanttError,
   UnsupportedUnitError,
   InvalidSnapIncrementError,
+  InvalidDragEventError,
+  InvalidDurationError,
   ContainerNotFoundError,
   InvalidInstantError,
   InvalidPlainTimeError,

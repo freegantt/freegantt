@@ -15,6 +15,8 @@ import type {
   MoveAxis,
   ConvenienceChords,
   GanttHit,
+  ExternalDrag,
+  ExternalDragOptions,
 } from '../view/index.js';
 import { TimeScaleModel, pickDefined, resolveRowSource } from '../layout/index.js';
 import type {
@@ -73,9 +75,14 @@ import type {
   ProposedEdits,
   TimeSpan,
 } from '../model/index.js';
-import { CustomRowSourceNotFilterableOrSortableError, PluginSetupError } from '../model/index.js';
+import {
+  CustomRowSourceNotFilterableOrSortableError,
+  InvalidDragEventError,
+  InvalidDurationError,
+  PluginSetupError,
+} from '../model/index.js';
 import { attemptMutation } from './attempt-mutation.js';
-import { now, toInstant } from '../time/index.js';
+import { isUsableDuration, now, toInstant } from '../time/index.js';
 import {
   barMovesOf,
   extraEditsFor,
@@ -104,6 +111,7 @@ import {
   attachKeyboardEditing,
   attachColumnGestures,
   attachConnect,
+  beginExternalDragStream,
 } from '../interaction/index.js';
 
 /** Public, loose. What `GanttOptions.dateLines` and `Gantt.dateLines` both take (S1.13). */
@@ -544,6 +552,7 @@ export class Gantt<TProps = unknown> {
         keyboardEditing: attachKeyboardEditing,
         columnGestures: attachColumnGestures,
         connect: attachConnect,
+        externalDrag: beginExternalDragStream,
         // S3.3: `GanttShell`'s own `dataset` option is `model/`'s narrow `Dataset`
         // interface ("a view never opens a transaction"). This class holds the full `api/Dataset`,
         // so a committed gesture draft reaches the store through here, not through the shell.
@@ -1250,6 +1259,27 @@ export class Gantt<TProps = unknown> {
 
   set allowDragOut(next: boolean) {
     this.#shell.allowDragOut = next;
+  }
+
+  /** Starts a drag from the app's own element outside the Gantt. Call it synchronously from that
+   *  element's `pointerdown` listener. Core paints a Placeholder bar, snaps it, shows the Drop
+   *  target, scrolls the rows at their edge, and ends on release, Escape or `cancel()`. Core writes
+   *  nothing: the app creates the Entry from the drop.
+   *
+   *  Touch: give the element `touch-action: none`, or the browser takes the press for a scroll and the
+   *  400 ms long press never arms. Give the element `user-select: none` and `draggable="false"` too,
+   *  so the browser starts no text selection or native drag.
+   *  @throws InvalidDragEventError when `options.event` is not a `pointerdown`.
+   *  @throws InvalidDurationError when `options.duration` has an unknown unit, a negative or non-finite
+   *  value, or a fraction of a `day` or larger unit. */
+  beginExternalDrag(options: ExternalDragOptions): ExternalDrag {
+    if (options.event.type !== 'pointerdown') {
+      throw new InvalidDragEventError('beginExternalDrag', options.event.type);
+    }
+    if (!isUsableDuration(options.duration)) {
+      throw new InvalidDurationError('beginExternalDrag', options.duration);
+    }
+    return this.#shell.beginExternalDrag(options);
   }
 
   /** Live (#262): the next keystroke reads the new flags; no remount. */
