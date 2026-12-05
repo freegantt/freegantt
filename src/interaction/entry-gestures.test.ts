@@ -1960,7 +1960,14 @@ describe('attachEntryGestures — drag out', () => {
   });
 
   it('a move outside the Gantt stops the row edge scroll and parks the preview at home', () => {
-    const { pane, edgeScroll, previews } = setup({ moveAxis: () => 'both' });
+    const drafts: [number, unknown][] = [];
+    const { pane, edgeScroll, previews } = setup({
+      moveAxis: () => 'both',
+      draftFor: (_gesture, _entries, dxPx, options) => {
+        drafts.push([dxPx, options]);
+        return new Map();
+      },
+    });
 
     pane.dispatchEvent(down(0));
     pane.dispatchEvent(move(60, { clientY: 20 }));
@@ -1972,6 +1979,10 @@ describe('attachEntryGestures — drag out', () => {
     expect(edgeScroll.follows).toHaveLength(followsInside);
     expect(edgeScroll.stops).toBeGreaterThan(stopsInside);
     expect(previews).toHaveLength(previewsInside + 1);
+    // Home means no time offset and no row: the bar paints where it started.
+    const [dxPx, options] = drafts.at(-1)!;
+    expect(dxPx).toBe(0);
+    expect((options as { contentY?: number } | undefined)?.contentY).toBeUndefined();
   });
 
   it('a drag released outside, then a second drag released inside, commits the second', () => {

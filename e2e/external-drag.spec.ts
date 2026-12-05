@@ -149,6 +149,7 @@ test('a drag held below the Gantt does not scroll the rows', async ({ page }) =>
   const before = await rowTop(page, 'rebar');
 
   await dragItemTo(page, { x: pane.x + pane.width / 2, y: list.y + 4 });
+  // Proving a negative needs a wait: 500 ms is enough for one max-speed edge-scroll frame to move the rows.
   await page.waitForTimeout(500);
 
   expect(await rowTop(page, 'rebar')).toBe(before);
@@ -168,6 +169,7 @@ test.describe('on a touch screen', () => {
     const to = await pointInRow(page, 'rebar', 0.5);
 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    // The touch long-press arms the drag after 400 ms; 600 ms is safely past it.
     await page.waitForTimeout(600);
     for (let step = 1; step <= 10; step += 1) {
       const point = {

@@ -223,7 +223,7 @@ board.on('entryMove', (move) => {
 
 A bar move released outside the Gantt normally commits the move. Set `allowDragOut: true` to change that.
 The release then writes nothing, and `entryDragOut` fires. The payload carries the grabbed `entry`,
-every Entry the drag `entries`, the release point `at`, and the Entry's `duration`. Your app decides
+every Entry the drag carried (`entries`), the release point `at`, and the Entry's `duration`. Your app decides
 what the release means. The option is live: the next pointer move reads the new value.
 
 ```ts
