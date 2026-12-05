@@ -177,6 +177,8 @@ export { ZOOM_PRESETS, isTimeUnit } from '../time/index.js';
 export { Viewport } from './viewport/viewport.js';
 export type { ViewportOptions, ViewportHandle, DatasetBinding } from './viewport/viewport.js';
 export {
+  cursorInstantForX,
+  cursorLabelAt,
   cursorLabelForX,
   draftForMove,
   draftForResize,
@@ -184,4 +186,6 @@ export {
   spanAfterEdit,
 } from './gesture-draft.js';
 export type { DraftInput, BarPreview, PreviewOffsetsInput } from './gesture-draft.js';
+export { dragLabelContext } from './drag-label.js';
+export type { DragLabelContext, DragLabelResolver, DragLabelSubject } from './drag-label.js';
 export type { SnapUnit } from '../time/index.js';
