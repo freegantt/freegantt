@@ -135,6 +135,17 @@ describe('createRowEdgeScroll', () => {
     expect(frames).toHaveLength(0);
   });
 
+  it('keeps scrolling after a frame that shares its clock tick with the last one', () => {
+    edgeScroll().follow(NEAR_BOTTOM, scrolled);
+    runFrame(0);
+    expect(scrolled).not.toHaveBeenCalled();
+    expect(frames).toHaveLength(1);
+
+    runFrame();
+    expect(scrollY.state.position).toBeGreaterThan(0);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
   it('stops at the content end, and restarts when the pointer moves', () => {
     scrollY.panTo(1600); // the maximum: 2000 - 400
     const scroll = edgeScroll();
