@@ -1546,11 +1546,8 @@ export class Gantt<TProps = unknown> {
     set headerTickRenderer(renderer: HeaderTickRenderer | undefined);
     get hiddenGridColumns(): readonly FieldKey[];
     hideGridColumn(field: FieldKey): void;
-<<<<<<< HEAD
     hitTest(clientX: number, clientY: number): GanttHit | undefined;
-=======
     get hoveredEntryId(): EntryId | undefined;
->>>>>>> origin/main
     installPlugin(plugin: ChromePlugin): void;
     get lanes(): LaneRule | undefined;
     set lanes(rule: LaneRule | undefined);
