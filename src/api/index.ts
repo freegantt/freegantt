@@ -202,6 +202,7 @@ export type {
   EntryFieldEdit,
   EntryActivate,
   TimelineActivate,
+  EntryDragOut,
   ConnectEnds,
   ConnectHandler,
 } from '../view/index.js';

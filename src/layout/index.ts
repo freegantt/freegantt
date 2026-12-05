@@ -8,6 +8,7 @@ export {
   DEFAULT_BAR_HEIGHT_PX,
 } from './frame.js';
 export { pickDefined } from './pick-defined.js';
+export { spanDuration } from './span-duration.js';
 // `render/dom` never imports `model/` directly (render-boundary, plans/01 §1) — these two id
 // helpers are pure id-string math with no model runtime behind them, re-exported here the same way
 // `ColumnAlign` crosses this same boundary (#54).

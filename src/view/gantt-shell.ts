@@ -398,6 +398,8 @@ export interface GanttShellOptions {
   pointerActivation?: PointerActivation;
   /** Live. See `Gantt`'s `moveAxis` option. */
   moveAxis?: MoveAxis;
+  /** Live. See `Gantt`'s `allowDragOut` option. */
+  allowDragOut?: boolean;
   /** Live. What a drag snaps to on this Gantt, over the showing preset's own `snap`.
    *  Omitted, the preset decides. */
   snap?: SnapSetting;
@@ -687,6 +689,7 @@ export class GanttShell {
   #pointerActivation: PointerActivation = 'click';
   /** How a bar move drag reads the pointer. Each bar grab reads it again. */
   #moveAxis: MoveAxis = 'single';
+  #allowDragOut = false;
   #convenienceChords: ConvenienceChords = {};
   #resolvedConvenienceChords = resolveConvenienceChords(undefined);
   #capabilities!: ResolvedCapabilities;
@@ -1364,6 +1367,7 @@ export class GanttShell {
     this.#resolvedViewportGestures = resolveViewportGestures(this.#viewportGestures);
     this.#pointerActivation = options.pointerActivation ?? 'click';
     this.#moveAxis = options.moveAxis ?? 'single';
+    this.#allowDragOut = options.allowDragOut ?? false;
     this.#convenienceChords = options.convenienceChords ?? {};
     this.#resolvedConvenienceChords = resolveConvenienceChords(this.#convenienceChords);
     this.#capabilities = this.#resolveCapabilities();
@@ -1479,10 +1483,17 @@ export class GanttShell {
     return this.#layout.plannedRows().find((row) => row.id === id)?.childrenAsSegments !== true;
   }
 
+  /** Is this viewport point inside the container's box? The edges count as inside. */
+  #containerHolds(at: ClientPoint): boolean {
+    const box = this.#paneLayout.bounds();
+    return at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
+  }
+
   /** What does a pointer or keyboard editing attachment ask this shell? */
   #entryGestureContext(): EntryGestureContext {
     return {
       moveAxis: () => this.#moveAxis,
+      dragsOut: (at) => this.#allowDragOut && !this.#containerHolds(at),
       hitTest: (at) => {
         const hit = this.#backend.hitTest(at);
         // A connector is no Entry hit: selection and hover keep reading it as empty space.
@@ -2257,6 +2268,15 @@ export class GanttShell {
   /** Live: the next bar grab reads the new value. A drag under way keeps its own. */
   set moveAxis(next: MoveAxis) {
     this.#moveAxis = next;
+  }
+
+  get allowDragOut(): boolean {
+    return this.#allowDragOut;
+  }
+
+  /** Live: the next pointer move of a bar drag reads the new value. */
+  set allowDragOut(next: boolean) {
+    this.#allowDragOut = next;
   }
 
   get convenienceChords(): ConvenienceChords {

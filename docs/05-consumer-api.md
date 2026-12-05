@@ -219,6 +219,27 @@ board.on('entryMove', (move) => {
 });
 ```
 
+### Hand a bar to your own list
+
+A bar move released outside the Gantt normally commits the move. Set `allowDragOut: true` to change that.
+The release then writes nothing, and `entryDragOut` fires. The payload carries the grabbed `entry`,
+every Entry the drag `entries`, the release point `at`, and the Entry's `duration`. Your app decides
+what the release means. The option is live: the next pointer move reads the new value.
+
+```ts
+import { Gantt, Dataset } from 'freegantt';
+
+const dataset = new Dataset({ timeZone: 'UTC', entries: [] });
+const backlog = document.createElement('ul');
+const board = new Gantt({ container: '#board', dataset, allowDragOut: true });
+board.on('entryDragOut', ({ entry, at }) => {
+  const target = document.elementFromPoint(at.x, at.y);
+  if (target === null || !backlog.contains(target)) return;
+  dataset.entries.remove(entry.id);
+  backlog.append(Object.assign(document.createElement('li'), { textContent: entry.name }));
+});
+```
+
 ### Lock an Entry
 
 `locked` is a core Field: the app sets it. The user cannot edit, move, or delete that one row, in

@@ -231,6 +231,12 @@ export function attachEntryGestures(
         // for the first travel, or a still finger would lock the drag to the wrong axis.
         if (session === undefined && !sessionRefused && (dxPx !== 0 || dyPx !== 0)) armSession(axis);
         if (session === undefined) return;
+        // A bar held outside the Gantt parks at home: the drop would hand the Entry to the app.
+        if (grabbedEdge === undefined && ctx.dragsOut({ x: e.clientX, y: e.clientY })) {
+          ctx.rowEdgeScroll.stop();
+          session.preview(0, { suspendSnap: true });
+          return;
+        }
         const rect = pane.getBoundingClientRect();
         const offsetX = e.clientX - rect.left;
         const cursorX = ctx.contentXAtPaneOffset(offsetX);
@@ -246,6 +252,13 @@ export function attachEntryGestures(
         ctx.rowEdgeScroll.follow(e.clientY, previewAtLastPointer);
       },
       commit(e, dxPx, _dyPx, axis): void {
+        // A bar released outside the Gantt hands its Entry to the app and writes nothing.
+        const releasedAt = { x: e.clientX, y: e.clientY };
+        if (session !== undefined && grabbedEdge === undefined && ctx.dragsOut(releasedAt)) {
+          session.dragOut(releasedAt);
+          endGrab();
+          return;
+        }
         // The committed value snaps to the preset's tick unit unless Alt held it off for fine
         // placement — this is the one place snapping actually lands, now that move() above
         // always previews raw. The row drop itself reads the same content-y move() already resolved,

@@ -129,6 +129,7 @@ where they do something beyond re-export.
 | `layout/connectors/clip-path.ts` | `clipPath(), boundsOf(), boundsTouchWindow()` | Clips a connector path to the window. |
 | `layout/connectors/frame-connector.ts` | `FrameConnector` | One connector as the frame carries it. |
 | `layout/frame-row.ts` | `FrameRow` | The painted-row shape `computeFrame` emits and a cell renderer reads. |
+| `layout/span-duration.ts` | `spanDuration()` | How long an Entry's span is, as a `Duration`: calendar days when both dates sit on day starts, else elapsed milliseconds. A drag out reports it so a drag back in keeps the span. |
 | `layout/pick-defined.ts` | `pickDefined()` | Copies only defined keys from a patch onto a settings object. |
 | `layout/entry-rule.ts` | `compileEntryRule(), EntryRule, EntryPredicate, FieldMatch, EntryRulePorts` | One match syntax for "which Entry does this rule claim?" — a variant's `when` and a row source's `childrenAsSegments` both compile through this, so `bars/` and `rows/` never import each other over it. |
 | `layout/registration-table.ts` | `createRegistrationTable()` | Stack-per-key registration with a disposer that removes exactly its own entry. Named leaf that `extensions/` may import. |

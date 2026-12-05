@@ -1023,6 +1023,14 @@ export interface EntryDependenciesOptions {
     readonly showLabels?: boolean;
 }
 
+// @public
+export interface EntryDragOut {
+    readonly at: ClientPoint;
+    readonly duration: Duration;
+    readonly entries: readonly Entry[];
+    readonly entry: Entry;
+}
+
 // Warning: (ae-forgotten-export) The symbol "EntryEnvelope" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "RemovableEntryKey" needs to be exported by the entry point index.d.ts
 //
@@ -1483,6 +1491,8 @@ export class Gantt<TProps = unknown> {
     // (undocumented)
     get a11yLabel(): string;
     set a11yLabel(value: string);
+    get allowDragOut(): boolean;
+    set allowDragOut(next: boolean);
     get barLabels(): BarLabels;
     set barLabels(value: BarLabels);
     get barRenderer(): BarRenderer | undefined;
@@ -1662,6 +1672,7 @@ export interface GanttEventMap {
     collapseChange: CollapseChange;
     connect: ConnectEnds;
     entryActivate: EntryActivate;
+    entryDragOut: EntryDragOut;
     entryEdit: EntryFieldEdit;
     // (undocumented)
     entryMove: EntryMove;
@@ -1704,6 +1715,7 @@ export type GanttOptions<TProps = unknown> = GanttOptionsBase<TProps> & GanttSca
 // @public (undocumented)
 export interface GanttOptionsBase<TProps = unknown> {
     a11yLabel?: string;
+    allowDragOut?: boolean;
     barLabels?: BarLabels;
     barRenderer?: BarRenderer;
     capabilities?: Capabilities;

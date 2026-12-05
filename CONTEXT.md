@@ -800,6 +800,13 @@ makes the whole drag time-only, and the row never previews. The option is live: 
 reads the new value, and a drag under way keeps its own. It does not affect a grid row drag.
 _Avoid_: `dragAxis` (collides with **Drag axis**), `locked` as a value (collides with **Locked entry**)
 
+**Drag out** (#706):
+A bar move released outside the Gantt's container while `allowDragOut` is on. It writes nothing,
+parks the bar at home, and fires `entryDragOut` with the grabbed Entry, every Entry the drag carried,
+the release point and the Entry's span as a `Duration`. The app decides what the release means. A
+resize and a grid row drag never drag out.
+_Avoid_: drop out, eject
+
 ### Theming and accessibility
 
 **Base stylesheet**:

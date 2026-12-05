@@ -8,7 +8,7 @@ import type {
   SelectionForGestures,
 } from '../view/index.js';
 import { entryId, entryIdOfBar, barId, rowId, partIndexOfBar } from '../model/index.js';
-import type { Entry, EntryEdits, EntryId, Instant, BarId, StoredEntry } from '../model/index.js';
+import type { ClientPoint, Entry, EntryEdits, EntryId, Instant, BarId, StoredEntry } from '../model/index.js';
 import { EntryStore } from '../data/index.js';
 
 /** `pointer-gesture.ts`'s own touch long-press threshold — this suite reads it only to advance
@@ -87,6 +87,7 @@ function makeContext(overrides: ContextOverrides = {}): {
   activations: [EntryId, number, 'bar' | 'row'][];
   timelineActivations: [number, number, 'click' | 'dblclick'][];
   edgeScroll: EdgeScrollLog;
+  dragOuts: ClientPoint[];
 } {
   const {
     entriesForGesture = (grabbed) => [entryFor(grabbed)],
@@ -104,6 +105,7 @@ function makeContext(overrides: ContextOverrides = {}): {
   const activations: [EntryId, number, 'bar' | 'row'][] = [];
   const timelineActivations: [number, number, 'click' | 'dblclick'][] = [];
   const edgeScroll: EdgeScrollLog = { follows: [], stops: 0 };
+  const dragOuts: ClientPoint[] = [];
 
   const ctx: EntryGestureContext = {
     hitTest: (at) =>
@@ -114,6 +116,7 @@ function makeContext(overrides: ContextOverrides = {}): {
     },
     can: () => true,
     moveAxis: () => 'single',
+    dragsOut: () => false,
     // #198: the shell filters this list by the `select` capability before `interaction/` ever sees it
     // (`gantt-shell.ts#selectableEntriesInRowOrder`), and the capability resolves there once (I14).
     setHovered: () => {},
@@ -150,6 +153,10 @@ function makeContext(overrides: ContextOverrides = {}): {
         },
         cancel: () => {
           previews.push(undefined);
+        },
+        dragOut: (at) => {
+          previews.push(undefined);
+          dragOuts.push(at);
         },
       };
     },
@@ -192,7 +199,7 @@ function makeContext(overrides: ContextOverrides = {}): {
     ...ctxOverrides,
   };
   Object.assign(ctx.selection, selectionOverrides);
-  return { ctx, proposals, previews, commits, activations, timelineActivations, edgeScroll };
+  return { ctx, proposals, previews, commits, activations, timelineActivations, edgeScroll, dragOuts };
 }
 
 function mockPointerCapture(el: HTMLElement): void {
@@ -1750,6 +1757,7 @@ describe('attachEntryGestures — multi-part bars and visible row order (S4.10)'
           commit: () => Promise.resolve(true),
           nudge: () => Promise.resolve(true),
           cancel: () => {},
+          dragOut: () => {},
         };
       },
     });
@@ -1863,6 +1871,7 @@ describe('attachEntryGestures — both-axes bar move', () => {
           },
           nudge: () => Promise.resolve(true),
           cancel: () => {},
+          dragOut: () => {},
         };
       },
     });
@@ -1887,5 +1896,95 @@ describe('attachEntryGestures — both-axes bar move', () => {
     pane.dispatchEvent(up(60, { clientY: 25 }));
 
     expect(seen.at(-1)).toEqual({ gesture: { kind: 'move' }, dxPx: 60, contentY: 25 });
+  });
+});
+
+describe('attachEntryGestures — drag out', () => {
+  const outside = (at: ClientPoint): boolean => at.x >= 100;
+
+  function setup(overrides: ContextOverrides = {}) {
+    const pane = document.createElement('div');
+    mockPointerCapture(pane);
+    const container = document.createElement('div');
+    const rowLayer = document.createElement('div');
+    const made = makeContext({ dragsOut: outside, ...overrides });
+    attachEntryGestures(pane, rowLayer, container, made.ctx);
+    return { pane, ...made };
+  }
+
+  it('a move released outside the Gantt drags out and commits nothing', () => {
+    const { pane, commits, dragOuts } = setup();
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(60));
+    pane.dispatchEvent(move(120, { clientY: 7 }));
+    pane.dispatchEvent(up(120, { clientY: 7 }));
+
+    expect(commits).toEqual([]);
+    expect(dragOuts).toEqual([{ x: 120, y: 7 }]);
+  });
+
+  it('a move released inside the Gantt commits as before', () => {
+    const { pane, commits, dragOuts } = setup();
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(60));
+    pane.dispatchEvent(up(60));
+
+    expect(commits).toHaveLength(1);
+    expect(dragOuts).toEqual([]);
+  });
+
+  it('a move released outside commits as before when the context never drags out', () => {
+    const { pane, commits, dragOuts } = setup({ dragsOut: () => false });
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(60));
+    pane.dispatchEvent(up(120));
+
+    expect(commits).toHaveLength(1);
+    expect(dragOuts).toEqual([]);
+  });
+
+  it('a resize released outside the Gantt never drags out', () => {
+    const { pane, commits, dragOuts } = setup({
+      hitTest: () => ({ kind: 'bar', barId: barId(A), edge: 'end' }),
+    });
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(60));
+    pane.dispatchEvent(up(120));
+
+    expect(commits).toHaveLength(1);
+    expect(dragOuts).toEqual([]);
+  });
+
+  it('a move outside the Gantt stops the row edge scroll and parks the preview at home', () => {
+    const { pane, edgeScroll, previews } = setup({ moveAxis: () => 'both' });
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(60, { clientY: 20 }));
+    const followsInside = edgeScroll.follows.length;
+    const stopsInside = edgeScroll.stops;
+    const previewsInside = previews.length;
+    pane.dispatchEvent(move(120, { clientY: 25 }));
+
+    expect(edgeScroll.follows).toHaveLength(followsInside);
+    expect(edgeScroll.stops).toBeGreaterThan(stopsInside);
+    expect(previews).toHaveLength(previewsInside + 1);
+  });
+
+  it('a drag released outside, then a second drag released inside, commits the second', () => {
+    const { pane, commits, dragOuts } = setup();
+
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(60));
+    pane.dispatchEvent(up(120));
+    pane.dispatchEvent(down(1));
+    pane.dispatchEvent(move(61));
+    pane.dispatchEvent(up(61));
+
+    expect(dragOuts).toHaveLength(1);
+    expect(commits).toHaveLength(1);
   });
 });

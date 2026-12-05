@@ -11,6 +11,7 @@ import {
   draftForResize,
   previewOffsets,
   spanAfterEdit,
+  spanDuration,
 } from '../layout/index.js';
 import type {
   Bar,
@@ -383,6 +384,16 @@ export class GesturePipeline {
       cancel: () => {
         this.#deps.rowHoverExpand.stop();
         this.#preview(undefined);
+      },
+      dragOut: (at) => {
+        this.#deps.rowHoverExpand.stop();
+        this.#preview(undefined);
+        this.#deps.emit('entryDragOut', {
+          entry: anchor,
+          entries: bars,
+          at,
+          duration: spanDuration(this.#deps.timeZone(), anchor),
+        });
       },
     };
   }

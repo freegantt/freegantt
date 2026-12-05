@@ -34,10 +34,12 @@ const PAGE_BRIEFS: Record<HarnessPageId, PageBrief> = {
       'The shipped diamond() variant for checkpoints, and the summary rail for phases',
       'Weekend shading, the today line, and Day / Week / Month zoom',
       'Tooltips, a context menu, inline editing, and undo / redo',
+      'Drag a bar onto the Unscheduled list to take its Entry out of the schedule (allowDragOut)',
     ],
     config: [
       "gridColumns: [{ field: 'owner', columnRenderer }, …]",
       "barRenderer: ({ entry }) => ({ style: { '--fg-bar-fill': … } })",
+      "allowDragOut: true; gantt.on('entryDragOut', ({ entry, at, duration }) => …)",
       "document.documentElement.setAttribute('data-fg-theme', 'dark')",
       ':root.theme-paper { --fg-pane-bg: …; --fg-bar-fill: … }',
     ],

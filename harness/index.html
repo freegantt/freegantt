@@ -370,6 +370,48 @@
         height: 22px;
         background: var(--fg-splitter-color, #e6e2d9);
       }
+
+      /* ---- The Unscheduled list ------------------------------------------------------------- */
+      /* Entries a bar was dragged out to, and the place to drag one back from. `planner-backlog.ts`
+         builds the DOM. `touch-action: none` lets a touch press arm a drag, and `user-select: none`
+         stops the press from starting a text selection. */
+      #backlog {
+        margin-top: 12px;
+        padding: 10px 14px;
+        border: 1px dashed var(--fg-splitter-color, #e6e2d9);
+        border-radius: 10px;
+        background: var(--fg-pane-bg, #fff);
+        color: var(--fg-row-label-color, #1a1815);
+      }
+      .demo-backlog-title {
+        margin: 0 0 8px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .demo-backlog-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 32px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .demo-backlog-item {
+        padding: 6px 10px;
+        border: 1px solid var(--fg-splitter-color, #e6e2d9);
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+      }
+      .demo-backlog-empty {
+        font-size: 12px;
+        opacity: 0.6;
+      }
     </style>
   </head>
   <body>
@@ -394,6 +436,7 @@
 
         <div id="toolbar"></div>
         <div id="gantt"></div>
+        <div id="backlog"></div>
       </main>
     </div>
     <script type="module" src="./planner.ts"></script>

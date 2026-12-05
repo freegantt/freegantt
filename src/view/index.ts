@@ -33,6 +33,7 @@ export type {
   EntryFieldEdit,
   EntryActivate,
   TimelineActivate,
+  EntryDragOut,
   ConnectEnds,
 } from './event-bus.js';
 export type { ConnectHandler } from './connect-proposal.js';

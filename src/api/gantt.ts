@@ -245,6 +245,10 @@ export interface GanttOptionsBase<TProps = unknown> {
    *  `place` and `shiftsTime: true` together. If `reorder` refuses any moved Entry, the whole drag
    *  moves in time only. The next drag reads a new value. A drag under way keeps its own. */
   moveAxis?: MoveAxis;
+  /** Live. Default `false`. A bar move released outside the Gantt writes nothing and fires
+   *  `entryDragOut`, so the app can take the Entry into its own list. The next pointer move reads
+   *  a new value. */
+  allowDragOut?: boolean;
   /** Live. What a drag and a keyboard nudge snap to: `{ unit, increment }`, `'tick'` for
    *  one tick of whatever preset is showing, or `'none'`. Omitted, the showing preset's own `snap`
    *  decides — which is `'tick'` for every shipped preset. */
@@ -483,6 +487,7 @@ export class Gantt<TProps = unknown> {
         'capabilities',
         'pointerActivation',
         'moveAxis',
+        'allowDragOut',
         'snap',
         'viewportGestures',
         'convenienceChords',
@@ -1236,6 +1241,15 @@ export class Gantt<TProps = unknown> {
 
   set moveAxis(next: MoveAxis) {
     this.#shell.moveAxis = next;
+  }
+
+  /** Live: the next pointer move reads the new value. See `GanttOptions.allowDragOut`. */
+  get allowDragOut(): boolean {
+    return this.#shell.allowDragOut;
+  }
+
+  set allowDragOut(next: boolean) {
+    this.#shell.allowDragOut = next;
   }
 
   /** Live (#262): the next keystroke reads the new flags; no remount. */

@@ -67,6 +67,9 @@ export interface EntryGestureSession {
   nudge(direction: 1 | -1, options?: DraftOptions): Promise<boolean>;
   /** Escape / pointer cancel — clears the preview, writes nothing. */
   cancel(): void;
+  /** The drag ended outside the Gantt: clears the preview, writes nothing, and fires
+   *  `entryDragOut` with the Entries this session carries. */
+  dragOut(at: ClientPoint): void;
 }
 
 /** What `interaction/` asks the Selection (#230). `view/entry-selection.ts`'s `EntrySelection`
@@ -112,6 +115,8 @@ export interface ActivationForGestures {
 export interface EntryGestureContext {
   /** Read at each bar grab. A drag keeps the value it started with. */
   moveAxis(): MoveAxis;
+  /** True only while `allowDragOut` is on and `at` lies outside the Gantt's container. */
+  dragsOut(at: ClientPoint): boolean;
   /** Content-surface hit test — `RenderBackend.hitTest`, already client-relative (S1 D-D). */
   hitTest(at: ClientPoint): EntryHit | undefined;
   /** The entry under a bar id, or undefined once a stale bar id outlives its frame. */
