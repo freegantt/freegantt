@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 
 // A click on an empty day of the segments row adds a bar there, through the public `hitTest` and
@@ -92,7 +93,7 @@ test('clicking an empty day on a segments row adds a one-day bar there', async (
 
   await page.mouse.click(at.x, at.y);
 
-  await expect.poll(() => entryCount(page)).toBe(before + 1);
+  expect(await entryCount(page)).toBe(before + 1);
   const added = await addedEntry(page);
   expect(added.parentId).toBe(rowId);
   expect(added.start).toBe(dayStart);
@@ -129,9 +130,19 @@ test('the readout names the row and the day under the pointer', async ({ page })
   const rowId = await segmentsRowId(page);
   const at = await emptyPointOnRow(page, rowId);
 
+  // The readout formats the day with the library's own `formatDate`, so the test builds the same text.
+  const dayLabel = await page.evaluate(
+    async ({ x, y, entry }) => {
+      const { formatDate } = await import(/* @vite-ignore */ entry);
+      const hit = window.__gantt.hitTest(x, y)!;
+      return formatDate(hit.instant!, { timeZone: window.__dataset.timeZone, locale: window.__gantt.locale });
+    },
+    { ...at, entry: `/@fs${path.resolve('src/api/index.ts')}` },
+  );
+
   await page.mouse.move(at.x, at.y);
 
-  await expect(page.locator('#pointer-readout')).toContainText(`Pointing at row ${rowId}`);
+  await expect(page.locator('#pointer-readout')).toContainText(`Pointing at row ${rowId}, ${dayLabel}`);
 });
 
 test('with Lanes on, a click in the second Lane adds an unfilled bar', async ({ page }) => {
@@ -156,6 +167,6 @@ test('with Lanes on, a click in the second Lane adds an unfilled bar', async ({ 
 
   await page.mouse.click(at.x, at.y);
 
-  await expect.poll(() => entryCount(page)).toBe(before + 1);
+  expect(await entryCount(page)).toBe(before + 1);
   expect((await addedEntry(page)).filled).toBe(false);
 });
