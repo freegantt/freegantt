@@ -307,15 +307,25 @@ export class GesturePipeline {
     // A reorder never drafts a date (D2), so `#proposalFor` — the only reader of this — never runs
     // for one either (`proposalFor` below). Computing it there anyway would draft dates nothing reads.
     const draftedEntries = gesture.kind === 'reorder' ? undefined : this.#draftedEntries(bars, capability);
-    const reparents = gesture.kind === 'move' || gesture.kind === 'reorder';
-    const movedTopMost = reparents ? this.#movedTopMost(anchor.id, bars) : [];
-    let sourceRowIndex = reparents ? this.#deps.rowIndexForEntry(anchor.id) : -1;
+    // A move drops on another row only when every Entry it moves may reorder. One refusal makes the
+    // whole drag time-only, and the row never previews. The answer resolves on first use and holds
+    // for the rest of the session, so a later rule change waits for the next session. A plain
+    // time drag never asks.
+    let reordersAnswer: boolean | undefined;
+    const reorders = (): boolean => {
+      reordersAnswer ??=
+        gesture.kind === 'reorder' ||
+        (gesture.kind === 'move' && bars.every((bar) => this.#deps.canGesture('reorder', bar.id)));
+      return reordersAnswer;
+    };
+    const movedTopMost = gesture.kind === 'resize' ? [] : this.#movedTopMost(anchor.id, bars);
+    let sourceRowIndex = gesture.kind === 'resize' ? -1 : this.#deps.rowIndexForEntry(anchor.id);
     // #425: the last resolved zone for this drag, so `rowDropZoneAt`'s hysteresis measures against
     // the drag's own history rather than a fresh reading every frame. `dropFor`'s `persist` flag
     // keeps a `commit()`/`nudge()` call (which never repeats) from advancing it.
     let zone: RowDropZone = { kind: 'sourceRow' };
     const dropFor = (options: DraftOptions | undefined, persist: boolean): RowDrop => {
-      if (!reparents || options?.contentY === undefined) return { kind: 'timeOnly' };
+      if (options?.contentY === undefined || !reorders()) return { kind: 'timeOnly' };
       const resolvedZone = this.#deps.rowDropZoneAt(options.contentY, sourceRowIndex, zone);
       if (persist) zone = resolvedZone;
       return resolveRowDrop({
@@ -339,13 +349,17 @@ export class GesturePipeline {
     const previewNow = (dxPx: number, options: DraftOptions | undefined): void => {
       const drop = dropFor(options, true);
       this.#preview(proposalFor(dxPx, options, drop), options?.cursorX);
-      if (reparents) this.#deps.rowHoverExpand.holdOver(intoRowOf(drop), previewAgain);
+      if (options?.contentY !== undefined && reorders())
+        this.#deps.rowHoverExpand.holdOver(intoRowOf(drop), previewAgain);
     };
     const proposalFor = (dxPx: number, options: DraftOptions | undefined, drop: RowDrop): GestureProposal =>
       gesture.kind === 'reorder'
         ? this.#reorderProposal(anchor.id, drop)
         : this.#proposalFor({ gesture, ...draftedEntries!, grabbed: anchor.id, dxPx, options, drop });
     return {
+      get reorders() {
+        return reorders();
+      },
       preview: (dxPx, options) => {
         hasPreviewed = true;
         lastDxPx = dxPx;

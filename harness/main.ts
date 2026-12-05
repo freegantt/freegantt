@@ -125,6 +125,7 @@ const renameBtn = document.querySelector<HTMLButtonElement>('#rename-btn')!;
 const removeBtn = document.querySelector<HTMLButtonElement>('#remove-btn')!;
 const selectionReadout = document.querySelector<HTMLParagraphElement>('#selection-readout')!;
 const activationReadout = document.querySelector<HTMLParagraphElement>('#activation-readout')!;
+const moveAxisSelect = document.querySelector<HTMLSelectElement>('#move-axis-select')!;
 const pointerActivationSelect = document.querySelector<HTMLSelectElement>('#pointer-activation-select')!;
 const undoChordOffCheckbox = document.querySelector<HTMLInputElement>('#undo-chord-off-checkbox')!;
 const allChordsOffCheckbox = document.querySelector<HTMLInputElement>('#all-chords-off-checkbox')!;
@@ -184,6 +185,12 @@ gantt.on('entryActivate', ({ entry, cause }) => {
 // cell's own double-click editor. The select reconfigures it live, the same shape gridResizable's does.
 pointerActivationSelect.addEventListener('change', () => {
   gantt.pointerActivation = pointerActivationSelect.value === 'dblclick' ? 'dblclick' : 'click';
+});
+
+// `moveAxis` defaults to `'single'`: a bar drag changes the row or the time. `'both'` changes both
+// in one drag, and "Lock tree" shows the reorder rule turning that back into a time-only move.
+moveAxisSelect.addEventListener('change', () => {
+  gantt.moveAxis = moveAxisSelect.value === 'both' ? 'both' : 'single';
 });
 
 // #262: convenienceChords takes a per-command map or a single `boolean` for every convenience
@@ -420,11 +427,15 @@ holdDropCheckbox.addEventListener('change', () => {
 
 // Which moves changed the tree? `place` is present only then.
 gantt.on('entryMove', (move) => {
-  if (move.place === undefined) return;
-  prependLogLine(
-    log,
-    `moved ${move.entry} under ${move.place.parentId ?? 'the root'} at ${move.place.siblingIndex}`,
-  );
+  if (move.place !== undefined) {
+    prependLogLine(
+      log,
+      `moved ${move.entry} under ${move.place.parentId ?? 'the root'} at ${move.place.siblingIndex}`,
+    );
+  }
+  if (move.shiftsTime) {
+    prependLogLine(log, `moved ${move.entry} to start ${move.start.toString()}`);
+  }
 });
 
 // #256: which cells may change? One row's finish date is fixed by contract. Its End cell refuses

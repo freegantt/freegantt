@@ -62,6 +62,8 @@ interface SessionOverrides {
   entriesForGesture?: (grabbed: EntryId, capability: 'move' | 'resize') => Entry[];
   draftFor?: (gesture: EntryGesture, entries: Entry[], dxPx: number, options?: DraftOptions) => EntryEdits;
   commit?: (gesture: EntryGesture, draft: EntryEdits) => Promise<boolean>;
+  /** What `session.reorders` answers for a bar session. A reorder session always answers true. */
+  moveReorders?: boolean;
 }
 
 /** `hitTest` reads a fake `data-hit-x` position map instead of real layout — this suite is about
@@ -89,6 +91,7 @@ function makeContext(overrides: ContextOverrides = {}): {
     entriesForGesture = (grabbed) => [entryFor(grabbed)],
     draftFor = () => new Map(),
     commit = () => Promise.resolve(true),
+    moveReorders = true,
     selection: selectionOverrides,
     ...ctxOverrides
   } = overrides;
@@ -108,6 +111,7 @@ function makeContext(overrides: ContextOverrides = {}): {
       return ORDER.includes(id) ? entryFor(id) : undefined;
     },
     can: () => true,
+    moveAxis: () => 'single',
     // #198: the shell filters this list by the `select` capability before `interaction/` ever sees it
     // (`gantt-shell.ts#selectableEntriesInRowOrder`), and the capability resolves there once (I14).
     setHovered: () => {},
@@ -125,6 +129,7 @@ function makeContext(overrides: ContextOverrides = {}): {
       const entries = entriesForGesture(grabbed, gesture.kind === 'resize' ? 'resize' : 'move');
       if (entries.length === 0) return undefined;
       return {
+        reorders: gesture.kind === 'reorder' || (gesture.kind === 'move' && moveReorders),
         preview: (dxPx, options) => {
           const draft = draftFor(gesture, entries, dxPx, options);
           previews.push(draft);
@@ -1495,6 +1500,7 @@ describe('attachEntryGestures — multi-part bars and visible row order (S4.10)'
       session: (grabbed) => {
         grabbedIds.push(grabbed);
         return {
+          reorders: true,
           preview: () => {},
           commit: () => Promise.resolve(true),
           nudge: () => Promise.resolve(true),
@@ -1539,5 +1545,102 @@ describe('attachEntryGestures — multi-part bars and visible row order (S4.10)'
     pane.dispatchEvent(up(2, { shiftKey: true })); // range to C
 
     expect(proposals).toEqual([[B], [B, C]]);
+  });
+});
+
+describe('attachEntryGestures — both-axes bar move', () => {
+  function setup(overrides: ContextOverrides = {}) {
+    const pane = document.createElement('div');
+    mockPointerCapture(pane);
+    const container = document.createElement('div');
+    const rowLayer = document.createElement('div');
+    const seen: { gesture: EntryGesture; dxPx: number; contentY: number | undefined }[] = [];
+    const made = makeContext({
+      moveAxis: () => 'both',
+      draftFor: (gesture, entries, dxPx, options) => {
+        seen.push({ gesture, dxPx, contentY: options?.contentY });
+        return new Map(entries.map((e) => [e.id, {}]));
+      },
+      ...overrides,
+    });
+    attachEntryGestures(pane, rowLayer, container, made.ctx);
+    return { pane, seen, ...made };
+  }
+
+  it('gives one move session both dxPx and content-y, however the drag starts', () => {
+    const { pane, seen, commits } = setup();
+
+    pane.dispatchEvent(down(0, { clientY: 0 }));
+    pane.dispatchEvent(move(1, { clientY: 20 }));
+    pane.dispatchEvent(move(60, { clientY: 25 }));
+    pane.dispatchEvent(up(60, { clientY: 25 }));
+
+    expect(commits.map(([gesture]) => gesture)).toEqual([{ kind: 'move' }]);
+    expect(seen.at(-1)).toEqual({ gesture: { kind: 'move' }, dxPx: 60, contentY: 25 });
+  });
+
+  it('follows the row edge scroll while the session reorders', () => {
+    const { pane, edgeScroll } = setup();
+
+    pane.dispatchEvent(down(0, { clientY: 0 }));
+    pane.dispatchEvent(move(40, { clientY: 20 }));
+
+    expect(edgeScroll.follows.length).toBeGreaterThan(0);
+  });
+
+  it('reads no content-y and no edge scroll when the session does not reorder', () => {
+    const { pane, seen, edgeScroll } = setup({ moveReorders: false });
+
+    pane.dispatchEvent(down(0, { clientY: 0 }));
+    pane.dispatchEvent(move(1, { clientY: 20 }));
+    pane.dispatchEvent(move(60, { clientY: 25 }));
+    pane.dispatchEvent(up(60, { clientY: 25 }));
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((entry) => entry.contentY === undefined)).toBe(true);
+    expect(seen.at(-1)?.dxPx).toBe(60);
+    expect(edgeScroll.follows).toEqual([]);
+  });
+
+  it('arms a reorder session that holds the dates still when the Entry may not move', () => {
+    const armed: EntryGesture[] = [];
+    const commitArgs: { dxPx: number; contentY: number | undefined }[] = [];
+    const { pane } = setup({
+      session: (_grabbed, gesture) => {
+        if (gesture.kind === 'move') return undefined;
+        armed.push(gesture);
+        return {
+          reorders: true,
+          preview: () => {},
+          commit: (dxPx, options) => {
+            commitArgs.push({ dxPx, contentY: options?.contentY });
+            return Promise.resolve(true);
+          },
+          nudge: () => Promise.resolve(true),
+          cancel: () => {},
+        };
+      },
+    });
+
+    pane.dispatchEvent(down(0, { clientY: 0 }));
+    pane.dispatchEvent(move(1, { clientY: 20 }));
+    pane.dispatchEvent(move(60, { clientY: 25 }));
+    pane.dispatchEvent(up(60, { clientY: 25 }));
+
+    expect(armed).toEqual([{ kind: 'reorder' }]);
+    expect(commitArgs).toEqual([{ dxPx: 0, contentY: 25 }]);
+  });
+
+  it('keeps the value a drag started with when moveAxis changes mid-drag', () => {
+    let axis: 'single' | 'both' = 'both';
+    const { pane, seen } = setup({ moveAxis: () => axis });
+
+    pane.dispatchEvent(down(0, { clientY: 0 }));
+    pane.dispatchEvent(move(1, { clientY: 20 }));
+    axis = 'single';
+    pane.dispatchEvent(move(60, { clientY: 25 }));
+    pane.dispatchEvent(up(60, { clientY: 25 }));
+
+    expect(seen.at(-1)).toEqual({ gesture: { kind: 'move' }, dxPx: 60, contentY: 25 });
   });
 });

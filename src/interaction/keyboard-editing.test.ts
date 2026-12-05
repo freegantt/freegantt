@@ -59,6 +59,7 @@ function makeContext(
   const nudges: [1 | -1, boolean | undefined][] = [];
 
   const ctx: EntryGestureContext = {
+    moveAxis: () => 'single',
     hitTest: () => undefined,
     entryFor: (barId: BarId) => {
       const id = entryIdOfBar(barId);
@@ -92,6 +93,7 @@ function makeContext(
       if (refuseSession.includes(grabbed)) return undefined;
       sessions.push([grabbed, gesture]);
       return {
+        reorders: false,
         preview: () => {},
         commit: () => Promise.resolve(true),
         nudge: (direction, opts) => {

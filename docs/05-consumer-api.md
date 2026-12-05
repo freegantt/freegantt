@@ -196,6 +196,29 @@ gantt.on('beforeEntryMove', (move) => {
 });
 ```
 
+### Move a bar to another row and time in one drag
+
+By default a bar drag holds to the axis it starts on. Set `moveAxis: 'both'` to change the row and
+the time in one drag. The drag writes one undo step. If `reorder` refuses any moved Entry, the whole
+drag moves in time only. The option is live: the next bar drag reads the new value.
+
+<!-- doc-example-setup
+declare function assignCrew(entry: unknown, crewId: unknown): void;
+declare function reschedule(entry: unknown, start: unknown, end: unknown): void;
+-->
+
+```ts
+import { Gantt, Dataset } from 'freegantt';
+
+const dataset = new Dataset({ timeZone: 'UTC', entries: [] });
+const board = new Gantt({ container: '#board', dataset, moveAxis: 'both' });
+// A drag that changes the row also changes the time. Each change has its own check.
+board.on('entryMove', (move) => {
+  if (move.place !== undefined) assignCrew(move.entry, move.place.parentId);
+  if (move.shiftsTime) reschedule(move.entry, move.start, move.end);
+});
+```
+
 ### Lock an Entry
 
 `locked` is a core Field: the app sets it. The user cannot edit, move, or delete that one row, in

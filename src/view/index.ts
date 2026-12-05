@@ -60,6 +60,7 @@ export type {
   EntryGestureContext,
   EntryGestureSession,
   EntryHit,
+  MoveAxis,
   SelectionForGestures,
   ActivationForGestures,
 } from './entry-gesture-context.js';

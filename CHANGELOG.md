@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- The new `moveAxis` Gantt option lets one bar drag change the row and the time.
+- `'single'` (the default) keeps the 0.3.0 axis lock.
+- `'both'` moves the bar to the row and the time under the pointer, as one undo step.
+- If `reorder` refuses any moved Entry, the whole drag moves in time only.
+- `moveAxis` changes live. The next bar drag reads the new value.
+- Under `'both'`, an `entryMove` can carry `place` and `shiftsTime: true` together.
+- The generic harness page has a Move axis select. `'both'` changes row and time in one bar drag.
 - `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
 - Harness: the dependencies page names the Entry under the pointer in its status bar.
 

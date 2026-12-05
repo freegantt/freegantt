@@ -156,7 +156,7 @@ import type { PluginRegistrationPorts } from './plugin-registrations.js';
 import { FrameSettings } from './frame-settings.js';
 import type { FrameSettingsPatch, FrameSettingsPorts } from './frame-settings.js';
 import { projectAffordances } from './affordance-projection.js';
-import type { EntryGestureContext, EntryHit } from './entry-gesture-context.js';
+import type { EntryGestureContext, EntryHit, MoveAxis } from './entry-gesture-context.js';
 import type { ConnectGestureContext } from './connect-context.js';
 import { proposeConnect } from './connect-proposal.js';
 import type { ColumnGestureContext } from './column-gesture-context.js';
@@ -392,6 +392,8 @@ export interface GanttShellOptions {
    *  `capabilities` refuses to write. A writable cell's double-click stays `inlineEditing()`'s own —
    *  the same editable-cell-wins precedence `Enter` already gives the editor. */
   pointerActivation?: PointerActivation;
+  /** Live. See `Gantt`'s `moveAxis` option. */
+  moveAxis?: MoveAxis;
   /** Live. What a drag snaps to on this Gantt, over the showing preset's own `snap`.
    *  Omitted, the preset decides. */
   snap?: SnapSetting;
@@ -679,6 +681,8 @@ export class GanttShell {
    *  `e.detail`). `'dblclick'` gates the click path off entirely and gates the `dblclick` listener
    *  below on instead. */
   #pointerActivation: PointerActivation = 'click';
+  /** How a bar move drag reads the pointer. Each bar grab reads it again. */
+  #moveAxis: MoveAxis = 'single';
   #convenienceChords: ConvenienceChords = {};
   #resolvedConvenienceChords = resolveConvenienceChords(undefined);
   #capabilities!: ResolvedCapabilities;
@@ -1355,6 +1359,7 @@ export class GanttShell {
     this.#viewportGestures = options.viewportGestures ?? {};
     this.#resolvedViewportGestures = resolveViewportGestures(this.#viewportGestures);
     this.#pointerActivation = options.pointerActivation ?? 'click';
+    this.#moveAxis = options.moveAxis ?? 'single';
     this.#convenienceChords = options.convenienceChords ?? {};
     this.#resolvedConvenienceChords = resolveConvenienceChords(this.#convenienceChords);
     this.#capabilities = this.#resolveCapabilities();
@@ -1473,6 +1478,7 @@ export class GanttShell {
   /** What does a pointer or keyboard editing attachment ask this shell? */
   #entryGestureContext(): EntryGestureContext {
     return {
+      moveAxis: () => this.#moveAxis,
       hitTest: (at) => this.#backend.hitTest(at) ?? undefined,
       entryFor: (barId) => this.#entryFor(barId),
       can: (capability, entry, edge) => this.#capabilities.can(capability, entry, edge),
@@ -2195,6 +2201,15 @@ export class GanttShell {
    *  gate an already-attached wheel handler. */
   set pointerActivation(next: PointerActivation) {
     this.#pointerActivation = next;
+  }
+
+  get moveAxis(): MoveAxis {
+    return this.#moveAxis;
+  }
+
+  /** Live: the next bar grab reads the new value. A drag under way keeps its own. */
+  set moveAxis(next: MoveAxis) {
+    this.#moveAxis = next;
   }
 
   get convenienceChords(): ConvenienceChords {
