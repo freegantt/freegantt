@@ -78,6 +78,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Who it reaches: code that switches on `error.code` and checks that every member has a case.
 - Fix: add a case for the new code, or let the default branch take it.
 
+**A horizontal pan during a bar move now moves the bar with the content.**
+
+- Who it reaches: a test that pans the timeline in the middle of a bar move and expects the old drift. The old result was a bug.
+- Fix: expect the bar to stay under the pointer, and the drop to land at the Cursor line.
+
 **`GanttEventMap` has a new key: `entryDragOut`.**
 
 - Who it reaches: code that builds a `GanttEventMap` object by hand, or a type that lists every key of it.
