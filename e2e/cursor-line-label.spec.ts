@@ -6,11 +6,11 @@ import { test, expect } from '@playwright/test';
 // computed colours show which token each part reads.
 async function cursorLineColors(page: import('@playwright/test').Page): Promise<string[]> {
   return page.evaluate(() => {
-    const host = document.querySelector<HTMLElement>('#gantt')!;
+    const container = document.querySelector<HTMLElement>('#gantt')!;
     const probe = (className: string): HTMLElement => {
       const el = document.createElement('div');
       el.className = className;
-      host.append(el);
+      container.append(el);
       return el;
     };
     const line = probe('fg-cursor-line');
@@ -47,12 +47,12 @@ test('the Cursor line tokens fall back to the Date line tokens', async ({ page }
 // A Date line stroke and label must keep the Date line colours when only the Cursor tokens are set.
 async function dateLineColors(page: import('@playwright/test').Page): Promise<string[]> {
   return page.evaluate(() => {
-    const host = document.querySelector<HTMLElement>('#gantt')!;
+    const container = document.querySelector<HTMLElement>('#gantt')!;
     const line = document.createElement('div');
     line.className = 'fg-date-line';
     const label = document.createElement('div');
     label.className = 'fg-date-line-label';
-    host.append(line, label);
+    container.append(line, label);
     const colors = [
       getComputedStyle(line).borderLeftColor,
       getComputedStyle(label).backgroundColor,
@@ -69,9 +69,9 @@ test('the Cursor line tokens theme the cursor apart from the Date lines', async 
   await expect(page.locator('#gantt .fg-bar').first()).toBeVisible();
   const dateLineBefore = await dateLineColors(page);
   await page.evaluate(() => {
-    const host = document.querySelector<HTMLElement>('#gantt')!;
-    host.style.setProperty('--fg-cursor-line-color', 'rgb(1, 2, 3)');
-    host.style.setProperty('--fg-cursor-line-label-color', 'rgb(4, 5, 6)');
+    const container = document.querySelector<HTMLElement>('#gantt')!;
+    container.style.setProperty('--fg-cursor-line-color', 'rgb(1, 2, 3)');
+    container.style.setProperty('--fg-cursor-line-label-color', 'rgb(4, 5, 6)');
   });
   expect(await cursorLineColors(page)).toEqual(['rgb(1, 2, 3)', 'rgb(1, 2, 3)', 'rgb(4, 5, 6)']);
   expect(await dateLineColors(page)).toEqual(dateLineBefore);
