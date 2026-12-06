@@ -95,6 +95,10 @@ function linkSource(options: { readonly inEdit: boolean }) {
     link(fromId: string, toId: string): void {
       store?.set(toId, { predecessors: [...(store.get(toId)?.predecessors ?? []), fromId] });
     },
+    /** A user write that drops every link into `toId`. */
+    unlink(toId: string): void {
+      store?.remove(toId);
+    },
     /** A sync write: the server sent the whole set. */
     replaceWith(links: readonly (readonly [from: string, to: string])[]): void {
       const rows = new Map<string, LinkRow>();
@@ -190,6 +194,38 @@ describe('scheduling() with the dependency source it is given', () => {
     expect(startOf(dataset, 'b')).toBe(day(0));
     expect(links.source.all()).toHaveLength(1);
     expect(dataset.canUndo).toBe(true);
+  });
+
+  it('pushes again when a redo restores the Dependency of a source that omits the in-edit questions', async () => {
+    const { links, dataset } = customPlan({ inEdit: false });
+    links.link('a', 'b');
+    await turns();
+    dataset.undo();
+    dataset.undo();
+    await turns();
+
+    dataset.redo();
+    await turns();
+
+    expect(links.source.all()).toHaveLength(1);
+    expect(startOf(dataset, 'b')).toBe(day(1));
+    expect(dataset.canRedo).toBe(true);
+    dataset.redo();
+    await turns();
+    expect(startOf(dataset, 'b')).toBe(day(1));
+  });
+
+  it('pushes again when an undo restores a removed Dependency of a source that omits the in-edit questions', async () => {
+    const { links, dataset } = customPlan({ inEdit: false });
+    links.replaceWith([['a', 'b']]);
+    await turns();
+    links.unlink('b');
+    await turns();
+    dataset.undo();
+    await turns();
+
+    expect(links.source.all()).toHaveLength(1);
+    expect(startOf(dataset, 'b')).toBe(day(1));
   });
 
   it('pushes a sync-added Dependency of a custom source after one microtask, with no undo step', async () => {

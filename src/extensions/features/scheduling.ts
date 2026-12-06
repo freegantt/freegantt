@@ -666,14 +666,16 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
         queueFloatRefresh();
       });
       // When do Dependencies change? A sync write ran no hook, so the moves follow in a sync write too. A
-      // source with no in-edit questions gets its push after the user's edit. Any change that no commit
-      // answers still refreshes the findings.
+      // source with no in-edit questions gets its push after the user's edit. An undo or redo replays the
+      // rows with no edit hook, so a push for a restored Dependency also follows as a sync write: a new
+      // undo step would clear the redo stack. Any change that no commit answers still refreshes the findings.
       const stopFollowingDependencies = dependencySource.on('change', ({ origin, successorsGained }) => {
         if (origin === 'sync') {
           queueFloatRefresh();
           queuePushAfterSync(successorsGained);
-        } else if (origin === 'user' && !installed?.inEdit) {
-          queuePushAfterEdit(successorsGained);
+        } else if (!installed?.inEdit) {
+          if (origin === 'user') queuePushAfterEdit(successorsGained);
+          else if (origin === 'undo' || origin === 'redo') queuePushAfterSync(successorsGained);
         }
         queueAuditWithoutCommit();
       });
