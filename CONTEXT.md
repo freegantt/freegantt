@@ -922,7 +922,9 @@ stripe (`layout/decoration.ts`'s `DecorationInput`, D-S5-15). `ctx.view.register
 provider)` registers a `DecorationProvider`, a function of the visible span and rows that states
 time or a `RowId`, never pixels; `layout/decorations.ts` converts through the bound `TimeScale`
 (I12), so a shared axis keeps every Decoration in step. `layer` picks `underBars` or `overBars`,
-and several providers on one layer all paint, in registration order.
+and several providers on one layer all paint, in registration order. An `entrySpan` Decoration paints
+between two of the provider's own Instants, not the Entry's dates, in the band one Entry's Bar takes:
+its Lane, or the bar band in a Row with no Lanes.
 _Avoid_: Overlay, band (both name one _kind_ of Decoration's shape, not the registration mechanism)
 
 **Time shading**:

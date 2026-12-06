@@ -18,7 +18,7 @@ import {
   yearPreset,
 } from '../time/index.js';
 import type { ViewPresetHeader } from '../time/index.js';
-import type { DecorationContext } from './decoration.js';
+import type { DecorationContext, DecorationInput } from './decoration.js';
 import { entryId } from '../model/index.js';
 import type { Entry, Instant, TimeSpan } from '../model/index.js';
 import { entryDouble, entryDoubleLike, entryDoubles, entryValuesOf } from './entry-double.js';
@@ -1787,5 +1787,124 @@ describe('placeFrame reuses one entryById Map across frames that share entries (
     // wideScale's pxPerMs (1/1000) makes the 1000ms move exactly 1px — small enough not to touch
     // any other assertion in this file, large enough that a stale cached Entry would fail this one.
     expect(secondX).toBe(firstX! + 1);
+  });
+});
+
+describe('computeFrame — entrySpan decorations', () => {
+  const spanScale = createTimeScale({
+    timeZone: 'UTC',
+    range: { start: instant('2026-08-24T00:00:00Z'), end: instant('2026-09-14T00:00:00Z') },
+    pxPerMs: 1 / (60 * 60 * 1000),
+  });
+  const geometry = { heightPx: 30, gapPx: 6, paddingPx: 10 };
+  const day = (n: number): Instant => instant(`2026-08-${String(24 + n)}T00:00:00Z`);
+  const entryOn = (id: string, extra: Parameters<typeof entryDoubleLike>[1] = {}): Entry =>
+    entryDoubleLike(sampleEntries[0]!, { id, start: day(0), end: day(1), ...extra });
+  const spanFor = (target: Entry) => ({
+    layer: 'underBars' as const,
+    provider: (): readonly DecorationInput[] => [
+      { kind: 'entrySpan', entryId: target.id, start: day(2), end: day(4), class: 'was' },
+    ],
+  });
+  const frameOf = (entries: readonly Entry[], extra: Partial<Parameters<typeof computeFrame>[0]> = {}) =>
+    computeFrame({
+      entries,
+      scale: spanScale,
+      preset: dayPreset,
+      visible,
+      rowHeight: 32,
+      revision: 0,
+      datasetRevision: 0,
+      variants: variantRegistry,
+      ...extra,
+    });
+
+  it("puts an entrySpan in the Lane its Entry's Bar sits in", () => {
+    const entry = entryOn('lane-1');
+    const frame = frameOf([entry], {
+      lanes: { rule: { laneCount: () => 2, laneOf: () => 1 }, geometry },
+      decorationProviders: [spanFor(entry)],
+    });
+    const row = frame.rows[0]!;
+    expect(frame.underBars).toEqual([
+      {
+        kind: 'entrySpan',
+        entryId: entry.id,
+        rowId: row.id,
+        x: spanScale.xForInstant(day(2)),
+        width: spanScale.xForInstant(day(4)) - spanScale.xForInstant(day(2)),
+        top: row.lanes![1]!.top,
+        height: 30,
+        class: 'was',
+      },
+    ]);
+  });
+
+  it('puts an entrySpan in the centred bar band in a Row with no Lanes', () => {
+    const entry = entryOn('plain-1');
+    const frame = frameOf([entry], { decorationProviders: [spanFor(entry)] });
+    const bar = frame.bars[0]!;
+    expect(frame.underBars[0]).toMatchObject({ kind: 'entrySpan', top: bar.y, height: bar.height });
+  });
+
+  it("puts a segment child's entrySpan in that child's Lane on the parent's row", () => {
+    const [parent, child] = entryDoubles([
+      entryValuesOf(entryOn('seg-parent')),
+      entryValuesOf(entryOn('seg-child'), { parentId: 'seg-parent' }),
+    ]) as readonly [Entry, Entry];
+    const frame = frameOf([parent, child], {
+      rows: { source: 'entries', childrenAsSegments: true },
+      lanes: {
+        rule: { laneCount: () => 2, laneOf: (entry) => (entry.id === child.id ? 1 : 0) },
+        geometry,
+      },
+      decorationProviders: [spanFor(child)],
+    });
+    const row = frame.rows[0]!;
+    expect(frame.underBars).toHaveLength(1);
+    expect(frame.underBars[0]).toMatchObject({ rowId: row.id, top: row.lanes![1]!.top, height: 30 });
+  });
+
+  it('clamps an entrySpan to the last Lane, the same as its Bar', () => {
+    const entry = entryOn('clamp-1');
+    const frame = frameOf([entry], {
+      lanes: { rule: { laneCount: () => 2, laneOf: () => 7 }, geometry },
+      decorationProviders: [spanFor(entry)],
+    });
+    expect(frame.underBars[0]).toMatchObject({ top: frame.bars[0]!.y, height: frame.bars[0]!.height });
+    expect(frame.bars[0]!.lane).toBe(1);
+  });
+
+  it('paints an entrySpan for an Entry with no dates, in the band its Bar would take', () => {
+    const entry = entryDouble({ id: 'undated-1' });
+    const frame = frameOf([entry], { decorationProviders: [spanFor(entry)] });
+    expect(frame.bars).toHaveLength(0);
+    expect(frame.underBars).toHaveLength(1);
+    expect(frame.underBars[0]).toMatchObject({ top: 7, height: 18 });
+  });
+
+  it('paints nothing for an Entry a collapsed parent hides', () => {
+    const [parent, child] = entryDoubles([
+      entryValuesOf(entryOn('hide-parent')),
+      entryValuesOf(entryOn('hide-child'), { parentId: 'hide-parent' }),
+    ]) as readonly [Entry, Entry];
+    const frame = frameOf([parent, child], {
+      rows: { source: 'entries', tree: true },
+      collapsed: [parent.id],
+      decorationProviders: [spanFor(child)],
+    });
+    expect(frame.underBars).toEqual([]);
+  });
+
+  it('follows a grown Lane, the same as the Bar', () => {
+    const entry = entryOn('grown-1');
+    const lanes = { rule: { laneCount: () => 2, laneOf: () => 1, height: 'fitLabels' as const }, geometry };
+    const first = frameOf([entry], { lanes }).rows[0]!;
+    const frame = frameOf([entry], {
+      lanes,
+      laneGrowth: new Map([[first.id, [0, 14]]]),
+      decorationProviders: [spanFor(entry)],
+    });
+    expect(frame.underBars[0]).toMatchObject({ top: frame.bars[0]!.y, height: 44 });
   });
 });

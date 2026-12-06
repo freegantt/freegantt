@@ -739,6 +739,16 @@ export type DecorationInput = {
     end: Instant;
     class?: string;
     text?: string;
+}
+/** A box between two Instants in the band where one Entry's Bar sits: its Lane, or the centred bar
+*  band in a Row with no Lanes. `start` and `end` belong to the provider, not to the Entry. */
+| {
+    kind: 'entrySpan';
+    entryId: EntryId;
+    start: Instant;
+    end: Instant;
+    class?: string;
+    text?: string;
 };
 
 // @public
@@ -1215,6 +1225,28 @@ export interface EntryResize extends EntryGestureEvent {
 
 // @public
 export type EntryRule<TProps = Record<string, unknown>> = FieldMatch<TProps> | EntryPredicate<TProps>;
+
+// @public
+export interface EntrySpan {
+    // (undocumented)
+    class?: string;
+    // (undocumented)
+    entryId: EntryId;
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    kind: 'entrySpan';
+    // (undocumented)
+    rowId: RowId;
+    // (undocumented)
+    text?: string;
+    // (undocumented)
+    top: number;
+    // (undocumented)
+    width: number;
+    // (undocumented)
+    x: number;
+}
 
 // @public
 export interface EntryStore<TProps = Record<string, unknown>> extends EntryStoreView<TProps> {

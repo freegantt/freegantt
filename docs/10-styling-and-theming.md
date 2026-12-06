@@ -367,6 +367,7 @@ rename.
 | `.fg-range-band` | A range decoration (weekend shading, and the like). |
 | `.fg-row-stripe` | A row-height decoration stripe. |
 | `.fg-row-span` | A decoration box inside one row, between two Instants. It paints its optional `text` at its end. |
+| `.fg-entry-span` | A decoration box in the band one Entry's Bar takes, its Lane or the bar band, between two Instants. It paints its optional `text` at its end. |
 | `.fg-time-shading` | `timeShading()`'s own band, beside `.fg-range-band` — the Part `--fg-time-shading-fill` paints. |
 | `.fg-popup` | Shared popup surface for tooltips, the context menu, and the reorder wash. |
 | `.fg-tooltip` | `tooltips()` content, inside `.fg-popup`. |

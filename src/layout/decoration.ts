@@ -8,7 +8,7 @@
 // `DecorationContext.rows` is `FrameRow` (layout/'s own row geometry). `model/` may import nothing
 // in `src/` (plans/01 §1), so a type built on either could never live there.
 
-import type { Instant, RowId, TimeSpan, TimeUnit } from '../model/index.js';
+import type { EntryId, Instant, RowId, TimeSpan, TimeUnit } from '../model/index.js';
 import type { ZonedTime } from '../time/index.js';
 import type { FrameRow } from './frame-row.js';
 
@@ -48,7 +48,10 @@ export type DecorationProvider = (ctx: DecorationContext) => readonly Decoration
 export type DecorationInput =
   | { kind: 'rangeBand'; start: Instant; end: Instant; class?: string }
   | { kind: 'rowStripe'; rowId: RowId; class?: string }
-  | { kind: 'rowSpan'; rowId: RowId; start: Instant; end: Instant; class?: string; text?: string };
+  | { kind: 'rowSpan'; rowId: RowId; start: Instant; end: Instant; class?: string; text?: string }
+  /** A box between two Instants in the band where one Entry's Bar sits: its Lane, or the centred bar
+   *  band in a Row with no Lanes. `start` and `end` belong to the provider, not to the Entry. */
+  | { kind: 'entrySpan'; entryId: EntryId; start: Instant; end: Instant; class?: string; text?: string };
 
 /** A `DecorationInput.rangeBand`, resolved to content pixels through the bound `TimeScale`. `class`
  *  lands on the decoration node beside `.fg-range-band`, so two providers' bands are tellable apart
@@ -81,5 +84,20 @@ export interface RowSpan {
   text?: string;
 }
 
+/** A `DecorationInput.entrySpan`, placed in content pixels. `x` and `width` come through the bound
+ *  `TimeScale`. `top` and `height` are the band the Entry's Bar takes in row `rowId`. `class` lands
+ *  beside `.fg-entry-span`. `text` is a plain string the node paints at the span's end. */
+export interface EntrySpan {
+  kind: 'entrySpan';
+  entryId: EntryId;
+  rowId: RowId;
+  x: number;
+  width: number;
+  top: number;
+  height: number;
+  class?: string;
+  text?: string;
+}
+
 /** Any decoration after `layout/` resolved it — what `GeometryFrame.underBars` and `.overBars` carry. */
-export type ResolvedDecoration = RangeBand | RowStripe | RowSpan;
+export type ResolvedDecoration = RangeBand | RowStripe | RowSpan | EntrySpan;
