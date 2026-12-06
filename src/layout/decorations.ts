@@ -144,7 +144,8 @@ function memoKey(input: RunDecorationsInput, providerIds: ReadonlyMap<Decoration
 
 /** One instance per Gantt (I2), held alongside its `FrameLayout` — never shared. `run()` recomputes
  *  only when the window (span, visible rows, provider list, Dataset revision) actually changed since the last call;
- *  otherwise it returns the previous frame's result unchanged. */
+ *  otherwise it returns the previous frame's result. That is the same object only when the timed result
+ *  holds no `entrySpan`; with one, the band is placed again, because a Row or Lane change moves it. */
 export class DecorationRunner {
   #lastKey: string | undefined;
   #lastResult: DecorationsByLayer = EMPTY;
