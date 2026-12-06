@@ -489,7 +489,7 @@ One of the two DOM elements (`grid`, `timeline`) a `RenderBackend.mount()` recei
 _Avoid_: Mount target, Container (Container is the Gantt's own DOM anchor — a different, higher-level concept a Render surface is carved out of)
 
 **Navigation**:
-The view-side motion of the timeline — Preset, Fit, Range, Pan, and Anchored zoom. Distinct from a Dataset `change` (data) and from `gridWidthChange` (Grid pane width). One Viewport Batch delivers at most one `navigationChange`. There is no `beforeNavigationChange`: assignment is reconfiguration, not a vetoable gesture (S1.9).
+The view-side motion of the timeline — Preset, Fit, Range, Pan, and Anchored zoom. Distinct from a Dataset `change` (data) and from `gridWidthChange` (Grid pane width). One Viewport Batch delivers at most one `navigationChange`, and only when its payload differs by value from the last one. A vertical scroll leaves the payload equal, so it does not fire. There is no `beforeNavigationChange`: assignment is reconfiguration, not a vetoable gesture.
 _Avoid_: change (Dataset), viewportChange (Viewport is not public)
 
 **Event bus**:

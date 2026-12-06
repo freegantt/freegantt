@@ -66,8 +66,9 @@ So the reader searches the model, finds nothing, and concludes no notification e
 
 **The payload names the window.** The `NavigationChange` payload carries `presetId`, `fit`,
 `canZoomIn`, `canZoomOut` and `visibleSpan`. `visibleSpan` is the window that shows now, the same
-value `gantt.visibleSpan` reads (#461). A plain scroll changes it too, so the event also fires when
-the zoom stands still. A zoom control built from explicit `range` windows can detect that the user
+value `gantt.visibleSpan` reads (#461). A horizontal pan changes it too, so the event also fires when
+the zoom stands still. The event fires only when the payload changes. A vertical scroll does not fire
+it. For a vertical scroll signal, listen for the DOM `scroll` event in the capture phase on your mount element. A zoom control built from explicit `range` windows can detect that the user
 left its ladder, because `fit` stops being the preset's. Test `fit` by shape, not by `typeof`: a
 zoom gesture writes a `number`, and a consumer stating a tile width writes a `TimeUnitWidth` object.
 

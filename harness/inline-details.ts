@@ -49,6 +49,8 @@ gantt.on('entryActivate', ({ entry }) => {
 // Counts the frames that moved a row. A scroll adds none.
 const layoutReadout = document.querySelector<HTMLSpanElement>('#layout-readout')!;
 gantt.on('navigationChange', () => showLayoutChanges());
+// `navigationChange` stays quiet on a vertical scroll, so a scroll listener keeps the proof live.
+document.querySelector('#gantt')!.addEventListener('scroll', () => showLayoutChanges(), { capture: true });
 function showLayoutChanges(): void {
   requestAnimationFrame(() => {
     layoutReadout.textContent = `Row layout changes: ${panel.layoutChanges}`;

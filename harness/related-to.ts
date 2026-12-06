@@ -56,6 +56,10 @@ function showConnectorCount(): void {
 gantt.on('navigationChange', () => {
   requestAnimationFrame(showConnectorCount);
 });
+// A vertical scroll brings other connectors into the DOM, and `navigationChange` stays quiet on it.
+document
+  .querySelector('#gantt')!
+  .addEventListener('scroll', () => requestAnimationFrame(showConnectorCount), { capture: true });
 dataset.on('change', () => {
   requestAnimationFrame(showConnectorCount);
 });

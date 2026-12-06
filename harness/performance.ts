@@ -88,8 +88,9 @@ requestAnimationFrame(() => {
 });
 
 // How many `.fg-row`/`.fg-bar` nodes does the DOM hold? Re-read on every navigation change (pan,
-// zoom, scroll), rAF-throttled so a fast scroll that fires many events still measures the DOM at
-// most once a frame.
+// zoom) and on every scroll, rAF-throttled so a fast scroll that fires many events still measures
+// the DOM at most once a frame. `navigationChange` stays quiet on a vertical scroll, so the scroll
+// listener on the mount element covers it. Capture phase: `scroll` does not bubble.
 let measureQueued = false;
 
 function updateRenderedCount(): void {
@@ -109,6 +110,7 @@ function queueRenderedCountUpdate(): void {
 }
 
 gantt.on('navigationChange', queueRenderedCountUpdate);
+document.querySelector('#gantt')!.addEventListener('scroll', queueRenderedCountUpdate, { capture: true });
 queueRenderedCountUpdate();
 
 // The dataset-size picker: which count is on screen right now, and a reload for each other one.

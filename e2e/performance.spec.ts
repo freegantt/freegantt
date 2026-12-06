@@ -45,7 +45,7 @@ test('scrolling the main chart pans the overview chart, through the shared Scrol
 
   await expect.poll(() => overviewPane.evaluate((el) => el.scrollLeft)).not.toBe(overviewScrollLeftBefore);
 
-  // The rendered-count readout is wired to `navigationChange`, which a shared-axis scroll also
-  // fires — it must move off its pre-scroll numbers, not just sit at its first reading.
+  // The rendered-count readout is wired to `navigationChange` and to a capture-phase `scroll`
+  // listener on the mount element. A shared-axis scroll reaches it either way.
   await expect(page.locator('#rendered-readout')).toContainText(/Rendered: \d+ rows \/ \d+ bars/);
 });
