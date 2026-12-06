@@ -1907,4 +1907,17 @@ describe('computeFrame — entrySpan decorations', () => {
     });
     expect(frame.underBars[0]).toMatchObject({ top: frame.bars[0]!.y, height: 44 });
   });
+
+  it('paints nothing for an Entry id the Dataset does not hold', () => {
+    const entry = entryOn('known-1');
+    const ghost = entryOn('ghost-1');
+    const frame = frameOf([entry], {
+      rows: {
+        source: 'custom',
+        resolve: () => [{ id: 'mixed', entryIds: [String(entry.id), String(ghost.id)] }],
+      },
+      decorationProviders: [spanFor(ghost)],
+    });
+    expect(frame.underBars).toEqual([]);
+  });
 });

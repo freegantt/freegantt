@@ -1035,7 +1035,7 @@ function placeHeaderBands(
 }
 
 /** Call: `entryBandsIn(rows, mem, barHeightPx)(entryId)`. Where does this Entry's Bar sit in each
- *  frame row that lists it? Same placement the Bar takes, so a span follows its Bar into a grown Lane. */
+ *  frame row that lists it? An id the Dataset does not hold has no Bar, so it has no band. Same placement the Bar takes, so a span follows its Bar into a grown Lane. */
 function entryBandsIn(
   rows: readonly FrameRow[],
   mem: FrameMemory,
@@ -1051,6 +1051,7 @@ function entryBandsIn(
       }
     }
     const entry = mem.entryById.get(id);
+    if (entry === undefined) return [];
     return (rowsByEntry.get(id) ?? []).map((row) => {
       const placed = barPlacementIn(
         mem.laneBandOfEntry(entry, row.lanes ?? []),
