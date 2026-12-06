@@ -2409,6 +2409,7 @@ export interface PluginContextParts<TGantt = unknown, TDataset = unknown> {
         variantFor(entry: Entry): ResolvedVariant;
         resolvedColumns(): readonly GridColumn[];
         registerDecoration(layer: DecorationLayer, provider: DecorationProvider): Disposer;
+        refreshDecorations(): void;
         registerConnector(provider: ConnectorProvider): Disposer;
         refreshConnectors(): void;
         onConnect(handler: ConnectHandler): Disposer;
