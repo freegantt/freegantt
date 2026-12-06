@@ -3347,6 +3347,17 @@ describe('render/dom backend', () => {
       done();
     });
 
+    // A Lane fit repaints the frame it measured. Each Bar it does not move must cost no write.
+    it('a repaint that grows no Lane writes nothing to the Bar', () => {
+      const { backend, bar, done } = paint(laneFrame(), true);
+      const writes = new MutationObserver(() => {});
+      writes.observe(bar, { attributes: true, childList: true, characterData: true, subtree: true });
+      backend.sync(laneFrame());
+      expect(writes.takeRecords()).toEqual([]);
+      writes.disconnect();
+      done();
+    });
+
     it('each fitted Lane guide takes its own Lane’s top and height', () => {
       const frame = laneFrame({ growth: [0, 14] });
       const row = frame.rows[0]!;

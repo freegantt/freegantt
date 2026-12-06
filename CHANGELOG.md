@@ -60,6 +60,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Harness: the performance page counts rendered rows on `navigationChange` and on a capture-phase `scroll` listener.
 - `scheduling()` reads Dependencies from the installed Dependency source, so it no longer names `entryDependencies()` in `requires`. `[scheduling(), entryDependencies()]` still installs, in any order. With no source, the Dataset still throws `MissingPluginError`.
 - A Dependency source outside the Dataset that fires `change` with no Dataset commit now refreshes the scheduling findings.
+- A frame writes nothing to a Bar whose place, size, label and flags stay the same. Before, each frame wrote every painted Bar again. A Lane fit that grows Lanes during a scroll then lays out only the Bars it moves. ([#709](https://github.com/freegantt/freegantt/issues/709))
 
 ### Fixed
 

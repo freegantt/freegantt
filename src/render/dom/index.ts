@@ -282,10 +282,10 @@ function laneGuideGeom(row: FrameRow): LaneGuideGeom {
  *  it can never enter the mid-drag flip this exists for — the renderer has no capability resolution
  *  at `sync` to gate on, and no consumer has asked for that narrowing yet. */
 type BarLabelToken = BarLabelPlacement | 'hidden';
-type BarGeom = Pick<
-  FrameBar,
-  'variant' | 'label' | 'x' | 'y' | 'width' | 'height' | 'flags' | 'a11yLabel' | 'span'
-> & {
+type BarGeom = Pick<FrameBar, 'variant' | 'label' | 'x' | 'y' | 'width' | 'height' | 'a11yLabel' | 'span'> & {
+  /** The `data-flag` tokens. A string, not the frame's flags object: the frame builds a new object
+   *  each time, and the reconciler would then patch every Bar on every frame. */
+  flags: string;
   /** `true` for a locked Entry's bar. */
   locked: boolean;
   /** `true` when the variant's paint owns the whole box. */
@@ -1605,7 +1605,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
           y: bar.y,
           width: bar.width,
           height: bar.height,
-          flags: bar.flags,
+          flags: flagTokens(bar.flags),
           a11yLabel: bar.a11yLabel,
           span: bar.span,
           locked: bar.locked === true,
@@ -1624,7 +1624,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
         // variant was floored or holds a fixed box.
         if (geom.span === 'exact') delete node.dataset['span'];
         else node.dataset['span'] = geom.span;
-        node.dataset['flag'] = flagTokens(geom.flags);
+        node.dataset['flag'] = geom.flags;
         if (geom.locked) node.dataset['locked'] = '';
         else delete node.dataset['locked'];
         // See `BarLabelToken` for what `undefined` vs. each token means and costs.
