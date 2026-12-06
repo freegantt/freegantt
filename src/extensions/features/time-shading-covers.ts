@@ -3,11 +3,10 @@
 // narrow source file, never the `api/index.ts` barrel — that barrel will re-export `timeShading`
 // itself, so a feature file importing it back would close a cycle (no-circular).
 //
-// D-G: each builder answers `coveredSpans(window, time)` with raw, possibly-adjacent spans. The
+// Each builder answers `coveredSpans(window, time)` with raw, possibly-adjacent spans. The
 // union-and-merge into one-rect-per-run bands is `time-shading.ts`'s job, done once for every rule
-// (a single cover or a list) so the two paths can never disagree. `mergeSpans`/`complement` live
-// here because `notCovered` needs them for its own merge, and `time-shading.ts` reuses them rather
-// than re-deriving the same walk.
+// (a single cover or a list) so the two paths can never disagree. Both use `mergeSpans` and
+// `complement` from `time/`, so neither re-derives the same walk.
 
 import type {
   Instant,
@@ -18,7 +17,7 @@ import type {
   TimeUnit,
 } from '../../model/index.js';
 import { EmptyCoversError } from '../../model/index.js';
-import { isCoarserThan, readPlainTime } from '../../api/time-facade.js';
+import { complement, isCoarserThan, mergeSpans, readPlainTime } from '../../api/time-facade.js';
 import type { ZonedTime } from '../../api/time-facade.js';
 
 /** ISO day of week: 1 = Monday … 7 = Sunday — the numbering `ZonedTime.dayOfWeek` already returns
@@ -43,36 +42,6 @@ function clipToWindow(window: TimeSpan, spans: readonly TimeSpan[]): TimeSpan[] 
     if (start < end) clipped.push({ start, end });
   }
   return clipped;
-}
-
-/** Call: `mergeSpans(cover.coveredSpans(window, time))`. Sorts ascending, then folds a run of
- *  overlapping or touching spans into one — the fix for the sub-pixel hairline a weekend's two
- *  adjacent day-spans would otherwise paint as (D-G). */
-export function mergeSpans(spans: readonly TimeSpan[]): TimeSpan[] {
-  const sorted = [...spans].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
-  const merged: TimeSpan[] = [];
-  for (const span of sorted) {
-    const open = merged[merged.length - 1];
-    if (open && span.start <= open.end) {
-      if (span.end > open.end) open.end = span.end;
-    } else {
-      merged.push({ ...span });
-    }
-  }
-  return merged;
-}
-
-/** The gaps `window` leaves once `mergedSpans` (already sorted and merged) are cut out of it —
- *  `notCovered`'s own answer, and every gap is itself half-open. */
-export function complement(window: TimeSpan, mergedSpans: readonly TimeSpan[]): TimeSpan[] {
-  const gaps: TimeSpan[] = [];
-  let cursor = window.start;
-  for (const span of mergedSpans) {
-    if (span.start > cursor) gaps.push({ start: cursor, end: span.start });
-    if (span.end > cursor) cursor = span.end;
-  }
-  if (cursor < window.end) gaps.push({ start: cursor, end: window.end });
-  return gaps;
 }
 
 /** The coarsest of `covers`' own floors (D-H: a list hides only when *no* member reads — the coarsest

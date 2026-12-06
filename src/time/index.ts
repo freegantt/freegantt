@@ -1,4 +1,4 @@
-export { instant, now, toISO, addMs, diffMs, overlap, MS } from './instant.js';
+export { instant, now, toISO, addMs, diffMs, overlap, mergeSpans, complement, MS } from './instant.js';
 export { toInstant, toEndInstant, readPlainTime } from './input.js';
 export { startOfNextDay, startOfLastCoveredDay } from './date-only-end.js';
 export {

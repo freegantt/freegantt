@@ -11,11 +11,11 @@
 
 import type { ChromePlugin, PluginContext } from '../../api/gantt.js';
 import type { DecorationContext, DecorationInput } from '../../api/decoration-facade.js';
-import { isCoarserThan } from '../../api/time-facade.js';
+import { isCoarserThan, mergeSpans } from '../../api/time-facade.js';
 import type { ZonedTime } from '../../api/time-facade.js';
 import type { Instant, TimeSpan, TimeUnit } from '../../model/index.js';
 import { EmptyCoversError } from '../../model/index.js';
-import { coarsestFloor, mergeSpans } from './time-shading-covers.js';
+import { coarsestFloor } from './time-shading-covers.js';
 import type { TimeCover } from './time-shading-covers.js';
 
 /** Asked once per `every` step in the window, in place of a `TimeCover` — the escape hatch for a

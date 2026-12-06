@@ -97,3 +97,33 @@ export function overlap(a: TimeSpan, b: TimeSpan): TimeSpan | undefined {
   const end = Math.min(a.end, b.end) as Instant;
   return start < end ? { start, end } : undefined;
 }
+
+/** Call: `mergeSpans(cover.coveredSpans(window, time))`. Sorts ascending, then folds a run of
+ *  overlapping or touching spans into one. A weekend's two adjacent day-spans would otherwise paint
+ *  with a sub-pixel hairline between them. */
+export function mergeSpans(spans: readonly TimeSpan[]): TimeSpan[] {
+  const sorted = [...spans].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  const merged: TimeSpan[] = [];
+  for (const span of sorted) {
+    const open = merged[merged.length - 1];
+    if (open && span.start <= open.end) {
+      if (span.end > open.end) open.end = span.end;
+    } else {
+      merged.push({ ...span });
+    }
+  }
+  return merged;
+}
+
+/** The gaps `window` leaves once `mergedSpans` (already sorted, merged and inside `window`) are cut
+ *  out of it. Every gap is half-open. */
+export function complement(window: TimeSpan, mergedSpans: readonly TimeSpan[]): TimeSpan[] {
+  const gaps: TimeSpan[] = [];
+  let cursor = window.start;
+  for (const span of mergedSpans) {
+    if (span.start > cursor) gaps.push({ start: cursor, end: span.start });
+    if (span.end > cursor) cursor = span.end;
+  }
+  if (cursor < window.end) gaps.push({ start: cursor, end: window.end });
+  return gaps;
+}

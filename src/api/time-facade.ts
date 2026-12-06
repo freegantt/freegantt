@@ -6,8 +6,10 @@
 // the barrel back would close a cycle (no-circular) — the same reason `extensions/popup.ts` imports
 // `api/plugin-context.ts` directly instead of the barrel that re-exports it.
 export {
+  complement,
   isCoarserThan,
   joinStartAndEnd,
+  mergeSpans,
   readPlainTime,
   startOfLastCoveredDay,
   startOfNextDay,

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { instant, overlap } from './instant.js';
+import { complement, instant, mergeSpans, overlap } from './instant.js';
 import { InvalidInstantError } from '../model/index.js';
 import type { Instant, TimeSpan } from '../model/index.js';
 
@@ -132,3 +132,23 @@ function arbitrarySpan(): fc.Arbitrary<TimeSpan> {
     .tuple(fc.integer({ min: 0, max: 1000 }), fc.integer({ min: 0, max: 1000 }))
     .map(([x, y]): TimeSpan => ({ start: Math.min(x, y) as Instant, end: Math.max(x, y) as Instant }));
 }
+
+describe('mergeSpans() and complement()', () => {
+  const day = (n: number): Instant => instant(Date.UTC(2026, 5, n));
+
+  it('merges touching and overlapping spans into one run', () => {
+    const a = { start: day(6), end: day(7) };
+    const b = { start: day(7), end: day(8) };
+    const c = { start: day(20), end: day(21) };
+    expect(mergeSpans([b, a, c])).toEqual([{ start: day(6), end: day(8) }, c]);
+  });
+
+  it('finds the gaps a merged span list leaves inside a window', () => {
+    const window: TimeSpan = { start: day(1), end: day(10) };
+    const merged = [{ start: day(3), end: day(5) }];
+    expect(complement(window, merged)).toEqual([
+      { start: day(1), end: day(3) },
+      { start: day(5), end: day(10) },
+    ]);
+  });
+});
