@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Harness: on _Hierarchy and timeline_, turn on "Outline where a bar was" and drag a crew day. A dashed outline stays where the bar sat, in the same Lane.
 - The `start` and `end` of an `entrySpan` belong to your provider, not to the Entry. A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits. The band is its Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band. `start` and `end` belong to the provider, not to the Entry. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus. The new type `EntrySpan` is the resolved shape. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
-- `DuplicateDependencySourceError` (`'duplicate-dependency-source'`) when two plugins declare `dependencySource`.
+- `DuplicateSourceError` (`'duplicate-source'`) when two plugins declare the same source key. It names the key and both plugin ids.
 - `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
 - A custom Dependency source can leave out `changedIn` and `successorsGainedIn`. A plugin then reacts to its `change` event after the edit, in a separate undo step.
 - Harness: the _Custom Dependency source_ page keeps Dependencies in the app's own array. A button adds one, the source fires its change, and `scheduling()` moves the successor.
@@ -108,7 +108,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Who it reaches: code with a mapped type such as `Required<DatasetPluginContext>`, or a type that lists every key of it.
 - Fix: handle the new key, or ignore it.
 
-**`BuiltInThrownCode` has a new member: `'duplicate-dependency-source'`.**
+**`BuiltInThrownCode` has a new member: `'duplicate-source'`.**
 
 - Who it reaches: code that switches on `error.code` and checks that every member has a case.
 - Fix: add a case for the new code, or let the default branch take it.

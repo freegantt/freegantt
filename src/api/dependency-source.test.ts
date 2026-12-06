@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Dataset } from './dataset.js';
 import { definePlugin } from './define-plugin.js';
 import type { DependencySource } from './dependency-source.js';
-import { DuplicateDependencySourceError, MissingPluginError, PluginSetupError } from '../model/index.js';
+import { DuplicateSourceError, MissingPluginError, PluginSetupError } from '../model/index.js';
 import type { PluginId } from '../model/index.js';
 
 /** A source that answers no Dependency. */
@@ -65,14 +65,15 @@ describe('a plugin that declares dependencySource', () => {
     expect(seen).toEqual([false]);
   });
 
-  it('throws DuplicateDependencySourceError naming both plugins when two declare it', () => {
+  it('throws DuplicateSourceError naming the key and both plugins when two declare it', () => {
     const plugins = [sourcePlugin('acme.one', emptySource()), sourcePlugin('acme.two', emptySource())];
 
     const error = catchError(() => new Dataset({ timeZone: 'UTC', entries: [], plugins }));
 
-    expect(error).toBeInstanceOf(DuplicateDependencySourceError);
-    expect((error as DuplicateDependencySourceError).code).toBe('duplicate-dependency-source');
-    expect((error as DuplicateDependencySourceError).pluginIds).toEqual(['acme.one', 'acme.two']);
+    expect(error).toBeInstanceOf(DuplicateSourceError);
+    expect((error as DuplicateSourceError).code).toBe('duplicate-source');
+    expect((error as DuplicateSourceError).flag).toBe('dependencySource');
+    expect((error as DuplicateSourceError).pluginIds).toEqual(['acme.one', 'acme.two']);
   });
 
   it('throws MissingPluginError for a reader with no source, before any data() runs', () => {

@@ -91,7 +91,7 @@ A first-class entity linking a predecessor Entry to a successor Entry with a typ
 _Avoid_: Link (the drawn line is a **Connector**), Relationship
 
 **Dependency source**:
-The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateDependencySourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
+The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateSourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
 _Avoid_: "source" alone (the Row source and the hierarchy source are other things), Dependency store (the store is one implementation, not the port)
 
 **`entryDependencies()`**:

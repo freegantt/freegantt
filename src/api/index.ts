@@ -343,6 +343,7 @@ export type { BuiltInThrownCode, ThrownCode } from '../model/index.js';
 // `InvalidInstantError.reason`'s closed set (#242) — exported so a consumer can branch on it by type,
 // not just read it off a caught error.
 export type { InvalidInstantReason } from '../model/index.js';
+export type { SourceFlag } from '../model/index.js';
 export {
   FreeGanttError,
   UnsupportedUnitError,
@@ -388,7 +389,7 @@ export {
   DuplicatePluginIdError,
   PluginNotInstalledError,
   MissingPluginError,
-  DuplicateDependencySourceError,
+  DuplicateSourceError,
   PluginRequirementCycleError,
   RegistrationClosedError,
   PluginSetupError,

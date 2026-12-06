@@ -108,7 +108,7 @@ export interface DataPluginOf<TViewContext = unknown, TDataset = unknown> extend
   hierarchySource?: (next: HierarchySource<PropsOf<TDataset>>) => HierarchySource<PropsOf<TDataset>>;
   /** Makes this plugin supply the Dataset's Dependencies. Call: `{ id: 'acme.links', dependencySource:
    *  links }` — "its dependency source is `links`." Core hands it to every `data()` as
-   *  `ctx.dependencySource`. A second plugin that declares one throws `DuplicateDependencySourceError`. */
+   *  `ctx.dependencySource`. A second plugin that declares one throws `DuplicateSourceError`. */
   dependencySource?: DependencySource;
   /** This plugin reads Dependencies through `ctx.dependencySource`. Core sets up the Dependency source
    *  just before it, whatever the list order. With no source installed, the Dataset throws

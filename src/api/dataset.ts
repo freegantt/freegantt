@@ -19,7 +19,7 @@ import type {
   PluginStoreView,
   ReplayOptions,
 } from '../model/index.js';
-import { DuplicateDependencySourceError, MissingPluginError, UnknownFieldError } from '../model/index.js';
+import { DuplicateSourceError, MissingPluginError, UnknownFieldError } from '../model/index.js';
 import { DatasetState } from '../data/index.js';
 import type { FieldDeclarationSource } from '../data/index.js';
 import { createEditRequest } from '../data/edit-request.js';
@@ -162,7 +162,7 @@ function hierarchySourceWrappersOf(
 function dependencySourceOf(plugins: readonly PluginOf<unknown, unknown>[]): DependencySource | undefined {
   const sources = plugins.filter((plugin) => 'dependencySource' in plugin && plugin.dependencySource);
   const [first, second] = sources;
-  if (first && second) throw new DuplicateDependencySourceError([first.id, second.id]);
+  if (first && second) throw new DuplicateSourceError('dependencySource', [first.id, second.id]);
   if (first) return 'dependencySource' in first ? first.dependencySource : undefined;
   const reader = plugins.find(
     (plugin) => 'requiresDependencySource' in plugin && plugin.requiresDependencySource === true,
