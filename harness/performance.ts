@@ -10,7 +10,9 @@
 
 import { mountHarnessChrome } from './harness-nav.js';
 import { Gantt, Dataset, TimeScaleModel, ScrollAxis } from 'freegantt';
-import { seededEntryInputs } from '../fixtures/seeded-dataset.js';
+import type { EntryVariant, LaneRule } from 'freegantt';
+import { seededCrewInputs, seededEntryInputs } from '../fixtures/seeded-dataset.js';
+import type { SeededCrewProps } from '../fixtures/seeded-dataset.js';
 import { mountGanttToolbar } from './gantt-toolbar.js';
 import { mountPageBrief } from './docs/page-brief.js';
 
@@ -20,19 +22,42 @@ mountPageBrief(document.querySelector<HTMLDivElement>('#page-brief')!, 'performa
 
 // How many entries? `?count=` in the URL, or the page's own headline number.
 const DEFAULT_ENTRY_COUNT = 50_000;
+// The dense Lane mode: `?lanes=fitLabels&barsPerRow=N` turns `count` into crew Rows, each drawing
+// N one-day Bars in two Lanes that grow to hold a wrapped label.
+const DEFAULT_BARS_PER_ROW = 200;
 
-function entryCountFromQuery(): number {
-  const raw = new URLSearchParams(window.location.search).get('count');
+function positiveIntegerFromQuery(name: string, fallback: number): number {
+  const raw = new URLSearchParams(window.location.search).get(name);
   const parsed = raw === null ? NaN : Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_ENTRY_COUNT;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-const entryCount = entryCountFromQuery();
+const entryCount = positiveIntegerFromQuery('count', DEFAULT_ENTRY_COUNT);
+const denseLanes = new URLSearchParams(window.location.search).get('lanes') === 'fitLabels';
+const barsPerRow = positiveIntegerFromQuery('barsPerRow', DEFAULT_BARS_PER_ROW);
+
+// Two Lanes in a crew Row: an open day drops into the second one. Every other Row has none.
+const crewLanes: LaneRule = {
+  laneCount: (row) => (row.entry?.read('showDaysOnRow') === true ? 2 : 0),
+  laneOf: (entry) => (entry.read('filled') === false ? 1 : 0),
+  height: 'fitLabels',
+};
+const crewDayVariant: EntryVariant<SeededCrewProps> = {
+  name: 'crew-day',
+  when: (entry) => entry.read('worker') !== undefined,
+  barLabels: { field: 'worker', policy: 'inside', wrap: true },
+};
 
 // How long does a Dataset this size take to build? `performance.now()` around the constructor
 // call, nothing more — the number reported is the library's own build cost, not a re-derivation.
 const buildStart = performance.now();
-const dataset = new Dataset({ entries: seededEntryInputs({ count: entryCount }), timeZone: 'UTC' });
+const dataset = new Dataset<SeededCrewProps>({
+  entries: denseLanes
+    ? seededCrewInputs({ crewCount: entryCount, barsPerRow })
+    : seededEntryInputs({ count: entryCount }),
+  timeZone: 'UTC',
+  fields: [{ key: 'showDaysOnRow', type: 'boolean' }, { key: 'worker' }, { key: 'filled', type: 'boolean' }],
+});
 const buildMs = performance.now() - buildStart;
 
 // One time axis and one horizontal scroll position, shared by the main chart and the overview
@@ -42,12 +67,19 @@ const scale = new TimeScaleModel({ fit: 'preset' });
 const sharedX = new ScrollAxis();
 
 const paintStart = performance.now();
-const gantt = new Gantt({
+const gantt = new Gantt<SeededCrewProps>({
   container: '#gantt',
   dataset,
   scale,
   scroll: { x: sharedX },
   a11yLabel: 'Performance Gantt',
+  ...(denseLanes
+    ? {
+        rowSource: { source: 'entries', tree: false, childrenAsSegments: { showDaysOnRow: true } },
+        lanes: crewLanes,
+        variants: [crewDayVariant],
+      }
+    : {}),
 });
 
 mountGanttToolbar({ gantt, container: document.querySelector<HTMLDivElement>('#toolbar')! });
@@ -55,13 +87,17 @@ mountGanttToolbar({ gantt, container: document.querySelector<HTMLDivElement>('#t
 // The overview: the same Dataset and the same time axis, a shorter pane, only `x` shared. Its own
 // row window stays private (a second `y`), so its far-fewer visible rows never clamp the main
 // chart's scroll range.
-new Gantt({
-  container: '#overview-gantt',
-  dataset,
-  scale,
-  scroll: { x: sharedX },
-  a11yLabel: 'Overview Gantt',
-});
+// The dense Lane mode drops it: its rows are crew Rows, and the overview would draw every day as a Row.
+if (denseLanes) document.querySelector('#overview-workbench')!.remove();
+else {
+  new Gantt({
+    container: '#overview-gantt',
+    dataset,
+    scale,
+    scroll: { x: sharedX },
+    a11yLabel: 'Overview Gantt',
+  });
+}
 
 declare global {
   interface Window {

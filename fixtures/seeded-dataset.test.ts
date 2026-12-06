@@ -2,7 +2,7 @@
 // `count` is honoured; no `Math.random` and no `now()` reachable from it.
 
 import { describe, expect, it } from 'vitest';
-import { seededEntryInputs } from './seeded-dataset.js';
+import { seededCrewInputs, seededEntryInputs } from './seeded-dataset.js';
 
 describe('seededEntryInputs', () => {
   it('the same seed produces the same entries every time', () => {
@@ -59,5 +59,27 @@ describe('seededEntryInputs', () => {
     } finally {
       Date.now = spy;
     }
+  });
+});
+
+describe('seededCrewInputs', () => {
+  it('the same seed produces the same crews every time', () => {
+    const a = seededCrewInputs({ crewCount: 5, barsPerRow: 20, seed: 7 });
+    const b = seededCrewInputs({ crewCount: 5, barsPerRow: 20, seed: 7 });
+    expect(a).toEqual(b);
+  });
+
+  it('holds one parent and barsPerRow days per crew, each with a unique id', () => {
+    const entries = seededCrewInputs({ crewCount: 4, barsPerRow: 10 });
+    expect(entries).toHaveLength(4 * 11);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
+  });
+
+  it('marks each parent so its days draw as Bars, and gives each day a worker', () => {
+    const entries = seededCrewInputs({ crewCount: 2, barsPerRow: 3 });
+    const parents = entries.filter((e) => e.parentId === undefined);
+    expect(parents.every((e) => e.props?.showDaysOnRow === true)).toBe(true);
+    const days = entries.filter((e) => e.parentId !== undefined);
+    expect(days.every((e) => typeof e.props?.worker === 'string')).toBe(true);
   });
 });
