@@ -87,11 +87,15 @@ Van 1 is a descendant and is not a leaf, because Van 1 has children of its own. 
 _Avoid_: `descendants(row).filter(r => !hasChildren(r))` for "leaves" — that is the walk `leaves` exists so nobody writes twice; a second name for any of the three at any altitude (`childrenOf`, `hasChildrenOf`)
 
 **Dependency**:
-A first-class entity linking a predecessor Entry to a successor Entry with a type (`FS`/`SS`/`FF`/`SF`) and optional lag. Never embedded as an array on an Entry. Owned by the `entryDependencies()` plugin, not `model/` (ADR 0002; S5.0 grill, issue #111) — it exists only when that plugin is installed and lives in its reserved store, not on `Entry` or in core. The default scheduling plugin reads it through a read-only cross-plugin store view; it does not own it.
+A first-class entity linking a predecessor Entry to a successor Entry with a type (`FS`/`SS`/`FF`/`SF`) and optional lag. Never embedded as an array on an Entry. A **Dependency source** owns the Dependencies, not `model/` (ADR 0002, issue #111). `entryDependencies()` is the built-in source and keeps them in its reserved store, not on `Entry` or in core. An app can supply its own source. The default scheduling plugin reads them through the **Dependency source** port; it does not own them.
 _Avoid_: Link (the drawn line is a **Connector**), Relationship
 
+**Dependency source**:
+The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateDependencySourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
+_Avoid_: "source" alone (the Row source and the hierarchy source are other things), Dependency store (the store is one implementation, not the port)
+
 **`entryDependencies()`**:
-The first-party plugin that owns the `Dependency` store, the handler for the **Connect gesture**, and the **Connectors** that draw each Dependency. It runs standalone — installed with no scheduling plugin, it gives arrows with no auto-move. The default scheduling plugin `requires` it and reads its store one-way; `entryDependencies()` never names the scheduling plugin (issue #111; `plans/s5-extensibility-and-editing/s5.10-dataset-plugins.md`).
+The first-party plugin that owns the `Dependency` store, the handler for the **Connect gesture**, and the **Connectors** that draw each Dependency. It runs standalone — installed with no scheduling plugin, it gives arrows with no auto-move. It is the built-in **Dependency source**. The default scheduling plugin reads Dependencies through that port and never names `entryDependencies()`; `entryDependencies()` never names the scheduling plugin (issue #111; `plans/s5-extensibility-and-editing/s5.10-dataset-plugins.md`).
 _Avoid_: `dependencies()` (collides with npm's "dependencies" at the call site), Link (see Dependency)
 
 **Connector**:
@@ -268,7 +272,7 @@ The generic, synchronous hook `data/` calls once per transaction, letting one in
 _Avoid_: Scheduling hook (the hook itself is scheduling-agnostic — it's generic, and a non-scheduling plugin could occupy it)
 
 **Scheduling plugin**:
-Whatever plugin occupies the extension hook, if any. FreeGantt ships an official propagation-and-calendar engine as its first-party default (D3) — described in §7 below. It `requires` and reads the `entryDependencies()` plugin rather than owning `Dependency` data itself (S5.0 grill, issue #111) — the two ship as separate plugins so a consumer can keep FreeGantt's arrows and swap in their own engine. Core does not require either plugin to function (D4, ADR 0002).
+Whatever plugin occupies the extension hook, if any. FreeGantt ships an official propagation-and-calendar engine as its first-party default — described in §7 below. It declares `requiresDependencySource` and reads the installed **Dependency source** rather than owning `Dependency` data itself (issue #111) — the two ship as separate plugins so a consumer can keep FreeGantt's arrows and swap in their own engine. Core does not require either plugin to function (ADR 0002).
 _Avoid_: The scheduling engine (ambiguous between "the seam" and "FreeGantt's default implementation of it" — say "the extension hook" or "the default scheduling plugin" explicitly); calling this plugin the owner of `Dependency` (see `entryDependencies()`)
 
 **SchedulingPolicy**:

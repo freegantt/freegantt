@@ -61,7 +61,7 @@ frontmatter.
 | [0047](0047-a-snap-may-count-its-own-steps.md) | A snap may count its own steps | accepted | `snap` gains `StepSnap`; `calendar().workingTimeSnap()` is opt-in; a drag keeps the snap it started with |
 | [0048](0048-the-working-calendar-is-a-plugin.md) | The working calendar is a plugin | accepted | `calendar({ workdays, holidays?, hours?, dayOverrides?, dayLength? })` is one plugin; hours are opt-in; `workingCalendar()` is deprecated |
 | [0049](0049-a-lane-height-fits-its-labels.md) | A Lane's height fits its labels | accepted | `lanes.height: 'fitLabels'` grows a Lane to its painted wrapped label; row jumps accepted (#719) |
-| [0050](0050-scheduling-reads-dependencies-through-a-port.md) | Scheduling reads dependencies through a port | accepted | `scheduling()` reads a `DependencySource`; a declared source sorts first; existing apps change nothing |
+| [0050](0050-scheduling-reads-dependencies-through-a-port.md) | Scheduling reads dependencies through a port | accepted | `scheduling()` reads a `DependencySource` that a plugin names as a value, `dependencySource: source`; core sets it up just before each reader, never refuses a list order; the in-edit queries are optional; existing apps change nothing |
 
 ## The gap at 0014
 

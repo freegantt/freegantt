@@ -20,29 +20,20 @@ import type {
   PluginStoreName,
   PluginStoreView,
   StoreRowUpdated,
+  UpdatedRow,
 } from '../../model/index.js';
-import { connectorIdOf, connectorSelection } from './entry-dependencies-selection.js';
+import { ENTRY_DEPENDENCIES_ID, edgesOf } from '../../api/dependency-source.js';
+import type {
+  Dependency,
+  DependencyChangeHandler,
+  DependencyLag,
+  DependencySource,
+  DependencyType,
+} from '../../api/dependency-source.js';
+import { connectorIdOfDependencyId, connectorSelection } from './entry-dependencies-selection.js';
 
-/** The plugin id other plugins name in `requires`. */
-export const ENTRY_DEPENDENCIES_ID = 'freegantt.entryDependencies';
-
-/** Which edge of the predecessor drives which edge of the successor. */
-export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
-
-/** Days between the two edges. A negative lag lets the successor overlap its predecessor. */
-export interface DependencyLag {
-  readonly value: number;
-  readonly unit: 'day';
-}
-
-/** A Dependency as the store holds it and `all()` reads it. */
-export interface Dependency {
-  readonly id: string;
-  readonly fromId: EntryId;
-  readonly toId: EntryId;
-  readonly type: DependencyType;
-  readonly lag: DependencyLag;
-}
+export { ENTRY_DEPENDENCIES_ID };
+export type { Dependency, DependencyLag, DependencyType } from '../../api/dependency-source.js';
 
 /** A Dependency as a consumer writes it. The ids are loose strings. The lag unit must be `day`. */
 export interface DependencyInput {
@@ -75,6 +66,9 @@ export interface DependencyEvents {
 
 /** What `entryDependencies()` returns: the plugin, and the calls a consumer writes Dependencies with. */
 export interface EntryDependencies extends DataPlugin {
+  /** The port other plugins read this plugin's Dependencies through. Core hands it to every `data()`
+   *  as `ctx.dependencySource`. */
+  readonly dependencySource: DependencySource;
   /** Makes the Dependencies equal `dependencies`. Records no undo step. An unknown Entry id throws,
    *  and nothing changes. */
   replaceAll(dependencies: readonly DependencyInput[]): void;
@@ -103,24 +97,7 @@ interface DependencyRow {
   readonly predecessors: readonly PredecessorRow[];
 }
 
-/** The rows `entryDependencies()` stores. A plugin that requires it reads them through `readDependencies`. */
-export type DependencyStoreView = PluginStoreView<DependencyRow>;
-
 type BarEdge = 'start' | 'end';
-
-/** Each type joins one edge of the predecessor to one edge of the successor. */
-export function edgesOf(type: DependencyType): readonly [from: BarEdge, to: BarEdge] {
-  switch (type) {
-    case 'FS':
-      return ['end', 'start'];
-    case 'SS':
-      return ['start', 'start'];
-    case 'FF':
-      return ['end', 'end'];
-    case 'SF':
-      return ['start', 'end'];
-  }
-}
 
 /** Which type joins these two edges? The inverse of `edgesOf`. */
 function typeOfEdges(from: BarEdge, to: BarEdge): DependencyType {
@@ -142,9 +119,8 @@ function toDependency(toId: EntryId, row: PredecessorRow): Dependency {
   return { id: row.id, fromId: row.fromId, toId, type: row.type, lag: row.lag };
 }
 
-/** Every Dependency in a store view, grouped by successor. A missing store holds none. */
-export function readDependencies(store: DependencyStoreView | undefined): readonly Dependency[] {
-  if (!store) return [];
+/** Every Dependency in a store view, grouped by successor. */
+function readDependencies(store: PluginStoreView<DependencyRow>): readonly Dependency[] {
   return [...store.all].flatMap(([toId, row]) => row.predecessors.map((p) => toDependency(toId, p)));
 }
 
@@ -154,7 +130,7 @@ const DEPENDENCY_STORE_NAME: PluginStoreName = `plugin:${ENTRY_DEPENDENCIES_ID}`
  * The successors that gained a Dependency, or hold a changed one, in these store row changes. A row that
  * only loses Dependencies adds none: a removed Dependency moves nobody. Rows of other stores are ignored.
  */
-export function successorsOfAddedDependencies(rows: readonly StoreRowUpdated[]): Set<EntryId> {
+function successorsOfAddedDependencies(rows: readonly StoreRowUpdated[]): Set<EntryId> {
   const successors = new Set<EntryId>();
   for (const { store, id, from, to } of rows) {
     if (store !== DEPENDENCY_STORE_NAME) continue;
@@ -172,8 +148,14 @@ export function successorsOfAddedDependencies(rows: readonly StoreRowUpdated[]):
 }
 
 /** Does any of these store row changes write the Dependency store? */
-export function writesDependencies(rows: readonly StoreRowUpdated[]): boolean {
-  return rows.some((row) => row.store === DEPENDENCY_STORE_NAME);
+function writesDependencies(rows: readonly StoreRowUpdated[]): boolean {
+  return rows.some(isDependencyRow);
+}
+
+/** Is this changed row one of the Dependency store's? Every `StoreRowUpdated` names a plugin store;
+ *  only a Field row names `'entries'`. */
+function isDependencyRow(row: UpdatedRow): row is StoreRowUpdated {
+  return row.store === DEPENDENCY_STORE_NAME;
 }
 
 function assertEntryExists(dataset: Dataset, id: EntryId | string, operation: string): void {
@@ -199,6 +181,7 @@ export function entryDependencies(options: EntryDependenciesOptions = {}): Entry
     beforeDependencyRemove: new Set(),
     dependencyRemove: new Set(),
   };
+  const changeHandlers = new Set<DependencyChangeHandler>();
   let installed: { dataset: Dataset; store: PluginStore<DependencyRow> } | undefined;
 
   function installation(operation: string): NonNullable<typeof installed> {
@@ -274,8 +257,25 @@ export function entryDependencies(options: EntryDependenciesOptions = {}): Entry
     return (store.get(toId)?.predecessors ?? []).map((p) => toDependency(toId, p));
   }
 
+  // What do other plugins see of the Dependencies? The list, the id of each connector, a `change`
+  // event, and the two in-edit questions a plugin asks to react in the same undo step.
+  const dependencySource: DependencySource = {
+    all,
+    connectorIdOf: (dependency) => connectorIdOfDependencyId(dependency.id),
+    on(_name, handler) {
+      changeHandlers.add(handler);
+      return () => {
+        changeHandlers.delete(handler);
+      };
+    },
+    changedIn: writesDependencies,
+    successorsGainedIn: successorsOfAddedDependencies,
+  };
+
   return {
     id: ENTRY_DEPENDENCIES_ID,
+
+    dependencySource,
 
     data(ctx) {
       const store = ctx.store.reserve<DependencyRow>();
@@ -292,8 +292,17 @@ export function entryDependencies(options: EntryDependenciesOptions = {}): Entry
           }),
       );
 
+      // When do the Dependencies change? Once per commit that writes this plugin's rows.
+      ctx.events.on('change', ({ changeSet }) => {
+        const rows = changeSet.updated.filter(isDependencyRow);
+        if (rows.length === 0) return;
+        const change = { origin: changeSet.origin, successorsGained: successorsOfAddedDependencies(rows) };
+        for (const handler of [...changeHandlers]) handler(change);
+      });
+
       return () => {
         installed = undefined;
+        changeHandlers.clear();
         for (const handlers of Object.values(listeners)) handlers.clear();
       };
     },
@@ -324,7 +333,7 @@ export function entryDependencies(options: EntryDependenciesOptions = {}): Entry
         all().map((dependency) => {
           const [fromEdge, toEdge] = edgesOf(dependency.type);
           return {
-            id: connectorIdOf(dependency.id),
+            id: connectorIdOfDependencyId(dependency.id),
             from: { entryId: dependency.fromId, edge: fromEdge },
             to: { entryId: dependency.toId, edge: toEdge },
             flags: selection.isSelected(dependency.id) ? { selected: true } : {},

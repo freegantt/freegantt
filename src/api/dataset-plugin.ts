@@ -26,6 +26,7 @@ import type {
   RemoveRuleWrapper,
 } from '../model/index.js';
 import type { DisposableStore } from '../extensions/disposables.js';
+import type { DependencySource } from './dependency-source.js';
 
 // Re-exported so a plugin author names the store types from the same module as the contract that
 // hands them over, rather than hunting for the module they are declared in.
@@ -167,4 +168,6 @@ export interface DatasetPluginContextOf<TDataset> {
   edits: DatasetEditHook<PropsOf<TDataset>>;
   store: DatasetStoreAccess;
   disposables: DisposableStore;
+  /** The installed Dependency source, or absent when no plugin declares `dependencySource`. */
+  dependencySource?: DependencySource;
 }

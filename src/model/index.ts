@@ -139,6 +139,7 @@ export {
   DuplicatePluginIdError,
   PluginNotInstalledError,
   MissingPluginError,
+  DuplicateDependencySourceError,
   PluginRequirementCycleError,
   RegistrationClosedError,
   PluginSetupError,

@@ -27,7 +27,7 @@ mountPageBrief(document.querySelector<HTMLDivElement>('#page-brief')!, 'scheduli
 // `timeShading()` shades them and `scheduling()` counts workdays by them, so the two always agree.
 const calendar = workingCalendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-03-11', '2026-03-12'] });
 
-// Two plugins on one Dataset. `scheduling()` names `entryDependencies()` in `requires`.
+// Two plugins on one Dataset. `scheduling()` reads the Dependencies that `entryDependencies()` supplies.
 const dependencies = entryDependencies();
 const plan = scheduling({ calendar });
 const dataset = new Dataset({

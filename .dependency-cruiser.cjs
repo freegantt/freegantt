@@ -193,6 +193,17 @@ module.exports = {
       from: { path: '^src/data/entry-lock\\.ts$' },
       to: { path: '^src/', pathNot: '^src/model/' },
     },
+    // scheduling() reads Dependencies only through ctx.dependencySource, so any Dependency source can
+    // replace entryDependencies(). A direct import would bring the coupling back.
+    {
+      name: 'scheduling-reads-dependencies-through-the-port',
+      severity: 'error',
+      comment:
+        'scheduling() reads Dependencies through ctx.dependencySource. It must not import ' +
+        'entry-dependencies, or a custom Dependency source could no longer replace it.',
+      from: { path: '^src/extensions/features/scheduling[^/]*\\.ts$', pathNot: '\\.test\\.ts$' },
+      to: { path: '^src/extensions/features/entry-dependencies' },
+    },
     {
       name: 'no-circular',
       severity: 'error',

@@ -325,9 +325,10 @@ describe('a Dataset without scheduling()', () => {
     expect(() => scheduling().constraintOf('a')).toThrow(SchedulingNotInstalledError);
   });
 
-  it('names entryDependencies() in requires', () => {
+  it('requires a dependency source and names no plugin', () => {
     expect(scheduling().id).toBe(SCHEDULING_ID);
-    expect(scheduling().requires).toEqual(['freegantt.entryDependencies']);
+    expect(scheduling().requires).toBeUndefined();
+    expect(scheduling().requiresDependencySource).toBe(true);
   });
 });
 

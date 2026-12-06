@@ -17,6 +17,7 @@ export type HarnessPageId =
   | 'inline-details'
   | 'dependencies'
   | 'scheduling'
+  | 'custom-dependency-source'
   | 'critical-path';
 
 interface HarnessPage {
@@ -36,6 +37,11 @@ const HARNESS_PAGES: readonly HarnessPage[] = [
   { id: 'inline-details', label: 'Inline details', file: 'inline-details.html' },
   { id: 'dependencies', label: 'Dependencies', file: 'dependencies.html' },
   { id: 'scheduling', label: 'Scheduling', file: 'scheduling.html' },
+  {
+    id: 'custom-dependency-source',
+    label: 'Custom Dependency source',
+    file: 'custom-dependency-source.html',
+  },
   { id: 'critical-path', label: 'Critical path', file: 'critical-path.html' },
 ];
 

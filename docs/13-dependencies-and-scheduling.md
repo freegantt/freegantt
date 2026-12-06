@@ -2,7 +2,7 @@
 
 This guide shows an app author how to draw lines between bars and keep those lines true.
 Two plugins do the work. `entryDependencies()` stores the Dependencies and draws a connector for each. `scheduling()` moves the Entries so every Dependency holds.
-`entryDependencies()` works alone. `scheduling()` needs `entryDependencies()`.
+`entryDependencies()` works alone. `scheduling()` needs a Dependency source. `entryDependencies()` is the built-in one.
 
 <!-- doc-example-setup
 declare const container: HTMLElement;
@@ -10,7 +10,7 @@ declare const container: HTMLElement;
 
 ## Install the two plugins
 
-Install both on the `Dataset`. Put `entryDependencies()` first, because `scheduling()` names it in `requires`.
+Install both on the `Dataset`. `scheduling()` reads the installed Dependency source, so any list order works.
 
 ```ts
 import { Dataset, Gantt, entryDependencies, scheduling } from 'freegantt';
@@ -33,7 +33,12 @@ new Gantt({ container, dataset, range: 'fitDataset', gridWidth: 'fitColumns' });
 Keep the two objects. Their methods write the Dependencies and read the schedule.
 
 With only `entryDependencies()`, the Gantt draws the lines and moves nothing. With `scheduling()` too, a moved Entry moves its successors.
-A `Gantt` without `entryDependencies()` draws no line. Calling `scheduling()` methods before a Dataset installs the plugin throws `SchedulingNotInstalledError`.
+A `Dataset` with `scheduling()` and no Dependency source throws `MissingPluginError`. A `Gantt` without `entryDependencies()` draws no line. Calling `scheduling()` methods before a Dataset installs the plugin throws `SchedulingNotInstalledError`.
+
+## Bring your own Dependencies
+
+An app can keep its Dependencies in its own array and supply them through a custom `DependencySource`. `scheduling()` then schedules from it, and `entryDependencies()` is not needed.
+See [Be the Dependency source](./06-plugin-authoring.md#be-the-dependency-source). The harness page `custom-dependency-source.html` runs it.
 
 ## A Dependency
 

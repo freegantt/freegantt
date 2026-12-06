@@ -190,6 +190,20 @@ describe('the wrong install site (ADR 0019)', () => {
     ).toThrow(PluginSetupError);
   });
 
+  it('does not typecheck a chrome plugin that declares a Dependency source', () => {
+    const container = document.createElement('div');
+    const source = { all: () => [], connectorIdOf: () => 'x', on: () => () => undefined };
+    expect(
+      () =>
+        new Gantt({
+          dataset: newDataset(),
+          container,
+          // @ts-expect-error a Dependency source lives on the Dataset, so a chrome-only list refuses it.
+          plugins: [{ id: 'demo.source', dependencySource: source, view() {} }],
+        }),
+    ).not.toThrow();
+  });
+
   it('refuses a chrome id that a Dataset plugin already holds', () => {
     const dataset = newDataset([costing([])]);
     const clash = definePlugin({ id: 'demo.costing', view() {} });

@@ -47,6 +47,7 @@ export type BuiltInThrownCode =
   | 'entry-not-found'
   | 'reveal-target-not-found'
   | 'duplicate-entry-id'
+  | 'duplicate-dependency-source'
   | 'parent-cycle'
   | 'inverted-span'
   | 'unknown-field'
@@ -1007,6 +1008,21 @@ export class MissingPluginError extends FreeGanttError {
     this.name = 'MissingPluginError';
     this.pluginId = pluginId;
     this.requiredId = requiredId;
+  }
+}
+
+/** `code: 'duplicate-dependency-source'` — two plugins in one `plugins` list declare
+ *  `dependencySource`. A Dataset takes one Dependency source. Thrown at construction, naming both. */
+export class DuplicateDependencySourceError extends FreeGanttError {
+  readonly pluginIds: readonly [PluginId, PluginId];
+
+  constructor(pluginIds: readonly [PluginId, PluginId]) {
+    super(
+      'duplicate-dependency-source' satisfies BuiltInThrownCode,
+      `plugins: "${pluginIds[0]}" and "${pluginIds[1]}" both declare dependencySource, and one Dataset takes one. Install one of them.`,
+    );
+    this.name = 'DuplicateDependencySourceError';
+    this.pluginIds = pluginIds;
   }
 }
 

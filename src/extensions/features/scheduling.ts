@@ -1,6 +1,6 @@
 // extensions/features/ — the `scheduling()` built-in. It moves Entries so each Dependency holds, and
-// it flags the connectors of a cycle. It needs `entryDependencies()` and never changes it. Without
-// this plugin, connectors draw and nothing moves. Confined by `extensions-public-only` to `api/`/`model/`
+// it flags the connectors of a cycle. It reads Dependencies from the installed Dependency source and
+// never changes them. Without this plugin, connectors draw and nothing moves. Confined by `extensions-public-only` to `api/`/`model/`
 // imports, each from its own narrow file, never the `api/index.ts` barrel that re-exports it.
 
 import type { DataPlugin } from '../../api/gantt.js';
@@ -17,7 +17,7 @@ import type {
   SuccessorMoves,
   WorkingCalendar,
 } from '../../api/schedule-facade.js';
-import { SchedulingNotInstalledError, entryId } from '../../model/index.js';
+import { MissingPluginError, SchedulingNotInstalledError, entryId } from '../../model/index.js';
 import type {
   Disposer,
   EditRequest,
@@ -28,17 +28,10 @@ import type {
   Entry,
   Instant,
   PluginStore,
-  StoreRowUpdated,
   StoreRowWrite,
 } from '../../model/index.js';
-import {
-  ENTRY_DEPENDENCIES_ID,
-  edgesOf,
-  readDependencies,
-  successorsOfAddedDependencies,
-  writesDependencies,
-} from './entry-dependencies.js';
-import type { Dependency, DependencyStoreView } from './entry-dependencies.js';
+import { ENTRY_DEPENDENCIES_ID, edgesOf } from '../../api/dependency-source.js';
+import type { Dependency, DependencySource } from '../../api/dependency-source.js';
 import { CRITICAL_FIELD, FLOAT_FIELD, floatFields, floatWrites } from './scheduling-float.js';
 import type { HeldFloat } from './scheduling-float.js';
 
@@ -117,14 +110,20 @@ interface ProposedDates {
 interface Installation {
   readonly dataset: Dataset;
   readonly store: PluginStore<EntryConstraint>;
-  readonly dependencyStore: () => DependencyStoreView | undefined;
+  readonly dependencySource: DependencySource;
+  /** The source's in-edit questions. Absent when the source omits one: the push then follows the edit. */
+  readonly inEdit: Required<Pick<DependencySource, 'changedIn' | 'successorsGainedIn'>> | undefined;
 }
 
 function sameFindings(a: readonly ScheduleDiagnostic[], b: readonly ScheduleDiagnostic[]): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** A plugin that keeps Dependencies true. Call: `new Dataset({ entries, plugins: [entryDependencies(), scheduling()] })`. */
+/**
+ * A plugin that keeps Dependencies true. It reads them from the installed Dependency source, so list
+ * `entryDependencies()` or any plugin that declares `dependencySource`, in any order.
+ * Call: `new Dataset({ entries, plugins: [entryDependencies(), scheduling()] })`.
+ */
 export function scheduling(options: SchedulingOptions = {}): Scheduling {
   let installed: Installation | undefined;
   let latest: readonly ScheduleDiagnostic[] = [];
@@ -137,9 +136,9 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
   // leave no floor rows.
   let applyingConstraint = false;
   let refreshQueued = false;
-  let pushQueued = false;
-  // The Dependency rows of every sync change set since the last push. One push answers them all.
-  const syncRowsWaiting: StoreRowUpdated[] = [];
+  // True from a Dependency source's `change` until the next Dataset commit. A change that no commit
+  // follows leaves the findings stale, so a microtask audits them.
+  let auditWaiting = false;
 
   function installation(operation: string): Installation {
     if (!installed) throw new SchedulingNotInstalledError(operation);
@@ -239,8 +238,9 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
     return dates;
   }
 
+  /** Every Dependency the source holds. The source throws once the Dataset destroys it, so call this only while installed. */
   function dependencies(): readonly Dependency[] {
-    return readDependencies(installed?.dependencyStore());
+    return installed?.dependencySource.all() ?? [];
   }
 
   /** Which user-dated Entries does a Dependency overrule? Those the engine could not place on the user's start. */
@@ -367,10 +367,12 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
   /**
    * Answers a write to the Dependency store. Each successor of an added or changed Dependency moves later
    * when it starts too early, with its followers. A removed Dependency moves nobody. Float follows in the
-   * same edit, so one undo restores the link, the moves and the float.
+   * same edit, so one undo restores the link, the moves and the float. A source that omits the in-edit
+   * questions answers nothing here: its `change` event pushes after the edit.
    */
   function extendForDependencyWrite(request: EditRequest): EntryEdits {
-    if (!writesDependencies(request.changedStoreRows)) {
+    const inEdit = installed?.inEdit;
+    if (!inEdit?.changedIn(request.changedStoreRows)) {
       pending = undefined;
       return new Map();
     }
@@ -383,7 +385,7 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
       successorMoves: 'pushOnly',
     });
     pending = result.diagnostics;
-    const followers = followersOf(successorsOfAddedDependencies(request.changedStoreRows));
+    const followers = followersOf(inEdit.successorsGainedIn(request.changedStoreRows));
     const edits = new Map<EntryId, EntryEdit>();
     for (const change of result.patch)
       if (followers.has(change.id))
@@ -391,14 +393,11 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
     return mergeEntryEdits(edits, floatEdits(request, edits));
   }
 
-  /**
-   * Moves the followers of Dependencies a sync change set added, when they start too early. A sync write
-   * carries no extension hook and no undo step, so the moves land in a sync change set of their own.
-   */
-  function pushAfterSync(rows: readonly StoreRowUpdated[]): void {
-    const current = installed;
-    const successors = successorsOfAddedDependencies(rows);
-    if (!current || successors.size === 0) return;
+  /** The moves that push each follower of these successors later, when it starts too early. */
+  function movesForFollowers(
+    current: Installation,
+    successors: ReadonlySet<EntryId>,
+  ): Map<EntryId, { start?: Instant; end?: Instant }> {
     const entries = current.dataset.entries.all;
     const { patch } = schedule({
       entries,
@@ -415,8 +414,38 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
     for (const change of patch)
       if (followers.has(change.id))
         moves.set(change.id, { ...moves.get(change.id), [change.field]: change.to });
+    return moves;
+  }
+
+  /**
+   * Moves the followers of Dependencies a sync change set added, when they start too early. A sync write
+   * carries no extension hook and no undo step, so the moves land in a sync change set of their own.
+   */
+  function pushAfterSync(successors: ReadonlySet<EntryId>): void {
+    const current = installed;
+    if (!current || successors.size === 0) return;
+    const moves = movesForFollowers(current, successors);
     if (moves.size === 0) return;
     current.dataset.entries.syncChanges({ upsert: [...moves].map(([id, move]) => ({ id, ...move })) });
+  }
+
+  /**
+   * Moves the followers of Dependencies a source added after its edit committed. It serves a source that
+   * omits the in-edit questions, so the moves take an undo step of their own. They leave no floor rows.
+   */
+  function pushAfterEdit(successors: ReadonlySet<EntryId>): void {
+    const current = installed;
+    if (!current || successors.size === 0) return;
+    const moves = movesForFollowers(current, successors);
+    if (moves.size === 0) return;
+    applyingConstraint = true;
+    try {
+      current.dataset.transaction(() => {
+        for (const [id, move] of moves) current.dataset.entries.update(id, move);
+      });
+    } finally {
+      applyingConstraint = false;
+    }
   }
 
   /** The analysis input for the Entries as they stand in the store. */
@@ -482,15 +511,38 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
     });
   }
 
-  /** Runs `pushAfterSync` once after the current change settles, then refreshes float over the moves. */
-  function queuePushAfterSync(rows: readonly StoreRowUpdated[]): void {
-    syncRowsWaiting.push(...rows);
-    if (pushQueued) return;
-    pushQueued = true;
+  /** Runs `push` once after the current change settles, with every successor queued since. Then refreshes float over the moves. */
+  function pushQueue(
+    push: (successors: ReadonlySet<EntryId>) => void,
+  ): (successors: ReadonlySet<EntryId>) => void {
+    const waiting = new Set<EntryId>();
+    let queued = false;
+    return (successors) => {
+      for (const id of successors) waiting.add(id);
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        const batch = new Set(waiting);
+        waiting.clear();
+        push(batch);
+        queueFloatRefresh();
+      });
+    };
+  }
+
+  const queuePushAfterSync = pushQueue(pushAfterSync);
+  const queuePushAfterEdit = pushQueue(pushAfterEdit);
+
+  /** Audits the findings of a Dependency change that no Dataset commit answered, such as a source outside the Dataset. */
+  function queueAuditWithoutCommit(): void {
+    if (auditWaiting) return;
+    auditWaiting = true;
     queueMicrotask(() => {
-      pushQueued = false;
-      const waiting = syncRowsWaiting.splice(0);
-      pushAfterSync(waiting);
+      if (!auditWaiting) return;
+      auditWaiting = false;
+      if (!installed) return;
+      publish(auditCurrentState());
       queueFloatRefresh();
     });
   }
@@ -572,7 +624,7 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
 
   return {
     id: SCHEDULING_ID,
-    requires: [ENTRY_DEPENDENCIES_ID],
+    requiresDependencySource: true,
     fields: [
       {
         key: MANUALLY_SCHEDULED,
@@ -586,10 +638,20 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
 
     data(ctx) {
       const store = ctx.store.reserve<EntryConstraint>();
+      const dependencySource = ctx.dependencySource;
+      // Core refuses a plugin list with no source before any data() runs. This guards a hand-built context.
+      if (dependencySource === undefined) throw new MissingPluginError(SCHEDULING_ID, ENTRY_DEPENDENCIES_ID);
       installed = {
         dataset: ctx.dataset,
         store,
-        dependencyStore: () => ctx.store.read(ENTRY_DEPENDENCIES_ID),
+        dependencySource,
+        inEdit:
+          dependencySource.changedIn && dependencySource.successorsGainedIn
+            ? {
+                changedIn: dependencySource.changedIn.bind(dependencySource),
+                successorsGainedIn: dependencySource.successorsGainedIn.bind(dependencySource),
+              }
+            : undefined,
       };
       // What does an edit leave behind? A row per user start: the floor a later move respects.
       ctx.edits.writeRowsWithEdit(constraintRowsFor);
@@ -599,31 +661,43 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
       const stopListening = ctx.events.on('change', ({ changeSet }) => {
         const fromEdit = changeSet.origin === 'user' ? pending : undefined;
         pending = undefined;
+        auditWaiting = false;
         publish(fromEdit ?? auditCurrentState());
         queueFloatRefresh();
-        // A replaced Dependency set is a sync write: no hook ran, so the moves follow in a sync write too.
-        if (changeSet.origin === 'sync') {
-          queuePushAfterSync(
-            changeSet.updated.filter((row): row is StoreRowUpdated => row.store !== 'entries'),
-          );
+      });
+      // When do Dependencies change? A sync write ran no hook, so the moves follow in a sync write too. A
+      // source with no in-edit questions gets its push after the user's edit. An undo or redo replays the
+      // rows with no edit hook, so a push for a restored Dependency also follows as a sync write: a new
+      // undo step would clear the redo stack. Any change that no commit answers still refreshes the findings.
+      const stopFollowingDependencies = dependencySource.on('change', ({ origin, successorsGained }) => {
+        if (origin === 'sync') {
+          queueFloatRefresh();
+          queuePushAfterSync(successorsGained);
+        } else if (!installed?.inEdit) {
+          if (origin === 'user') queuePushAfterEdit(successorsGained);
+          else if (origin === 'undo' || origin === 'redo') queuePushAfterSync(successorsGained);
         }
+        queueAuditWithoutCommit();
       });
       // What do the first rows hold? The float of the Dataset as it was built.
       queueFloatRefresh();
       return () => {
         stopListening();
+        stopFollowingDependencies();
         installed = undefined;
         handlers.clear();
         latest = [];
         pending = undefined;
-        syncRowsWaiting.length = 0;
+        auditWaiting = false;
       };
     },
 
     view(ctx) {
       // Which connectors sit in a cycle? Those that join two members of one loop. Same id as the
-      // line `entryDependencies()` draws, with the flag only.
+      // line the Dependency source draws, with the flag only.
       ctx.view.registerConnector(() => {
+        const source = installed?.dependencySource;
+        if (!source) return [];
         const loops = latest.flatMap((finding) =>
           finding.code === 'cycle' ? [new Set(finding.entryIds)] : [],
         );
@@ -635,7 +709,7 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
           .map((dependency) => {
             const [fromEdge, toEdge] = edgesOf(dependency.type);
             return {
-              id: `dependency:${dependency.id}`,
+              id: source.connectorIdOf(dependency),
               from: { entryId: dependency.fromId, edge: fromEdge },
               to: { entryId: dependency.toId, edge: toEdge },
               flags: { cycle: true },
