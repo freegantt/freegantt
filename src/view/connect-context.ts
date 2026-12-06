@@ -22,9 +22,9 @@ export interface ConnectGestureContext {
   entryFor(barId: BarId): Entry | undefined;
   /** The one resolution of the `connect` capability (I14). It gates the port and the drag alike. */
   canConnect(entry: Entry): boolean;
-  /** Content-x under a pane-local offset, read through the bound x `ScrollAxis`. */
+  /** Content-x under a pane-local offset: this Gantt's clamped x scroll position plus the offset. */
   contentXAtPaneOffset(offsetX: number): number;
-  /** Content-y under a client-y, read through the bound y `ScrollAxis`. */
+  /** Content-y under a client-y, at this Gantt's clamped y scroll position. */
   contentYAtClientY(clientY: number): number;
   /** Paints the preview line, or parks it when `draft` is undefined. */
   paint(draft: ConnectDraft | undefined): void;

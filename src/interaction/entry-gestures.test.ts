@@ -88,6 +88,8 @@ function makeContext(overrides: ContextOverrides = {}): {
   timelineActivations: [number, number, 'click' | 'dblclick'][];
   edgeScroll: EdgeScrollLog;
   dragOuts: ClientPoint[];
+  /** Fires every listener the gestures hold on the timeline pan, as the shell does after a pan. */
+  panTimeline: () => void;
 } {
   const {
     entriesForGesture = (grabbed) => [entryFor(grabbed)],
@@ -106,6 +108,7 @@ function makeContext(overrides: ContextOverrides = {}): {
   const timelineActivations: [number, number, 'click' | 'dblclick'][] = [];
   const edgeScroll: EdgeScrollLog = { follows: [], stops: 0 };
   const dragOuts: ClientPoint[] = [];
+  const panListeners = new Set<() => void>();
 
   const ctx: EntryGestureContext = {
     hitTest: (at) =>
@@ -123,6 +126,12 @@ function makeContext(overrides: ContextOverrides = {}): {
     setHoveredRow: () => {},
     contentXAtPaneOffset: (offsetX) => offsetX,
     contentYAtClientY: (clientY) => clientY,
+    instantAtContentX: (contentX) => contentX as Instant,
+    contentXAtInstant: (at) => at,
+    onTimelinePanned: (listener) => {
+      panListeners.add(listener);
+      return () => panListeners.delete(listener);
+    },
     rowEdgeScroll: {
       follow: (clientY, onScrolled) => edgeScroll.follows.push([clientY, onScrolled]),
       stop: () => {
@@ -199,7 +208,18 @@ function makeContext(overrides: ContextOverrides = {}): {
     ...ctxOverrides,
   };
   Object.assign(ctx.selection, selectionOverrides);
-  return { ctx, proposals, previews, commits, activations, timelineActivations, edgeScroll, dragOuts };
+  const panTimeline = (): void => panListeners.forEach((listener) => listener());
+  return {
+    ctx,
+    proposals,
+    previews,
+    commits,
+    activations,
+    timelineActivations,
+    edgeScroll,
+    dragOuts,
+    panTimeline,
+  };
 }
 
 function mockPointerCapture(el: HTMLElement): void {
@@ -1522,7 +1542,7 @@ describe('attachEntryGestures — move (S3.3)', () => {
     expect(seenDxPx.length).toBeGreaterThan(0);
   });
 
-  it('reads the pane rect once per move, and never on a time-axis move (#425 finding 12)', () => {
+  it('reads the pane rect once per move and once per commit (#425 finding 12)', () => {
     const pane = document.createElement('div');
     mockPointerCapture(pane);
     const container = document.createElement('div');
@@ -1541,7 +1561,7 @@ describe('attachEntryGestures — move (S3.3)', () => {
     expect(rect).toHaveBeenCalledTimes(1); // one rect for `offsetX`, none spent on `offsetY`
 
     pane.dispatchEvent(up(30, { clientY: 2 }));
-    expect(rect).toHaveBeenCalledTimes(1); // commit on a time-axis drag reads no rect at all
+    expect(rect).toHaveBeenCalledTimes(2); // the commit reads one more rect, for its content travel
   });
 
   it('reads the pane rect once, not twice, on a row-axis move (#425 finding 12)', () => {
@@ -1997,5 +2017,134 @@ describe('attachEntryGestures — drag out', () => {
 
     expect(dragOuts).toHaveLength(1);
     expect(commits).toHaveLength(1);
+  });
+});
+
+describe('attachEntryGestures — a pan during a drag (#717)', () => {
+  /** A fake timeline that scrolls: content x is the pane offset plus `scroll.x`. A zoom changes
+   *  `scale.pxPerInstant`, and an instant sits at `pxPerInstant` content px each. Every preview and
+   *  commit logs its travel and its Cursor line x. */
+  function mountPanning(overrides: ContextOverrides = {}): {
+    pane: HTMLElement;
+    scroll: { x: number };
+    scale: { pxPerInstant: number };
+    seen: { dxPx: number; cursorX: number | undefined }[];
+    panTimeline: () => void;
+  } {
+    const scroll = { x: 0 };
+    const scale = { pxPerInstant: 1 };
+    const seen: { dxPx: number; cursorX: number | undefined }[] = [];
+    const { ctx, panTimeline } = makeContext({
+      contentXAtPaneOffset: (offsetX) => offsetX + scroll.x,
+      instantAtContentX: (contentX) => (contentX / scale.pxPerInstant) as Instant,
+      contentXAtInstant: (at) => Number(at) * scale.pxPerInstant,
+      draftFor: (_gesture, _entries, dxPx, options) => {
+        seen.push({ dxPx, cursorX: options?.cursorX });
+        return new Map();
+      },
+      ...overrides,
+    });
+    const pane = document.createElement('div');
+    mockPointerCapture(pane);
+    attachEntryGestures(pane, document.createElement('div'), document.createElement('div'), ctx);
+    return { pane, scroll, scale, seen, panTimeline };
+  }
+
+  it('a move counts the pan as travel, at the same pointer x', () => {
+    const { pane, scroll, seen } = mountPanning();
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(20));
+    scroll.x += 100;
+    pane.dispatchEvent(move(20));
+
+    expect(seen.at(-1)).toEqual({ dxPx: 120, cursorX: 120 });
+  });
+
+  it('a release at the same pointer x after a pan commits the pan as travel', () => {
+    const { pane, scroll, seen } = mountPanning();
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(20));
+    scroll.x += 100;
+    pane.dispatchEvent(up(20));
+
+    expect(seen.at(-1)?.dxPx).toBe(120);
+  });
+
+  it('a resize counts the pan as travel, too', () => {
+    const { pane, scroll, seen } = mountPanning({
+      hitTest: () => ({ kind: 'bar' as const, barId: barId(A), edge: 'end' }),
+    });
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(20));
+    scroll.x += 100;
+    pane.dispatchEvent(up(20));
+
+    expect(seen.at(-1)?.dxPx).toBe(120);
+  });
+
+  it('a move that starts after a pan counts only the travel since the grab', () => {
+    const { pane, scroll, seen } = mountPanning();
+    scroll.x = 300;
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(20));
+
+    expect(seen.at(-1)).toEqual({ dxPx: 20, cursorX: 320 });
+  });
+
+  it('a zoom during a drag keeps the travel of the grabbed instant', () => {
+    const { pane, scroll, scale, seen } = mountPanning();
+    pane.dispatchEvent(down(2));
+    pane.dispatchEvent(move(22));
+    // A zoom to twice the density holds the instant under the pointer, so the timeline pans too.
+    scale.pxPerInstant = 2;
+    scroll.x = 22;
+    pane.dispatchEvent(move(22));
+    expect(seen.at(-1)).toEqual({ dxPx: 40, cursorX: 44 });
+
+    pane.dispatchEvent(up(22));
+    expect(seen.at(-1)?.dxPx).toBe(40);
+  });
+
+  it('a row-axis move still sends no time travel after a pan', () => {
+    const { pane, scroll, seen } = mountPanning();
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(0, { clientY: 30 }));
+    scroll.x += 100;
+    pane.dispatchEvent(up(0, { clientY: 30 }));
+
+    expect(seen.at(-1)?.dxPx).toBe(0);
+  });
+
+  it('a pan with a still pointer previews the bar at the same pointer x', () => {
+    const { pane, scroll, seen, panTimeline } = mountPanning();
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(20));
+    const before = seen.length;
+    scroll.x += 80;
+    panTimeline();
+
+    expect(seen.length).toBe(before + 1);
+    expect(seen.at(-1)).toEqual({ dxPx: 100, cursorX: 100 });
+  });
+
+  it('a pan with no drag armed previews nothing', () => {
+    const { pane, scroll, seen, panTimeline } = mountPanning();
+    pane.dispatchEvent(down(0));
+    scroll.x += 80;
+    panTimeline();
+
+    expect(seen).toEqual([]);
+  });
+
+  it('a pan after the release previews nothing', () => {
+    const { pane, scroll, seen, panTimeline } = mountPanning();
+    pane.dispatchEvent(down(0));
+    pane.dispatchEvent(move(20));
+    pane.dispatchEvent(up(20));
+    const before = seen.length;
+    scroll.x += 80;
+    panTimeline();
+
+    expect(seen.length).toBe(before);
   });
 });
