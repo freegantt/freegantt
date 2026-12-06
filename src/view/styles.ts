@@ -663,13 +663,18 @@ ${DARK_COLOR_TOKENS}
    the ticks — no pixel math, render/dom stamps data-placement to pick this rule over the anchor
    above. */
 .fg-date-line-label[data-placement='belowHeader'] { top: 100%; }
-/* S3.8: hot-path Cursor line — same stroke token as Date lines, never a frame decoration. */
-.fg-cursor-line { position: absolute; top: 0; z-index: ${INTERNAL_Z.abovePaneChrome}; border-left: 1px solid var(--fg-date-line-color); pointer-events: none; }
+/* Hot-path Cursor line — its stroke reads --fg-cursor-line-color and falls back to
+   --fg-date-line-color, never a frame decoration. */
+.fg-cursor-line { position: absolute; top: 0; z-index: ${INTERNAL_Z.abovePaneChrome}; border-left: 1px solid var(--fg-cursor-line-color, var(--fg-date-line-color)); pointer-events: none; }
 /* #319: the shared rule above gives every label top: 0, which collided with the header's own
    ticks the same way the Date line label's did before #225. The Cursor line label has no placement
    option of its own (it is a hot-path hover readout, never a Frame decoration) — one rule, always
    below the bands. */
 .fg-cursor-line-label { z-index: ${INTERNAL_Z.abovePaneChrome}; pointer-events: none; top: 100%; }
+/* --fg-cursor-line-color and --fg-cursor-line-label-color have no default of their own, so the
+   Cursor line follows the Date line tokens until a consumer sets them: the stroke and the chip fill
+   share the first, the chip ink takes the second. */
+.fg-cursor-line-label { background: var(--fg-cursor-line-color, var(--fg-date-line-color)); color: var(--fg-cursor-line-label-color, var(--fg-date-line-label-color)); }
 /* #425: a vertical drag's Insertion line — one painted in the grid pane, inset by the target
    depth (the same --fg-indent-width the Name column indents by), one full-width in the timeline
    pane. render/dom/index.ts moves and hides both together; neither paints while the drop is
