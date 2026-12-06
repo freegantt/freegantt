@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Changed
 
+- `InvalidWorkingCalendarError` takes an optional second argument, `operation`, that starts its message. It defaults to `'workingCalendar()'`.
 - A drag keeps the snap it had when it started, for every `gantt.snap` value. A change to `gantt.snap` during a drag applies from the next drag.
 - An external drag reads `gantt.snap` once, when it starts.
 
@@ -91,6 +92,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: a test that pans the timeline in the middle of a bar move and expects the old drift. The old result was a bug.
 - Fix: expect the bar to stay under the pointer, and the drop to land at the Cursor line.
+
+**`WorkingCalendar` has a new optional member: `workingSpans`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
+- Fix: add the key, or ignore it. A hand-written calendar needs no change.
 
 **`SnapSetting` and `SnapUnit` have a new member: `StepSnap`.**
 

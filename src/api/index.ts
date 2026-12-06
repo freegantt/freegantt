@@ -305,7 +305,7 @@ export { daysOfWeek, hours, dates, spans, notCovered } from '../extensions/featu
 export type { TimeCover, DayOfWeek } from '../extensions/features/time-shading-covers.js';
 // The working calendar: a pure value the scheduling plugin owns. `calendar.offTime()` is a `TimeCover`
 // by shape, so `timeShading([{ covers: calendar.offTime() }])` shades its days off.
-export { workingCalendar, InvalidWorkingCalendarError } from '../scheduling/index.js';
+export { workingCalendar } from '../scheduling/index.js';
 export type { WorkingCalendar, WorkingCalendarOptions, OffTimeCover, Workday } from '../scheduling/index.js';
 // TimeScaleModel/ScrollAxis are layout/'s own — both are public, consumer-constructed objects
 // (D9), so this re-exports straight from their owning layer rather than laundering them through
@@ -382,6 +382,7 @@ export {
   RendererAlreadyRegisteredError,
   CustomRowSourceNotFilterableOrSortableError,
   UnsupportedLagUnitError,
+  InvalidWorkingCalendarError,
   DuplicateDependencyIdError,
   DependencyStoreNotInstalledError,
   SchedulingNotInstalledError,

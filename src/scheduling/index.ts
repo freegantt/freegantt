@@ -2,7 +2,7 @@
 // (plans/01 §7, ADR 0002). DOM-free, but not mandatory core — occupies data/'s extension hook
 // only when installed. schedule() is pure and deterministic; propagation is a
 // worklist loop — no recursion, ever.
-export { workingCalendar, InvalidWorkingCalendarError } from './working-calendar.js';
+export { workingCalendar } from './working-calendar.js';
 export type { WorkingCalendar, WorkingCalendarOptions, OffTimeCover, Workday } from './working-calendar.js';
 export { schedule } from './schedule.js';
 export { calculateFloat } from './float.js';

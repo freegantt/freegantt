@@ -1172,6 +1172,15 @@ export class CustomRowSourceNotFilterableOrSortableError extends FreeGanttError 
   }
 }
 
+/** `code: 'invalid-working-calendar'` — a working calendar got a weekday set, a date, or working hours
+ *  it cannot use. `operation` names the factory that refused, so the message starts with it. */
+export class InvalidWorkingCalendarError extends FreeGanttError {
+  constructor(reason: string, operation = 'workingCalendar()') {
+    super('invalid-working-calendar' satisfies BuiltInThrownCode, `${operation}: ${reason}`);
+    this.name = 'InvalidWorkingCalendarError';
+  }
+}
+
 /** `code: 'unsupported-lag-unit'` — a Dependency lag in a unit other than `day`. A week, month or
  *  year has no fixed length in days, so the store refuses it. `operation` names the caller. */
 export class UnsupportedLagUnitError extends FreeGanttError {

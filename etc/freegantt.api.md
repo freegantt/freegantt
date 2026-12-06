@@ -2095,7 +2095,7 @@ export class InvalidSnapIncrementError extends FreeGanttError {
 
 // @public
 export class InvalidWorkingCalendarError extends FreeGanttError {
-    constructor(reason: string);
+    constructor(reason: string, operation?: string);
 }
 
 // @public
@@ -3454,6 +3454,7 @@ export interface WorkingCalendar {
     isWorkday(day: InstantInput, time: ZonedTime): boolean;
     offTime(): OffTimeCover;
     workdaysBetween(a: InstantInput, b: InstantInput, time: ZonedTime): number;
+    workingSpans?(window: TimeSpan, time: ZonedTime): readonly TimeSpan[];
 }
 
 // @public

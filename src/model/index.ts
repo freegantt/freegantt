@@ -148,6 +148,7 @@ export {
   EmptyCoversError,
   CustomRowSourceNotFilterableOrSortableError,
   UnsupportedLagUnitError,
+  InvalidWorkingCalendarError,
   DuplicateDependencyIdError,
   DependencyStoreNotInstalledError,
   SchedulingNotInstalledError,
