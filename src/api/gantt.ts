@@ -265,7 +265,7 @@ export interface GanttOptionsBase<TProps = unknown> {
   dragLabel?: DragLabelResolver;
   /** Live. What a drag and a keyboard nudge snap to: `{ unit, increment }`, `'tick'` for
    *  one tick of whatever preset is showing, a `StepSnap` that counts its own steps, or `'none'`.
-   *  Omitted, the showing preset's own `snap` decides — which is `'tick'` for every shipped preset.
+   *  Omitted, a drag does not snap: the default is `'none'`. A stated `'tick'` follows the showing preset.
    *  A drag keeps the snap it had when it started. A new value applies from the next drag. Alt still
    *  turns snapping off for one drag frame. */
   snap?: SnapSetting;
@@ -988,17 +988,17 @@ export class Gantt<TProps = unknown> {
     this.#shell.preset = ref;
   }
 
-  /** What a drag snaps to right now: this Gantt's own setting when it states one, else the
-   *  showing preset's, else `'tick'`. A gesture resolves `'tick'` against the preset it measures, so
-   *  the answer follows a zoom without the caller writing anything. */
+  /** What a drag snaps to right now: this Gantt's own setting when it states one, else `'none'`.
+   *  A gesture resolves `'tick'` against the preset it measures, so a stated `'tick'` follows a zoom
+   *  without the caller writing anything. */
   get snap(): SnapSetting {
     return this.#shell.snap;
   }
 
   /** Live. Call: `gantt.snap = { unit: 'day', increment: 2 }`. It states the snap for this
    *  Gantt, over whatever preset is showing, and it survives a zoom. A drag in flight keeps the snap
-   *  it started with, so the new value applies from the next drag. `undefined` hands the answer
-   *  back to the preset. The old spelling — `gantt.preset = { ...gantt.preset, snap }` — built a
+   *  it started with, so the new value applies from the next drag. `undefined` turns snapping off
+   *  (`'none'`). The old spelling — `gantt.preset = { ...gantt.preset, snap }` — built a
    *  one-off copy of a shipped preset, and the next `zoomIn()` threw the snap away with it. */
   set snap(next: SnapSetting | undefined) {
     this.#shell.snap = next;
