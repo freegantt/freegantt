@@ -560,6 +560,105 @@ function logsConnectorClicks() {
 export { logsConnectorClicks };
 ```
 
+## Be the Dependency source
+
+`scheduling()` reads Dependencies through one door, a `DependencySource`. `entryDependencies()` is one such source. An app that keeps its Dependencies elsewhere supplies another.
+A plugin names its source as a value: `dependencySource: source`. Core hands that object to every `data()` half as `ctx.dependencySource`.
+
+A `DependencySource` has three required members:
+
+- `all()` returns every Dependency.
+- `connectorIdOf(dependency)` returns the id of the connector that draws it. Another plugin flags that connector by this id.
+- `on('change', handler)` calls the handler after each change. The `change` carries an `origin` and the `successorsGained`. Return the call that removes the handler.
+
+The example keeps Dependencies in a plain array that the plugin owns. It draws one connector for each and tells the source's readers when the list changes.
+
+```ts
+import { Dataset, Gantt, definePlugin, entryId, scheduling } from 'freegantt';
+import type { Dependency, DependencyChangeHandler, DependencySource } from 'freegantt';
+
+declare const container: HTMLElement;
+
+function appDependencies(initial: readonly Dependency[]) {
+  let list = initial;
+  const handlers = new Set<DependencyChangeHandler>();
+
+  const source: DependencySource = {
+    all: () => list,
+    connectorIdOf: (dependency) => `app:${dependency.id}`,
+    on(_name, handler) {
+      handlers.add(handler);
+      return () => handlers.delete(handler);
+    },
+  };
+
+  const plugin = definePlugin({
+    id: 'app.dependencies',
+    dependencySource: source,
+    view(ctx) {
+      // What lines does the plugin want? One for each Dependency, named by the source.
+      ctx.view.registerConnector(() =>
+        list.map((dependency) => ({
+          id: source.connectorIdOf(dependency),
+          from: { entryId: dependency.fromId, edge: 'end' },
+          to: { entryId: dependency.toId, edge: 'start' },
+        })),
+      );
+    },
+  });
+
+  return {
+    plugin,
+    // Who learns about a new list? Every reader of the source. Origin `'sync'` records no undo step.
+    replaceAll(next: readonly Dependency[]): void {
+      list = next;
+      const successorsGained = new Set(next.map((dependency) => dependency.toId));
+      for (const handler of [...handlers]) handler({ origin: 'sync', successorsGained });
+    },
+  };
+}
+
+const dependencies = appDependencies([]);
+const dataset = new Dataset({
+  timeZone: 'UTC',
+  entries: [
+    { id: 'dig', name: 'Dig', start: '2026-03-02T00:00:00Z', end: '2026-03-06T00:00:00Z' },
+    { id: 'pour', name: 'Pour', start: '2026-03-02T00:00:00Z', end: '2026-03-06T00:00:00Z' },
+  ],
+  plugins: [dependencies.plugin, scheduling()],
+});
+
+new Gantt({ container, dataset, range: 'fitDataset', gridWidth: 'fitColumns' });
+
+dependencies.replaceAll([
+  { id: 'd1', fromId: entryId('dig'), toId: entryId('pour'), type: 'FS', lag: { value: 0, unit: 'day' } },
+]);
+```
+
+`scheduling()` follows the `change` event and moves `pour` after `dig`. A `Gantt` plugin reads Dependencies from its own object. Its `view()` half does not get `ctx.dependencySource`.
+
+### The trade: the optional in-edit queries
+
+A source can also answer two optional questions about the store rows of one edit:
+
+- `changedIn(rows)` says whether any of those rows adds, changes or removes a Dependency.
+- `successorsGainedIn(rows)` names the successors that gained a Dependency, or hold a changed one.
+
+A source that keeps its Dependencies in its own `ctx.store.reserve()` store can answer both. `scheduling()` then pushes the successors inside the edit that wrote the Dependency. One undo step undoes both. `entryDependencies()` answers both, so an app that uses it provides nothing.
+
+A source that leaves them out still works. `scheduling()` waits for the `change` event, then pushes after the edit. The push lands in its own undo step. A sync change (`origin: 'sync'`) never records an undo step, so the example above needs no queries.
+
+### `requiresDependencySource` and the order
+
+A reader of the source declares `requiresDependencySource: true`. `scheduling()` does so. Core sets the source up just before each such reader. The list order of the plugins does not matter. Core never refuses a list order.
+With no source in the list, the reader's Dataset throws `MissingPluginError`. Two plugins that declare `dependencySource` throw `DuplicateDependencySourceError`.
+
+### `ctx.dependencySource`
+
+- Every `data()` half reads `ctx.dependencySource`. The key is absent when no plugin declares a source.
+- A plugin that sets up before the source can see a handle whose `all()` throws until the source's own `data()` runs. `entryDependencies()` does this. Call `all()` inside a handler, never in the body of `data()`.
+- Declare `requiresDependencySource: true` to set up after the source.
+
 ## Bind a key and decline it
 
 `ctx.interaction.registerKeyHandler(chord, handler)` binds a key. A handler that does not own the key returns `false`. The keymap then offers the key to the next older binding, and core keeps its own meaning.
@@ -974,6 +1073,10 @@ export { lockAwareReport };
 Setup order follows `requires`, not array position — a required plugin runs
 first no matter where the array places it. A chain of requirements resolves
 transitively.
+
+A Dependency source is the one other input to the order. Core sets it up just
+before each plugin that declares `requiresDependencySource: true`. See
+[Be the Dependency source](#be-the-dependency-source).
 
 Two errors come from a bad `requires` list:
 
