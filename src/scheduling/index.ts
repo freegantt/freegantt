@@ -4,6 +4,8 @@
 // worklist loop — no recursion, ever.
 export { workingCalendar } from './working-calendar.js';
 export type { WorkingCalendar, WorkingCalendarOptions, OffTimeCover, Workday } from './working-calendar.js';
+export { placeOf, instantAt } from './working-time.js';
+export type { WorkingTimeUnit, PlaceEdge } from './working-time.js';
 export { schedule } from './schedule.js';
 export { calculateFloat } from './float.js';
 export type { FloatRequest, FloatResult, EntryFloat } from './float.js';

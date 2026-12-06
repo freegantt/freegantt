@@ -2,7 +2,15 @@
 // directly (extensions/ may reach api/ and model/ only). Not `api/index.ts`'s own barrel: that
 // file re-exports `scheduling` itself, so a feature file importing the barrel back would close a
 // cycle (no-circular) — the same reason `time-facade.ts` exists.
-export { schedule, workingCalendar, calculateFloat, findDrivingPath } from '../scheduling/index.js';
+export {
+  schedule,
+  workingCalendar,
+  calculateFloat,
+  findDrivingPath,
+  placeOf,
+  instantAt,
+} from '../scheduling/index.js';
+export type { WorkingTimeUnit, PlaceEdge } from '../scheduling/index.js';
 export type { WorkingCalendar } from '../scheduling/index.js';
 export type {
   ScheduleConstraint,
