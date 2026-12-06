@@ -20,10 +20,16 @@ const SCROLL_FRAMES = 90;
 const SCROLL_STEP_PX = 300;
 const ZOOM_STEPS = 20;
 
-// Measured 16.8 ms with the fit on and off: one 60 Hz frame, so the fit adds no scroll cost.
-// Frame times come in whole 16.7 ms frames, and a loaded machine measured 50 ms, so the limit
-// sits at four frames: three would fail on the noise alone.
-const SCROLL_FRAME_P95_LIMIT_MS = 67;
+// Scroll frame p95, three runs per engine with the fit on. A frame that mounts new wrapping labels
+// lays out twice: once to paint them, once more after the observer grows their Lanes.
+// - Chromium: 16.7 to 16.8 ms on the dev machine and on CI. With the fit off: 16.7 ms.
+// - Firefox: 17.2 ms on the dev machine, 50 ms on CI. With the fit off: 17.2 to 49 ms.
+// - WebKit: 46 to 67 ms on the dev machine, 132 to 158 ms on CI. With the fit off: 51 to 69 ms.
+// Chromium and Firefox pace frames at 60 Hz, so a frame time is a whole number of 16.7 ms frames.
+// A loaded machine reads three frames, so their limit is four frames. WebKit does not pace its
+// frames, and its fit-off scroll is as slow as its fit-on scroll, so its limit is about 3x its
+// dev-machine value.
+const SCROLL_FRAME_P95_LIMIT_MS = { chromium: 67, firefox: 67, webkit: 170 } as const;
 // Measured about 62 ms with the fit on and off.
 const ZOOM_FRAME_P95_LIMIT_MS = 190;
 // Measured about 350 ms with the fit on (355 ms off).
@@ -53,7 +59,7 @@ test.describe('Lane fit at 10,000 crew Rows', () => {
     expect(firstPaintMs).toBeLessThanOrEqual(FIRST_PAINT_LIMIT_MS);
   });
 
-  test('a scroll frame stays under budget', async ({ page }) => {
+  test('a scroll frame stays under budget', async ({ page, browserName }) => {
     await openDenseLanes(page);
     const frameMs = await page.evaluate(
       async ({ frames, step }) => {
@@ -73,7 +79,7 @@ test.describe('Lane fit at 10,000 crew Rows', () => {
     );
     const scrollP95 = p95(frameMs);
     console.log(`scroll frame p95 ${scrollP95.toFixed(1)} ms over ${frameMs.length} frames`);
-    expect(scrollP95).toBeLessThanOrEqual(SCROLL_FRAME_P95_LIMIT_MS);
+    expect(scrollP95).toBeLessThanOrEqual(SCROLL_FRAME_P95_LIMIT_MS[browserName]);
   });
 
   test('a zoom frame stays under budget', async ({ page }) => {
