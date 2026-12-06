@@ -49,8 +49,9 @@ export type DecorationInput =
   | { kind: 'rangeBand'; start: Instant; end: Instant; class?: string }
   | { kind: 'rowStripe'; rowId: RowId; class?: string }
   | { kind: 'rowSpan'; rowId: RowId; start: Instant; end: Instant; class?: string; text?: string }
-  /** A box between two Instants in the band where one Entry's Bar sits: its Lane, or the centred bar
-   *  band in a Row with no Lanes. `start` and `end` belong to the provider, not to the Entry. */
+  /** `start` and `end` belong to the provider, not to the Entry. A box between those Instants in the band
+   *  where the Entry's Bar sits: its Lane, or the centred bar band in a Row with no Lanes. Return one
+   *  decoration for each Entry. The runner paints one box in every Row that lists it. */
   | { kind: 'entrySpan'; entryId: EntryId; start: Instant; end: Instant; class?: string; text?: string };
 
 /** A `DecorationInput.rangeBand`, resolved to content pixels through the bound `TimeScale`. `class`

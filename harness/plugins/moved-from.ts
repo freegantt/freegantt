@@ -23,25 +23,22 @@ export function movedFromOutline() {
         }
       }
 
-      ctx.view.registerDecoration('underBars', ({ rows }) =>
-        rows.flatMap((row) =>
-          row.entryIds.flatMap((id) => {
-            const was = original.get(id);
-            const entry = ctx.dataset.entries.get(id);
-            const moved = was !== undefined && (entry?.start !== was.start || entry?.end !== was.end);
-            return moved
-              ? [
-                  {
-                    kind: 'entrySpan' as const,
-                    entryId: id,
-                    start: was.start,
-                    end: was.end,
-                    class: 'demo-moved-from',
-                  },
-                ]
-              : [];
-          }),
-        ),
+      ctx.view.registerDecoration('underBars', () =>
+        [...original].flatMap(([id, was]) => {
+          const entry = ctx.dataset.entries.get(id);
+          const moved = entry?.start !== was.start || entry?.end !== was.end;
+          return moved
+            ? [
+                {
+                  kind: 'entrySpan' as const,
+                  entryId: id,
+                  start: was.start,
+                  end: was.end,
+                  class: 'demo-moved-from',
+                },
+              ]
+            : [];
+        }),
       );
     },
   });

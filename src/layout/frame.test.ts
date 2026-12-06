@@ -1908,6 +1908,24 @@ describe('computeFrame — entrySpan decorations', () => {
     expect(frame.underBars[0]).toMatchObject({ top: frame.bars[0]!.y, height: 44 });
   });
 
+  it('paints one box per Row that lists the Entry', () => {
+    const entry = entryOn('twice-1');
+    const frame = frameOf([entry], {
+      rows: {
+        source: 'custom',
+        resolve: () => [
+          { id: 'first', entryIds: [String(entry.id)] },
+          { id: 'second', entryIds: [String(entry.id)] },
+        ],
+      },
+      decorationProviders: [spanFor(entry)],
+    });
+    expect(frame.underBars.map((box) => (box.kind === 'entrySpan' ? box.rowId : undefined))).toEqual([
+      'first',
+      'second',
+    ]);
+  });
+
   it('paints nothing for an Entry id the Dataset does not hold', () => {
     const entry = entryOn('known-1');
     const ghost = entryOn('ghost-1');
