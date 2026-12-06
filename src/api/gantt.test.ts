@@ -1298,6 +1298,94 @@ describe('Gantt navigationChange (S1.12)', () => {
     }
   });
 
+  describe('fires only when its payload changes', () => {
+    const manyEntries = Array.from({ length: 60 }, (_, i) => ({
+      id: `row-${i}`,
+      name: `row ${i}`,
+      start: '2026-01-01',
+      end: '2026-01-05',
+    }));
+
+    function mountScrollable() {
+      FakeResizeObserver.instances = [];
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+      const scrollX = new ScrollAxis();
+      const scrollY = new ScrollAxis();
+      const dataset = new Dataset({ entries: manyEntries, timeZone: 'UTC' });
+      const gantt = new Gantt({
+        container: document.createElement('div'),
+        dataset,
+        preset: 'day',
+        fit: 'preset',
+        scroll: { x: scrollX, y: scrollY },
+      });
+      FakeResizeObserver.instances[0]!.fire({ width: 300, height: 100 });
+      return { gantt, dataset, scrollX, scrollY };
+    }
+
+    it('a vertical scroll does not fire navigationChange', () => {
+      try {
+        const { gantt, scrollY } = mountScrollable();
+        let fired = 0;
+        gantt.on('navigationChange', () => {
+          fired++;
+        });
+        scrollY.panTo(200);
+        expect(scrollY.state.position).toBeGreaterThan(0);
+        expect(fired).toBe(0);
+        gantt.destroy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('a content height change alone does not fire navigationChange', () => {
+      try {
+        const { gantt } = mountScrollable();
+        let fired = 0;
+        gantt.on('navigationChange', () => {
+          fired++;
+        });
+        gantt.rowHeight = 60;
+        expect(fired).toBe(0);
+        gantt.destroy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('a horizontal pan fires navigationChange with the new visibleSpan', () => {
+      try {
+        const { gantt, scrollX } = mountScrollable();
+        const spans: unknown[] = [];
+        gantt.on('navigationChange', (payload) => {
+          spans.push(payload.visibleSpan);
+        });
+        scrollX.panTo(120);
+        expect(spans).toHaveLength(1);
+        expect(spans[0]).toEqual(gantt.visibleSpan);
+        gantt.destroy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('zoomIn still fires once per Viewport Batch', () => {
+      try {
+        const { gantt } = mountScrollable();
+        let fired = 0;
+        gantt.on('navigationChange', () => {
+          fired++;
+        });
+        gantt.zoomIn();
+        expect(fired).toBe(1);
+        gantt.destroy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
   it('a no-op zoomIn at the finest preset emits nothing', () => {
     FakeResizeObserver.instances = [];
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);

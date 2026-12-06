@@ -79,7 +79,7 @@ import { attachSplitter } from './splitter.js';
 import type { SplitterAttachment } from './splitter.js';
 import { GridPaneWidth } from './grid-pane-width.js';
 import type { GridPaneWidthPorts, GridWidth } from './grid-pane-width.js';
-import { EventBus } from './event-bus.js';
+import { EventBus, sameNavigationChange, type NavigationChange } from './event-bus.js';
 import { createErrorRaiser } from '../data/error-reporting.js';
 import { createFormatContext } from '../data/fields/format-field-value.js';
 import type {
@@ -799,6 +799,8 @@ export class GanttShell {
   /** Construction phase (issue #91 §9-B): bind() notifies synchronously before pane size is wired, so
    *  those calls are not real renders yet. Becomes `'live'` after the first measurement. */
   #phase: 'constructing' | 'live' = 'constructing';
+  /** The last `navigationChange` payload sent. `undefined` until the first fire after mount. */
+  #lastNavigationChange: NavigationChange | undefined;
   /** Set by the most recent `render()` — `frame.contentWidth`/`contentHeight` (S1.5 README §3.2).
    *  No gutter added: the grid pane's own width is the gutter now, and the
    * timeline pane's content is `contentWidth` wide, full stop. */
@@ -3476,14 +3478,21 @@ export class GanttShell {
     return this.#commandRegistry;
   }
 
+  /** A consumer reads this event as "the window or the zoom moved". A vertical scroll or a content
+   *  height change leaves the payload equal, so it stays quiet: each extra fire costs the consumer
+   *  its own work. The first fire after mount has nothing to compare with, so it always goes out. */
   #emitNavigationChange(): void {
-    this.#emit('navigationChange', {
+    const next: NavigationChange = {
       presetId: this.#viewport.preset.id,
       fit: this.#viewport.fit,
       canZoomIn: this.#viewport.canZoomIn,
       canZoomOut: this.#viewport.canZoomOut,
       visibleSpan: this.#viewport.visibleSpan,
-    });
+    };
+    const last = this.#lastNavigationChange;
+    if (last !== undefined && sameNavigationChange(last, next)) return;
+    this.#lastNavigationChange = next;
+    this.#emit('navigationChange', next);
   }
 
   #bindColumns(): void {

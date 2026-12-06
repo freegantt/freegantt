@@ -123,7 +123,11 @@ export interface EntryDragOut {
   readonly duration: Duration;
 }
 
-/** One Viewport Batch completed. Chrome re-reads these, or reads the live Gantt getters.
+/** The notification a Viewport Batch sends when what the reader sees in time or zoom moved. It fires
+ *  only when a payload field differs, compared by value, from the last fire. A vertical scroll or a
+ *  content height change leaves every field equal, so it does not fire. Listen to the DOM `scroll`
+ *  event in the capture phase on the mount element when you need a vertical scroll signal. The first
+ *  fire after mount always goes out. Chrome re-reads these fields, or reads the live Gantt getters.
  *
  *  `visibleSpan` is `Gantt.visibleSpan` at the moment of this fire (issue #461) — the window, not
  *  the content extent (`range`). It carries the getter's own name because it is that number: bare
@@ -137,6 +141,18 @@ export interface NavigationChange {
   readonly canZoomIn: boolean;
   readonly canZoomOut: boolean;
   readonly visibleSpan: TimeSpan;
+}
+
+/** Value equality for the fire-only-on-change rule: `visibleSpan` compares by its two ends. */
+export function sameNavigationChange(a: NavigationChange, b: NavigationChange): boolean {
+  return (
+    a.presetId === b.presetId &&
+    a.fit === b.fit &&
+    a.canZoomIn === b.canZoomIn &&
+    a.canZoomOut === b.canZoomOut &&
+    a.visibleSpan.start === b.visibleSpan.start &&
+    a.visibleSpan.end === b.visibleSpan.end
+  );
 }
 
 /** #330. `Gantt.resolvedTheme` moved — a `theme` assignment that changes the pin, or the OS
