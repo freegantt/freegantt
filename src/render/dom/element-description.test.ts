@@ -131,6 +131,23 @@ describe('applyElementDescription', () => {
     expect(Array.from(node.children)).not.toContain(second); // key 'b' pruned
   });
 
+  // An equal write would replace the text node, and the browser would lay the text out again.
+  it('an unchanged text keeps its text node', () => {
+    const node = document.createElement('div');
+    applyElementDescription(node, { text: 'same' });
+    const text = node.firstChild;
+    applyElementDescription(node, { text: 'same' });
+    expect(node.firstChild).toBe(text);
+  });
+
+  it('a text that replaced markup with the same text content drops the markup', () => {
+    const node = document.createElement('div');
+    applyElementDescription(node, { html: '<b>same</b>' });
+    applyElementDescription(node, { text: 'same' });
+    expect(node.querySelector('b')).toBeNull();
+    expect(node.textContent).toBe('same');
+  });
+
   it('reassigning a renderer repaints an existing node without remounting it (I8)', () => {
     const node = document.createElement('div');
     applyElementDescription(node, { text: 'first' });

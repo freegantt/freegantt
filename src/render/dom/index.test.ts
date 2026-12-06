@@ -3358,6 +3358,16 @@ describe('render/dom backend', () => {
       done();
     });
 
+    it('a grown Lane resizes its Bar and keeps the text node of the label', () => {
+      const { backend, bar, done } = paint(laneFrame(), true);
+      const text = bar.querySelector('.fg-bar-label')!.firstChild;
+      const heightBefore = bar.style.height;
+      backend.sync(laneFrame({ growth: [0, 14] }));
+      expect(bar.style.height).not.toBe(heightBefore);
+      expect(bar.querySelector('.fg-bar-label')!.firstChild).toBe(text);
+      done();
+    });
+
     it('each fitted Lane guide takes its own Lane’s top and height', () => {
       const frame = laneFrame({ growth: [0, 14] });
       const row = frame.rows[0]!;
