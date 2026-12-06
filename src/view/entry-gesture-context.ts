@@ -142,7 +142,7 @@ export interface EntryGestureContext {
    *  reports no row of its own: over there a bar names the row, and the shell reads it off the frame
    *  rather than asking the pointer twice. */
   setHoveredRow(rowId: RowId | undefined): void;
-  /** S3.8: pane-local `offsetX` (`clientX - pane left`) plus this Gantt's clamped x scroll position —
+  /** Pane-local `offsetX` (`clientX - pane left`) plus this Gantt's clamped x scroll position —
    *  content x for the Cursor line. `interaction/` never reads element scroll (I12). */
   contentXAtPaneOffset(offsetX: number): number;
   /** Content-y under a pointer at `clientY`, plus this Gantt's clamped y scroll position. Both panes
