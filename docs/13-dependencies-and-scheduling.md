@@ -291,15 +291,15 @@ A user drag keeps a `mustStartOn` or `finishNoLaterThan` constraint. A drag repl
 
 ## Working calendars
 
-By default a day is 24 hours. Pass a `WorkingCalendar` to count lags and moves in workdays.
+By default a day is 24 hours. `calendar()` makes a working calendar. It lists the workdays, the holidays and, if you want, the working hours.
 
 ```ts
-import { scheduling, timeShading, workingCalendar } from 'freegantt';
+import { calendar, scheduling, timeShading } from 'freegantt';
 
-const calendar = workingCalendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-03-11', '2026-03-12'] });
+const office = calendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-03-11', '2026-03-12'] });
 
-const plan = scheduling({ calendar });
-const shading = timeShading([{ covers: calendar.offTime() }]);
+const plan = scheduling({ calendar: office });
+const shading = timeShading([{ covers: office.offTime() }]);
 ```
 
 Pass the same calendar to `timeShading()`. The shading and the schedule then agree on the days off.
@@ -309,14 +309,86 @@ Pass the same calendar to `timeShading()`. The shading and the schedule then agr
 - A lag counts in the calendar of its successor.
 - A week, month or year lag gives an `unsupported-lag-unit` diagnostic when a calendar applies.
 
-For more than one calendar, pass `calendars`, a record of named calendars. Pass `calendarField`, the key of a Field whose value names one:
+A calendar is also a Dataset plugin. Install it with `new Dataset({ entries, plugins: [office] })`. One calendar can serve many Datasets.
+
+### Working hours
+
+Add `hours` to state the hours of every workday. Add `dayOverrides` for a date with its own hours.
 
 ```ts
-import { scheduling, workingCalendar } from 'freegantt';
+import { calendar } from 'freegantt';
+
+const office = calendar({
+  workdays: [1, 2, 3, 4, 5],
+  holidays: ['2026-12-25'],
+  hours: [
+    { from: '08:00', to: '12:00' },
+    { from: '13:00', to: '17:00' },
+  ],
+  dayOverrides: [{ date: '2026-12-24', hours: [{ from: '08:00', to: '12:00' }] }],
+});
+```
+
+Hours are opt-in. A calendar with no `hours` and no `dayOverrides` works whole days, as in 0.3.0.
+
+- Working hours belong to the date they start on. Monday `22:00` to `06:00` is Monday work.
+- A `to` that is earlier than `from`, or is `00:00`, runs into the next date.
+- A date in `dayOverrides` works its own hours. It is a workday, also on a Saturday.
+- A holiday removes the hours of its own date. Hours that start the day before stay work.
+- Two pieces of one date that touch are one working span.
+- A time that a DST change skips or repeats resolves as the Dataset zone resolves it.
+- Overlapping hours throw `InvalidWorkingCalendarError`. A night shift that runs into the next date's hours counts.
+- `dayLength` is `'workday'` (default) or `{ hours: n }`. The number `n` is above 0 and at most 24.
+
+`office.workingSpans(window, time)` answers the working time that overlaps a window. `office.offHours()` is a cover for `timeShading()`. It shades the off time on workdays, from the `'hour'` zoom down.
+
+```ts
+import { timeShading } from 'freegantt';
+
+declare const office: import('freegantt').Calendar;
+
+const shading = timeShading([
+  { covers: office.offTime(), class: 'day-off' },
+  { covers: office.offHours(), class: 'off-hours' },
+]);
+```
+
+### Snap to working time
+
+`workingTimeSnap()` moves dates by whole steps of working time. It is opt-in: no preset turns it on. Choose the unit.
+
+```ts
+declare const gantt: import('freegantt').Gantt;
+declare const office: import('freegantt').Calendar;
+
+gantt.snap = office.workingTimeSnap(); // one workday a step
+gantt.snap = office.workingTimeSnap({ unit: 'hour' }); // one working hour a step
+gantt.snap = office.workingTimeSnap({ unit: 'minute', increment: 30 }); // 30 working minutes a step
+gantt.snap = 'none'; // off again
+```
+
+- `unit` is `'day'`, `'hour'` or `'minute'`. Any other unit throws `UnsupportedWorkingTimeUnitError`.
+- `increment` is a whole number of 1 or more. Any other value throws `InvalidSnapIncrementError`.
+- A date keeps its place inside its step. Monday 10:00 moves to Tuesday 10:00 under `'day'`.
+- A start lands where work starts. An end lands where work stops.
+- A move never goes against the drag. A date moves only when the pointer is half a step away.
+- A drop on off time lands at the next work start. `beginExternalDrag({ snap: false })` opts out.
+- A selection keeps its spacing. Every date moves by the same steps.
+- One keyboard nudge is one step. Alt turns the snap off for one drag.
+- A calendar with no hours counts whole workdays, midnight to midnight.
+
+`scheduling()` still counts days. The hours shape the snap and the shading.
+
+### Calendars per Entry
+
+To give Entries their own calendar, pass `calendars`, a record of named calendars. Pass `calendarField`, the key of a Field whose value names one:
+
+```ts
+import { calendar, scheduling } from 'freegantt';
 
 const plan = scheduling({
-  calendar: workingCalendar({ workdays: [1, 2, 3, 4, 5] }),
-  calendars: { sixDay: workingCalendar({ workdays: [1, 2, 3, 4, 5, 6] }) },
+  calendar: calendar({ workdays: [1, 2, 3, 4, 5] }),
+  calendars: { sixDay: calendar({ workdays: [1, 2, 3, 4, 5, 6] }) },
   calendarField: 'calendar',
 });
 ```

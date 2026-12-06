@@ -333,9 +333,21 @@ A **Diagnostic** for a Dependency that the engine skips because it cannot read i
 How complete an Entry is, as a fraction `0..1`. Scheduling-plugin data, not a core Field and not a key on `Entry` (ADR 0008) — a Dataset with no scheduling plugin installed has no Progress, the same way it has no manually scheduled flag. The plugin declares it as a Field and may roll it up with `weightedMeanByDuration`.
 _Avoid_: Percent complete as a core Entry key, treating Progress as shipped with `name`/`start`/`end`
 
-**Working calendar**, **Resource** / **Assignment**, **Baseline**:
-Reserved, not yet implemented — named seams for later slices (`plans/01` §4). `Working calendar` (which days/hours count as workable; `workingCalendar()` returns a `WorkingCalendar`, owned by the scheduling plugin and exported through `api/index.ts`; it answers `isWorkday`, `addWorkdays` and `workdaysBetween`, and `calendar.offTime()` returns a `TimeCover`-shaped object for `timeShading()`; it is optional everywhere, so with no calendar `scheduling()` counts 24-hour days), `Resource`/`Assignment` (staffing), and `Baseline` (schedule snapshots) all belong to the default scheduling plugin's domain, not `model/` — like `Dependency` and the manually scheduled flag (ADR 0002), a Dataset with no scheduling plugin installed has none of these.
-_Avoid_: Calendar alone (ambiguous with a UI date picker or an imported ICS calendar — the qualifier is load-bearing)
+**Calendar**:
+A working calendar: which days and hours count as work. `calendar()` makes one. It is a Dataset plugin and a value that `timeShading()`, a working-time snap and `scheduling()` read. It answers `isWorkday`, `addWorkdays` and `workdaysBetween`. `workingCalendar()` is the deprecated 0.3.0 factory. A calendar is optional everywhere: with none, `scheduling()` counts 24-hour days.
+_Avoid_: business hours, ICS calendar (an imported calendar file), date picker
+
+**Working time**:
+The time a Calendar counts as work: each workday's hours, or the whole workday when the Calendar states no hours.
+
+**Working span**:
+One unbroken piece of Working time, as a `TimeSpan`. It belongs to the date it starts on. `calendar().workingSpans(window, time)` lists them.
+
+**Dated hours**:
+The hours of one date, in place of its weekday's hours. A Calendar states them in `dayOverrides`.
+
+**Resource** / **Assignment**, **Baseline**:
+Reserved, not yet implemented — named seams for later slices (`plans/01` §4). `Resource`/`Assignment` (staffing) and `Baseline` (schedule snapshots) all belong to the default scheduling plugin's domain, not `model/` — like `Dependency` and the manually scheduled flag (ADR 0002), a Dataset with no scheduling plugin installed has none of these.
 
 ### Derived layout
 
@@ -680,7 +692,7 @@ _Avoid_: min-width (that is Tick width's `minTickWidthPx`), sticky min width, ST
 ### Direct manipulation
 
 **Snap**:
-The calendar grid a drag and a keyboard Nudge write onto: a named unit and increment (`{ unit: 'day', increment: 2 }`), `'tick'` for one Tick of the showing ViewPreset, a caller's own `SnapRule` function, or `'none'` for raw pixel placement. Opt-in (#489, reverses D-S3-24's fallback): a caller who states nothing gets `'none'`, free dragging — a ViewPreset no longer switches Snap on by itself, and `ViewPreset` carries no `snap` field. `gantt.snap` is the one place a caller states it, surviving a zoom (D-S3-24). `SnapSetting` is what a caller states; `SnapUnit` is what one gesture resolved that to, with `'tick'` already read as the showing preset's own Tick and Alt already read as `'none'` (D-S3-12). A `SnapRule` (`(zone, at) => Instant`) is the escape hatch for anything a plain unit/increment can't state, built from the same tick tools (`snapInstant`, `nextTickBoundary`) the library's own grid and Snap read. The live preview always tracks the pointer unsnapped; Snap applies to the value written on commit.
+The calendar grid a drag and a keyboard Nudge write onto: a named unit and increment (`{ unit: 'day', increment: 2 }`), `'tick'` for one Tick of the showing ViewPreset, a caller's own `SnapRule` function, or `'none'` for raw pixel placement. Opt-in (#489, which reverses the old preset fallback): a caller who states nothing gets `'none'`, free dragging — a ViewPreset no longer switches Snap on by itself, and `ViewPreset` carries no `snap` field. `gantt.snap` is the one place a caller states it, surviving a zoom. `SnapSetting` is what a caller states; `SnapUnit` is what one gesture resolved that to, with `'tick'` already read as the showing preset's own Tick and Alt already read as `'none'`. A `SnapRule` (`(zone, at) => Instant`) is the escape hatch for anything a plain unit/increment can't state, built from the same tick tools (`snapInstant`, `nextTickBoundary`) the library's own grid and Snap read. A step snap (`StepSnap`) counts its own steps. `calendar().workingTimeSnap()` is one. A drag keeps the snap it started with. The live preview always tracks the pointer unsnapped; Snap applies to the value written on commit.
 _Avoid_: snap unit for the stated setting (that is the resolved value), grid, magnet
 
 **Hit**:

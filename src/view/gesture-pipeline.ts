@@ -10,6 +10,7 @@ import {
   cursorLabelAt,
   cursorLabelForX,
   dragLabelContext,
+  isStepSnap,
   draftForMove,
   draftForResize,
   previewOffsets,
@@ -19,6 +20,7 @@ import {
 import type {
   Bar,
   BarPreview,
+  DraftTravel,
   DragLabelResolver,
   DragLabelSubject,
   DropPlace,
@@ -26,6 +28,8 @@ import type {
   RowsForDrop,
   SnapSetting,
   SnapUnit,
+  StepSnap,
+  ZonedTime,
   TimeScale,
   ViewPreset,
 } from '../layout/index.js';
@@ -100,6 +104,8 @@ function stripDates(edit: ProposedEdit | undefined): ProposedEdit | undefined {
 
 export interface GesturePipelineDeps {
   timeZone(): string;
+  /** The Dataset's zone-bound time, handed to a step snap. */
+  time(): ZonedTime;
   timeScale(): TimeScale;
   preset(): ViewPreset;
   /** What this Gantt snaps to — `GanttShell` has already resolved its own `snap` over the
@@ -290,9 +296,12 @@ export class GesturePipeline {
   #scheduledDxPx = 0;
   /** The grabbed Entry and gesture of the live drag. `dragLabel` describes this Entry. It is
    *  `undefined` once the drag commits or cancels. */
-  #dragLabelAnchor: { readonly gesture: EntryGesture; readonly entry: Entry } | undefined;
+  #dragLabelAnchor:
+    { readonly gesture: EntryGesture; readonly entry: Entry; readonly snap: SnapSetting } | undefined;
   /** One `renderer-failed` report per drag: a throwing `dragLabel` would otherwise report each frame. */
   #dragLabelFaultReported = false;
+  /** One report per drag: a step snap that answers badly once answers badly every frame. */
+  #stepSnapFaultReported = false;
 
   constructor(deps: GesturePipelineDeps) {
     this.#deps = deps;
@@ -320,8 +329,11 @@ export class GesturePipeline {
     const bars = this.#entriesForGesture(grabbed, capability, edge);
     if (bars.length === 0) return undefined;
     const anchor = bars[0]!;
-    this.#dragLabelAnchor = { gesture, entry: anchor };
+    // A drag keeps the snap it started with. A later write to `gantt.snap` waits for the next drag.
+    const snapAtGrab = this.#deps.snap();
+    this.#dragLabelAnchor = { gesture, entry: anchor, snap: snapAtGrab };
     this.#dragLabelFaultReported = false;
+    this.#stepSnapFaultReported = false;
     // A reorder never drafts a date (D2), so `#proposalFor` — the only reader of this — never runs
     // for one either (`proposalFor` below). Computing it there anyway would draft dates nothing reads.
     const draftedEntries = gesture.kind === 'reorder' ? undefined : this.#draftedEntries(bars, capability);
@@ -366,14 +378,26 @@ export class GesturePipeline {
     };
     const previewNow = (dxPx: number, options: DraftOptions | undefined): void => {
       const drop = dropFor(options, true);
-      this.#preview(proposalFor(dxPx, options, drop), options?.cursorX, dxPx);
+      this.#preview(proposalFor({ dxPx }, options, drop), options?.cursorX, dxPx);
       if (options?.contentY !== undefined && reorders())
         this.#deps.rowHoverExpand.holdOver(intoRowOf(drop), previewAgain);
     };
-    const proposalFor = (dxPx: number, options: DraftOptions | undefined, drop: RowDrop): GestureProposal =>
+    const proposalFor = (
+      travel: DraftTravel,
+      options: DraftOptions | undefined,
+      drop: RowDrop,
+    ): GestureProposal =>
       gesture.kind === 'reorder'
         ? this.#reorderProposal(anchor.id, drop)
-        : this.#proposalFor({ gesture, ...draftedEntries!, grabbed: anchor.id, dxPx, options, drop });
+        : this.#proposalFor({
+            gesture,
+            ...draftedEntries!,
+            grabbed: anchor.id,
+            travel,
+            snapAtGrab,
+            options,
+            drop,
+          });
     return {
       get reorders() {
         return reorders();
@@ -386,17 +410,22 @@ export class GesturePipeline {
       },
       commit: (dxPx, options) => {
         this.#deps.rowHoverExpand.stop();
-        return this.#commit(gesture, proposalFor(dxPx, options, dropFor(options, false)));
+        return this.#commit(gesture, proposalFor({ dxPx }, options, dropFor(options, false)));
       },
       nudge: (direction, options) => {
         // A reorder has no time axis to step: `nudge()` never reaches a row drag (`interaction/`
         // wires it to a bar's keyboard path alone), but a session built the same way for both stays
         // consistent, so this states the rule rather than dividing by zero on `#stepPx`.
         if (gesture.kind === 'reorder') return Promise.resolve(false);
-        const dxPx = this.#stepPx(gesture, anchor, options?.suspendSnap) * direction;
+        const snap = this.#resolveSnap(snapAtGrab, options?.suspendSnap);
+        // A step has no width in px, so a step snap nudges by one whole step. Every other snap nudges
+        // by the px width of its own unit.
+        const travel: DraftTravel = isStepSnap(snap)
+          ? { steps: direction }
+          : { dxPx: this.#stepPx(gesture, anchor, snap) * direction };
         // `nudge()` bypasses `dropFor` on purpose (`DraftOptions.contentY`'s own doc: "`nudge()`
         // ignores it") — a keyboard step never reparents, whatever the last preview's zone was.
-        return this.#commit(gesture, proposalFor(dxPx, options, { kind: 'timeOnly' }));
+        return this.#commit(gesture, proposalFor(travel, options, { kind: 'timeOnly' }));
       },
       cancel: () => {
         this.#deps.rowHoverExpand.stop();
@@ -656,18 +685,19 @@ export class GesturePipeline {
     return entries;
   }
 
-  #resolveSnap(suspendSnap: boolean | undefined): SnapUnit {
-    return resolveSnapUnit(this.#deps.snap(), this.#deps.preset(), suspendSnap);
+  /** Resolves the snap a drag kept against the preset showing now, so `'tick'` follows a zoom made
+   *  during the drag. */
+  #resolveSnap(kept: SnapSetting, suspendSnap: boolean | undefined): SnapUnit {
+    return resolveSnapUnit(kept, this.#deps.preset(), suspendSnap);
   }
 
-  /** The px width of one resolved snap unit, anchored at the grabbed edge's own
+  /** The px width of one step of a plain snap, anchored at the grabbed edge's own
    *  current instant — what `nudge()` feeds `#draftFor` as `dxPx` so a keyboard step reuses the exact
    *  same pixel-then-snap math a mouse drag's `commit()` already runs, instead of a second, parallel
    *  calendar-stepping path. Falls back to the preset's own tick when `suspendSnap` clears `snap` to
    *  `'none'`, or when `snap` is a custom `SnapRule` with no unit of its own to size a step by — a
    *  keyboard nudge always has *some* unit to step in, even unsnapped. */
-  #stepPx(gesture: EntryGesture, anchor: Entry, suspendSnap: boolean | undefined): number {
-    const snap = this.#resolveSnap(suspendSnap);
+  #stepPx(gesture: EntryGesture, anchor: Entry, snap: Exclude<SnapUnit, StepSnap>): number {
     const preset = this.#deps.preset();
     const hasOwnUnit = snap !== 'none' && typeof snap !== 'function';
     const unit = hasOwnUnit ? snap.unit : preset.tickUnit;
@@ -719,17 +749,20 @@ export class GesturePipeline {
     entries: readonly Entry[];
     paintedOnly: ReadonlySet<EntryId>;
     grabbed: EntryId;
-    dxPx: number;
+    travel: DraftTravel;
+    snapAtGrab: SnapSetting;
     options: DraftOptions | undefined;
     drop: RowDrop;
   }): GestureProposal {
-    const { gesture, entries, paintedOnly, grabbed, dxPx, options, drop } = input;
+    const { gesture, entries, paintedOnly, grabbed, travel, snapAtGrab, options, drop } = input;
     const base = {
       zone: this.#deps.timeZone(),
+      time: this.#deps.time(),
       scale: this.#deps.timeScale(),
-      snap: this.#resolveSnap(options?.suspendSnap),
+      snap: this.#resolveSnap(snapAtGrab, options?.suspendSnap),
       entries,
-      dxPx,
+      travel,
+      onInvalidSteps: (answer: number) => this.#reportStepSnapFault(answer),
     };
     const paints =
       gesture.kind === 'resize' ? draftForResize({ ...base, edge: gesture.edge }) : draftForMove(base);
@@ -1186,11 +1219,16 @@ export class GesturePipeline {
     const locale = this.#deps.locale?.();
     const resolver = this.#deps.dragLabel?.();
     if (resolver === undefined) {
-      return { x, label: cursorLabelForX(x, scale, this.#resolveSnap(false), locale) };
+      return { x, label: cursorLabelForX(x, scale, this.#cursorSnap(), locale) };
     }
-    const instant = cursorInstantForX(x, scale, this.#resolveSnap(false));
+    const instant = cursorInstantForX(x, scale, this.#cursorSnap());
     const libraryText = cursorLabelAt(instant, scale, locale);
     return { x, label: this.#appDragLabel(resolver, instant) ?? libraryText };
+  }
+
+  /** The Cursor line snaps even while the bar preview is unsnapped, to the snap the drag kept. */
+  #cursorSnap(): SnapUnit {
+    return this.#resolveSnap(this.#dragLabelAnchor?.snap ?? this.#deps.snap(), false);
   }
 
   /** The app's text for this frame, or `undefined` for the library text. A throw falls back to the
@@ -1211,7 +1249,7 @@ export class GesturePipeline {
     const live = this.#dragLabelAnchor;
     if (live === undefined) return undefined;
     const { gesture, entry } = live;
-    const span = this.#proposedSpan(gesture, entry);
+    const span = this.#proposedSpan(live);
     if (span === undefined) return undefined;
     const drop = this.#scheduledProposal?.drop;
     const place =
@@ -1227,15 +1265,23 @@ export class GesturePipeline {
 
   /** The grabbed Entry's dates, snapped to `gantt.snap`. An Alt release writes unsnapped dates. A
    *  reorder keeps the Entry's own dates. An Entry that does not span time has no dates to show. */
-  #proposedSpan(gesture: EntryGesture, entry: Entry): { start: Instant; end: Instant } | undefined {
+  #proposedSpan(live: { gesture: EntryGesture; entry: Entry; snap: SnapSetting }):
+    | {
+        start: Instant;
+        end: Instant;
+      }
+    | undefined {
+    const { gesture, entry } = live;
     if (!spansTime(entry)) return undefined;
     if (gesture.kind === 'reorder') return { start: entry.start, end: entry.end };
     const base = {
       zone: this.#deps.timeZone(),
+      time: this.#deps.time(),
       scale: this.#deps.timeScale(),
-      snap: this.#resolveSnap(false),
+      snap: this.#resolveSnap(live.snap, false),
       entries: [entry],
-      dxPx: this.#scheduledDxPx,
+      travel: { dxPx: this.#scheduledDxPx },
+      onInvalidSteps: (answer: number) => this.#reportStepSnapFault(answer),
     };
     const edits =
       gesture.kind === 'resize' ? draftForResize({ ...base, edge: gesture.edge }) : draftForMove(base);
@@ -1244,6 +1290,17 @@ export class GesturePipeline {
     return span?.start === undefined || span.end === undefined
       ? undefined
       : { start: span.start, end: span.end };
+  }
+
+  /** A step snap's `stepsTo` answered with something that is not a whole number. The draft moves
+   *  nothing for that frame. `by: 'consumer'`: the snap is app code. */
+  #reportStepSnapFault(answer: number): void {
+    if (this.#stepSnapFaultReported) return;
+    this.#stepSnapFaultReported = true;
+    const message = `The step snap's stepsTo answered ${String(answer)}, not a whole number — the drag moves nothing.`;
+    this.#deps.raiseError({ code: 'step-snap-failed', message, severity: 'warning', by: 'consumer' }, () =>
+      console.error(`FreeGantt: ${message}`),
+    );
   }
 
   #reportDragLabelFault(error: unknown): void {

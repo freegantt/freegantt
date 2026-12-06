@@ -83,6 +83,7 @@ export function beginExternalDragStream(
         session = ctx.session({
           duration: options.duration,
           ...(options.label === undefined ? {} : { label: options.label }),
+          ...(options.snap === undefined ? {} : { snap: options.snap }),
         });
         armed = true;
         return true;

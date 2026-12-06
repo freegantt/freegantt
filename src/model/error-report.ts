@@ -65,6 +65,10 @@ export type BuiltInReportCode =
   // A fault core recovered from.
   | 'renderer-failed'
   | 'disposer-failed'
+  // A step snap answered a drag with a step count that is not a whole number. That frame moves
+  // nothing, and the drag carries on. Reported once per drag, since a bad snap answers badly on every
+  // frame. `by: 'consumer'`: the snap is the app's own code.
+  | 'step-snap-failed'
   // #332: an EditExtender threw while `view/gesture-pipeline.ts`'s `#extraFor` computed a drag
   // preview. Recovered the same way a bad renderer is (`renderer-failed`): that frame paints with
   // no cascade ghost, same as no extender installed, and the drag itself carries on.

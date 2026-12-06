@@ -99,6 +99,7 @@ export type { InvalidInstantReason } from './errors.js';
 export {
   FreeGanttError,
   UnsupportedUnitError,
+  UnsupportedWorkingTimeUnitError,
   InvalidSnapIncrementError,
   InvalidDragEventError,
   InvalidDurationError,
@@ -148,6 +149,7 @@ export {
   EmptyCoversError,
   CustomRowSourceNotFilterableOrSortableError,
   UnsupportedLagUnitError,
+  InvalidWorkingCalendarError,
   DuplicateDependencyIdError,
   DependencyStoreNotInstalledError,
   SchedulingNotInstalledError,

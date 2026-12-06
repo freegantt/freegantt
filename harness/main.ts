@@ -11,7 +11,7 @@ import {
   definePlugin,
   diamond,
   timeShading,
-  workingCalendar,
+  calendar,
 } from 'freegantt';
 import type {
   Entry,
@@ -28,7 +28,7 @@ import {
   demoTreeEntryInputsStartingDaysBack,
 } from '../fixtures/demo-dataset.js';
 import type { DemoEntryProps } from '../fixtures/demo-dataset.js';
-import { mountGanttToolbar } from './gantt-toolbar.js';
+import { DEFAULT_SNAP_CHOICES, mountGanttToolbar } from './gantt-toolbar.js';
 import { prependChangeSet, prependLogLine } from './change-log.js';
 import { padlockHeader, padlockToggle } from './lock-column.js';
 import { logEverything } from './plugins/log-everything.js';
@@ -56,11 +56,25 @@ const GRID_COLUMNS: readonly GridColumnInput[] = [
   { field: 'locked', headerRenderer: () => padlockHeader, toggle: padlockToggle },
 ];
 
+// One calendar states when work happens: weekdays 08:00-12:00 and 13:00-17:00, two days off for the
+// holidays, and a half day on Christmas Eve. It is a Dataset plugin, so the snap and the shading
+// below read the same rules.
+const office = calendar({
+  workdays: [1, 2, 3, 4, 5],
+  holidays: ['2026-12-25', '2026-12-28'],
+  hours: [
+    { from: '08:00', to: '12:00' },
+    { from: '13:00', to: '17:00' },
+  ],
+  dayOverrides: [{ date: '2026-12-24', hours: [{ from: '08:00', to: '12:00' }] }],
+});
+
 // `DemoEntryProps` is the fixture's own published shape, and the page states nothing about it. A
 // hand-written copy here drifted from it the moment ADR 0018 added `milestone`.
 const dataset = new Dataset<DemoEntryProps>({
   entries: demoTreeEntryInputsStartingDaysBack(14),
   timeZone: 'UTC',
+  plugins: [office],
   ...demoFieldOptions,
 });
 
@@ -119,9 +133,15 @@ gantt.panToToday();
 window.__dataset = dataset;
 window.__gantt = gantt;
 
+// The page keeps the 0.3.0 snap until the user picks one. The two working-time choices are opt-in.
 mountGanttToolbar({
   gantt,
   container: document.querySelector<HTMLDivElement>('#toolbar')!,
+  snapChoices: [
+    ...DEFAULT_SNAP_CHOICES,
+    { id: 'workingDays', label: 'Working days', setting: office.workingTimeSnap() },
+    { id: 'workingHours', label: 'Working hours', setting: office.workingTimeSnap({ unit: 'hour' }) },
+  ],
 });
 
 const nameInput = document.querySelector<HTMLInputElement>('#rename-input')!;
@@ -560,12 +580,14 @@ renderersToggle.addEventListener('change', () => {
 });
 renderersToggle.dispatchEvent(new Event('change'));
 
-// One working calendar states the days off once. `timeShading()` shades them under the bars from
-// `calendar.offTime()`; the same object answers `isWorkday`, `addWorkdays` and `workdaysBetween`.
-// 'freegantt' alone, no harness plugin behind it. Installed from the start; the checkbox removes it
+// The office calendar shades its days off and, between hours, its off hours. `offHours()` hides above the
+// hour zoom, so a day-level view looks as in 0.3.0. Installed from the start; the checkbox removes it
 // live through the same `uninstallPlugin` verb every other plugin toggle on this page uses (I8).
-const calendar = workingCalendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-12-25', '2026-12-28'] });
-const offTimeShading = () => timeShading([{ covers: calendar.offTime(), class: 'off-time' }]);
+const offTimeShading = () =>
+  timeShading([
+    { covers: office.offTime(), class: 'off-time' },
+    { covers: office.offHours(), class: 'off-hours' },
+  ]);
 gantt.installPlugin(offTimeShading());
 
 const timeShadingToggle = document.querySelector<HTMLInputElement>('#time-shading-toggle')!;

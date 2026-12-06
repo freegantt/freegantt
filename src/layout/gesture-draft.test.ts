@@ -1,14 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cursorLabelForX, draftForMove, draftForResize, previewOffsets } from './gesture-draft.js';
 import type { PreviewOffsetsInput } from './gesture-draft.js';
 import type { Bar } from './bars/bar.js';
 import type { Entry, EntryId, Instant, ProposedEdit } from '../model/index.js';
 import { entryId, barId } from '../model/index.js';
 import { entryDouble } from './entry-double.js';
-import { instant, createTimeScale, MS } from '../time/index.js';
+import { addMs, diffMs, instant, createTimeScale, createZonedTime, MS } from '../time/index.js';
+import type { SnapEdge, StepSnap } from '../time/index.js';
 import { barSpan } from './frame.js';
 
 const ZONE = 'America/New_York';
+const time = createZonedTime(ZONE);
 const scale = createTimeScale({
   timeZone: ZONE,
   range: { start: instant('2026-06-01T00:00:00Z'), end: instant('2026-07-01T00:00:00Z') },
@@ -40,7 +42,7 @@ function edgeEdit(edge: 'start' | 'end', moved: Instant): ProposedEdit {
 
 describe('draftForMove', () => {
   it('returns an empty map when there are no entries', () => {
-    const draft = draftForMove({ zone: ZONE, scale, snap: 'none', entries: [], dxPx: 100 });
+    const draft = draftForMove({ zone: ZONE, time, scale, snap: 'none', entries: [], travel: { dxPx: 100 } });
     expect(draft.size).toBe(0);
   });
 
@@ -49,10 +51,11 @@ describe('draftForMove', () => {
     // 65 minutes of pixel travel snapped to the hour rounds to +1 hour.
     const draft = draftForMove({
       zone: ZONE,
+      time,
       scale,
       snap: { unit: 'hour', increment: 1 },
       entries: [a],
-      dxPx: 65,
+      travel: { dxPx: 65 },
     });
     expect(draft.get(a.id)).toEqual(
       envelopeEdit(instant('2026-06-15T15:00:00Z'), instant('2026-06-15T17:00:00Z')),
@@ -64,10 +67,11 @@ describe('draftForMove', () => {
     const b = entry('b', '2026-06-16T09:00:00Z', '2026-06-16T12:00:00Z');
     const draft = draftForMove({
       zone: ZONE,
+      time,
       scale,
       snap: { unit: 'hour', increment: 1 },
       entries: [a, b],
-      dxPx: 65,
+      travel: { dxPx: 65 },
     });
     expect(draft.get(a.id)).toEqual(
       envelopeEdit(instant('2026-06-15T15:00:00Z'), instant('2026-06-15T17:00:00Z')),
@@ -79,7 +83,7 @@ describe('draftForMove', () => {
 
   it("falls back to raw millisecond delta when snap is 'none'", () => {
     const a = entry('a', '2026-06-15T14:00:00Z', '2026-06-15T16:00:00Z');
-    const draft = draftForMove({ zone: ZONE, scale, snap: 'none', entries: [a], dxPx: 30 });
+    const draft = draftForMove({ zone: ZONE, time, scale, snap: 'none', entries: [a], travel: { dxPx: 30 } });
     // 30px at 1px/min = 30 minutes.
     expect(draft.get(a.id)).toEqual(
       envelopeEdit(instant('2026-06-15T14:30:00Z'), instant('2026-06-15T16:30:00Z')),
@@ -95,10 +99,11 @@ describe('draftForMove', () => {
     const dxPx = scale.xForInstant(target) - scale.xForInstant(a.start!);
     const draft = draftForMove({
       zone: ZONE,
+      time,
       scale,
       snap: { unit: 'day', increment: 1 },
       entries: [a],
-      dxPx,
+      travel: { dxPx },
     });
     expect(draft.get(a.id)).toEqual(
       envelopeEdit(instant('2026-03-08T16:00:00Z'), instant('2026-03-08T18:00:00Z')), // 12:00-14:00 EDT
@@ -108,7 +113,15 @@ describe('draftForMove', () => {
 
 describe('draftForResize', () => {
   it('returns an empty map when there are no entries', () => {
-    const draft = draftForResize({ zone: ZONE, scale, snap: 'none', entries: [], dxPx: 100, edge: 'end' });
+    const draft = draftForResize({
+      zone: ZONE,
+      time,
+      scale,
+      snap: 'none',
+      entries: [],
+      travel: { dxPx: 100 },
+      edge: 'end',
+    });
     expect(draft.size).toBe(0);
   });
 
@@ -116,10 +129,11 @@ describe('draftForResize', () => {
     const a = entry('a', '2026-06-15T14:00:00Z', '2026-06-15T16:00:00Z');
     const draft = draftForResize({
       zone: ZONE,
+      time,
       scale,
       snap: { unit: 'hour', increment: 1 },
       entries: [a],
-      dxPx: 65, // snaps to +1 hour
+      travel: { dxPx: 65 }, // snaps to +1 hour
       edge: 'end',
     });
     expect(draft.get(a.id)).toEqual(edgeEdit('end', instant('2026-06-15T17:00:00Z')));
@@ -129,10 +143,11 @@ describe('draftForResize', () => {
     const a = entry('a', '2026-06-15T14:00:00Z', '2026-06-15T16:00:00Z');
     const draft = draftForResize({
       zone: ZONE,
+      time,
       scale,
       snap: { unit: 'hour', increment: 1 },
       entries: [a],
-      dxPx: -65, // snaps to -1 hour
+      travel: { dxPx: -65 }, // snaps to -1 hour
       edge: 'start',
     });
     expect(draft.get(a.id)).toEqual(edgeEdit('start', instant('2026-06-15T13:00:00Z')));
@@ -142,10 +157,11 @@ describe('draftForResize', () => {
     const a = entry('a', '2026-06-15T14:00:00Z', '2026-06-15T16:00:00Z');
     const draft = draftForResize({
       zone: ZONE,
+      time,
       scale,
       snap: 'none',
       entries: [a],
-      dxPx: -300, // 300 minutes back, well past start
+      travel: { dxPx: -300 }, // 300 minutes back, well past start
       edge: 'end',
     });
     expect(draft.get(a.id)).toEqual(edgeEdit('end', instant('2026-06-15T14:00:00Z')));
@@ -155,10 +171,11 @@ describe('draftForResize', () => {
     const a = entry('a', '2026-06-15T14:00:00Z', '2026-06-15T16:00:00Z');
     const draft = draftForResize({
       zone: ZONE,
+      time,
       scale,
       snap: 'none',
       entries: [a],
-      dxPx: 300, // 300 minutes forward, well past end
+      travel: { dxPx: 300 }, // 300 minutes forward, well past end
       edge: 'start',
     });
     expect(draft.get(a.id)).toEqual(edgeEdit('start', instant('2026-06-15T16:00:00Z')));
@@ -169,10 +186,11 @@ describe('draftForResize', () => {
     const b = entry('b', '2026-06-16T09:00:00Z', '2026-06-16T12:00:00Z');
     const draft = draftForResize({
       zone: ZONE,
+      time,
       scale,
       snap: { unit: 'hour', increment: 1 },
       entries: [a, b],
-      dxPx: 65,
+      travel: { dxPx: 65 },
       edge: 'end',
     });
     expect(draft.get(a.id)).toEqual(edgeEdit('end', instant('2026-06-15T17:00:00Z')));
@@ -181,7 +199,15 @@ describe('draftForResize', () => {
 
   it("falls back to raw millisecond delta when snap is 'none'", () => {
     const a = entry('a', '2026-06-15T14:00:00Z', '2026-06-15T16:00:00Z');
-    const draft = draftForResize({ zone: ZONE, scale, snap: 'none', entries: [a], dxPx: 30, edge: 'end' });
+    const draft = draftForResize({
+      zone: ZONE,
+      time,
+      scale,
+      snap: 'none',
+      entries: [a],
+      travel: { dxPx: 30 },
+      edge: 'end',
+    });
     expect(draft.get(a.id)).toEqual(edgeEdit('end', instant('2026-06-15T16:30:00Z')));
   });
 });
@@ -324,4 +350,125 @@ describe('cursorLabelForX (S3.8, D-S3-15)', () => {
     expect(cursorLabelForX(x, scale, { unit: 'day', increment: 1 })).toBe('Jun 15, 2026');
     expect(cursorLabelForX(x, scale, 'none')).toBe('Jun 14, 2026');
   });
+});
+
+const WEEK = 7 * MS.DAY;
+
+/** A toy step snap: one step is one week. It counts whole weeks toward the pointer, never past it. */
+function weeklySnap(overrides: Partial<StepSnap> = {}): StepSnap {
+  return {
+    stepsTo: (grabbed: SnapEdge, to) => Math.trunc(diffMs(to, grabbed.at) / WEEK),
+    shift: (date, steps) => addMs(date.at, steps * WEEK),
+    ...overrides,
+  };
+}
+
+const MONDAY = '2026-06-08T09:00:00Z';
+const WEEK_PX = WEEK / MS.MINUTE; // the test scale paints 1px per minute
+
+describe('a step snap', () => {
+  it('moves a selection of two bars rigidly', () => {
+    const a = entry('a', MONDAY, '2026-06-10T09:00:00Z');
+    const b = entry('b', '2026-06-09T12:00:00Z', '2026-06-11T12:00:00Z');
+    const draft = draftForMove({
+      zone: ZONE,
+      time,
+      scale,
+      snap: weeklySnap(),
+      entries: [a, b],
+      travel: { dxPx: WEEK_PX + 30 },
+    });
+    expect(draft.get(a.id)).toEqual(
+      envelopeEdit(instant('2026-06-15T09:00:00Z'), instant('2026-06-17T09:00:00Z')),
+    );
+    expect(draft.get(b.id)).toEqual(
+      envelopeEdit(instant('2026-06-16T12:00:00Z'), instant('2026-06-18T12:00:00Z')),
+    );
+  });
+
+  it('moves a selection by a count of steps when the travel is a count', () => {
+    const a = entry('a', MONDAY, '2026-06-10T09:00:00Z');
+    const draft = draftForMove({
+      zone: ZONE,
+      time,
+      scale,
+      snap: weeklySnap(),
+      entries: [a],
+      travel: { steps: -1 },
+    });
+    expect(draft.get(a.id)).toEqual(
+      envelopeEdit(instant('2026-06-01T09:00:00Z'), instant('2026-06-03T09:00:00Z')),
+    );
+  });
+
+  it('moves a bar with the span a follow answers when the snap offers follow', () => {
+    const a = entry('a', MONDAY, '2026-06-10T09:00:00Z');
+    const follow = vi.fn((span: { start: Instant; end: Instant }, steps: number) => ({
+      start: addMs(span.start, steps * WEEK),
+      end: addMs(span.end, steps * WEEK + MS.HOUR),
+    }));
+    const draft = draftForMove({
+      zone: ZONE,
+      time,
+      scale,
+      snap: weeklySnap({ follow }),
+      entries: [a],
+      travel: { steps: 1 },
+    });
+    expect(draft.get(a.id)).toEqual(
+      envelopeEdit(instant('2026-06-15T09:00:00Z'), instant('2026-06-17T10:00:00Z')),
+    );
+  });
+
+  it('clamps a resize at zero length', () => {
+    const a = entry('a', MONDAY, '2026-06-10T09:00:00Z');
+    const draft = draftForResize({
+      zone: ZONE,
+      time,
+      scale,
+      snap: weeklySnap(),
+      entries: [a],
+      edge: 'end',
+      travel: { steps: -1 },
+    });
+    expect(draft.get(a.id)).toEqual(edgeEdit('end', instant(MONDAY)));
+  });
+
+  it('receives the grabbed edge and the raw pointer instant', () => {
+    const a = entry('a', MONDAY, '2026-06-10T09:00:00Z');
+    const stepsTo = vi.fn(() => 1);
+    draftForResize({
+      zone: ZONE,
+      time,
+      scale,
+      snap: weeklySnap({ stepsTo }),
+      entries: [a],
+      edge: 'end',
+      travel: { dxPx: 90 },
+    });
+    expect(stepsTo).toHaveBeenCalledWith(
+      { entryId: a.id, edge: 'end', at: instant('2026-06-10T09:00:00Z') },
+      instant('2026-06-10T10:30:00Z'),
+      time,
+    );
+  });
+
+  it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'moves nothing and reports it when stepsTo answers %s',
+    (answer) => {
+      const a = entry('a', MONDAY, '2026-06-10T09:00:00Z');
+      const onInvalidSteps = vi.fn();
+      const draft = draftForMove({
+        zone: ZONE,
+        time,
+        scale,
+        snap: weeklySnap({ stepsTo: () => answer }),
+        entries: [a],
+        travel: { dxPx: WEEK_PX },
+        onInvalidSteps,
+      });
+      expect(draft.get(a.id)).toEqual(envelopeEdit(instant(MONDAY), instant('2026-06-10T09:00:00Z')));
+      expect(onInvalidSteps).toHaveBeenCalledWith(answer);
+    },
+  );
 });

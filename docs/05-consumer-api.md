@@ -253,6 +253,9 @@ a span that left the chart. A call with an event that is not a `pointerdown` thr
 `InvalidDragEventError`. A negative, non-finite or fractional-day duration throws
 `InvalidDurationError`.
 
+The drop follows `gantt.snap`. The drag reads `gantt.snap` once, when it starts. Alt holds snapping off.
+Pass `snap: false` to land the drop where the pointer is.
+
 ```ts
 import { Gantt, Dataset } from 'freegantt';
 

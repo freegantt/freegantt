@@ -439,6 +439,25 @@ Holding **Alt** during a drag suspends snapping for that one gesture, regardless
 "Snap" control (Tick / Off / Hour / Day / Week) wired to this same `gantt.snap` assignment — try it
 against a live drag at `pnpm dev`.
 
+A working calendar makes a snap that counts working time. It is opt-in, and the app picks the unit.
+
+```ts
+import { calendar } from 'freegantt';
+
+const office = calendar({
+  workdays: [1, 2, 3, 4, 5],
+  holidays: ['2026-12-25'],
+  hours: [
+    { from: '08:00', to: '12:00' },
+    { from: '13:00', to: '17:00' },
+  ],
+  dayOverrides: [{ date: '2026-12-24', hours: [{ from: '08:00', to: '12:00' }] }],
+});
+
+gantt.snap = office.workingTimeSnap({ unit: 'hour' }); // the app turns it on
+gantt.snap = 'none'; // and off, at any time
+```
+
 ## Plugins
 
 `docs/06-plugin-authoring.md` covers both plugin contracts (`ChromePlugin`, `DataPlugin`), every

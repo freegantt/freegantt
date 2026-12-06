@@ -2,7 +2,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { BuiltInThrownCode, Instant } from '../model/index.js';
 import { MS, addMs, createZonedTime } from '../time/index.js';
-import { InvalidWorkingCalendarError, workingCalendar } from './working-calendar.js';
+import { InvalidWorkingCalendarError } from '../model/index.js';
+import { buildCalendar, workingCalendar } from './working-calendar.js';
 
 const CHICAGO = createZonedTime('America/Chicago');
 const UTC = createZonedTime('UTC');
@@ -205,6 +206,103 @@ describe('workingCalendar()', () => {
           const between = calendar.workdaysBetween(start, result, UTC);
           // Forward ends one past the count at the start day itself; see `addWorkdays`' contract.
           return count > 0 ? between === count - (calendar.isWorkday(start, UTC) ? 0 : 1) : between === count;
+        },
+      ),
+    );
+  });
+});
+
+function dateText(day: Instant): string {
+  const plain = UTC.toPlain(day);
+  return `${plain.year}-${String(plain.month).padStart(2, '0')}-${String(plain.day).padStart(2, '0')}`;
+}
+
+describe('workingCalendar() and the hours', () => {
+  it('keeps its four 0.3.0 keys', () => {
+    const keys = Object.keys(workingCalendar({ workdays: WEEKDAYS, holidays: ['2026-12-25'] }));
+    expect(keys).toEqual(['isWorkday', 'addWorkdays', 'workdaysBetween', 'offTime']);
+  });
+
+  it('ignores hours that a caller outside the types passes', () => {
+    const options = { workdays: WEEKDAYS, hours: [{ from: '08:00', to: '17:00' }] };
+    expect(Object.keys(workingCalendar(options))).toEqual([
+      'isWorkday',
+      'addWorkdays',
+      'workdaysBetween',
+      'offTime',
+    ]);
+  });
+});
+
+describe('buildCalendar() with hours', () => {
+  const hours = [{ from: '08:00', to: '17:00' }];
+  const base = fc.record({
+    workdays: fc.uniqueArray(fc.integer({ min: 1, max: 7 }), { minLength: 1, maxLength: 7 }),
+    holidayOffsets: fc.array(fc.integer({ min: 0, max: 60 }), { maxLength: 8 }),
+  });
+  const origin = at(UTC, '2026-12-01');
+  const holidaysOf = (offsets: readonly number[]) => offsets.map((n) => dateText(UTC.addDays(origin, n)));
+
+  it('answers the day questions the same with or without hours', () => {
+    fc.assert(
+      fc.property(
+        base,
+        fc.integer({ min: 0, max: 60 }),
+        fc.integer({ min: -40, max: 40 }),
+        ({ workdays, holidayOffsets }, startOffset, count) => {
+          const options = { workdays: workdays as never, holidays: holidaysOf(holidayOffsets) };
+          const plainCalendar = buildCalendar(options, 'calendar()');
+          const hourCalendar = buildCalendar({ ...options, hours }, 'calendar()');
+          const start = UTC.addDays(origin, startOffset);
+          const end = UTC.addDays(origin, startOffset + count);
+          expect(hourCalendar.isWorkday(start, UTC)).toBe(plainCalendar.isWorkday(start, UTC));
+          expect(hourCalendar.addWorkdays(start, count, UTC)).toBe(
+            plainCalendar.addWorkdays(start, count, UTC),
+          );
+          expect(hourCalendar.workdaysBetween(start, end, UTC)).toBe(
+            plainCalendar.workdaysBetween(start, end, UTC),
+          );
+        },
+      ),
+    );
+  });
+
+  it('agrees with a day-by-day count when dated days exist', () => {
+    fc.assert(
+      fc.property(
+        base,
+        fc.array(fc.integer({ min: 0, max: 60 }), { maxLength: 8 }),
+        fc.integer({ min: 0, max: 60 }),
+        fc.integer({ min: -30, max: 30 }),
+        ({ workdays, holidayOffsets }, datedOffsets, startOffset, count) => {
+          const holidays = holidaysOf(holidayOffsets);
+          const dated = [...new Set(holidaysOf(datedOffsets))].filter((date) => !holidays.includes(date));
+          const calendar = buildCalendar(
+            {
+              workdays: workdays as never,
+              holidays,
+              hours,
+              dayOverrides: dated.map((date) => ({ date, hours })),
+            },
+            'calendar()',
+          );
+          const start = UTC.addDays(origin, startOffset);
+          // The oracle walks one day at a time and counts the workdays it passes.
+          let cursor = start;
+          for (let left = Math.abs(count); left > 0;) {
+            cursor = UTC.addDays(cursor, count > 0 ? 1 : -1);
+            if (calendar.isWorkday(cursor, UTC)) left -= 1;
+          }
+          expect(calendar.addWorkdays(start, count, UTC)).toBe(cursor);
+          const target = UTC.addDays(origin, startOffset + count);
+          let walked = 0;
+          for (let day = start; day < target; day = UTC.addDays(day, 1)) {
+            if (calendar.isWorkday(day, UTC)) walked += 1;
+          }
+          for (let day = target; day < start; day = UTC.addDays(day, 1)) {
+            if (calendar.isWorkday(day, UTC)) walked -= 1;
+          }
+          expect(calendar.workdaysBetween(start, target, UTC)).toBe(walked);
         },
       ),
     );

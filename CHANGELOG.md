@@ -35,9 +35,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
 - Harness: the dependencies page names the Entry under the pointer in its status bar.
 - `--fg-cursor-line-color` and `--fg-cursor-line-label-color` theme the Cursor line apart from the Date lines. Neither has a default of its own, so `--fg-cursor-line-color` follows `--fg-date-line-color`, and `--fg-cursor-line-label-color` follows `--fg-date-line-label-color`, until you set it. ([#728](https://github.com/freegantt/freegantt/issues/728))
+- New types `StepSnap`, `SnapEdge` and `SnapSpan`. A `StepSnap` counts its own steps, so `gantt.snap` can move dates by workdays or working hours. Its `stepsTo` and `shift` count and land dates. Its optional `follow` moves both dates of one Entry, and its optional `land` lands a point with no Entry. See [Write a step snap](docs/06-plugin-authoring.md).
+- `beginExternalDrag` takes `snap`. The default `true` lands the drop by `gantt.snap`. `snap: false` lands it where the pointer is.
+- New report code `step-snap-failed`: a `StepSnap` answered a drag with a step count that is not a whole number. That frame moves nothing, and the drag goes on.
+- New `calendar()` makes a working calendar. It takes `workdays`, `holidays`, and now `hours` and `dayOverrides`. It is a working calendar value and a Dataset plugin in one object, so one calendar serves shading, the snap and many Datasets. Hours are opt-in: a calendar with no `hours` and no `dayOverrides` works whole days, as in 0.3.0. See [Working calendars](docs/13-dependencies-and-scheduling.md).
+- `hours` lists the working hours of every workday. `dayOverrides` gives one date its own hours, a part day or work on a day off. `dayLength` is `'workday'` (default) or `{ hours: n }`, with `n` above 0 and at most 24. Overlapping hours throw `InvalidWorkingCalendarError`.
+- `calendar().workingSpans(window, time)` answers the working time in a window. `calendar().offHours()` is a cover for `timeShading()` that shades the off time on workdays.
+- `calendar().workingTimeSnap({ unit?, increment? })` is a `StepSnap` that moves dates by whole days, hours or minutes of working time. It is opt-in: set it with `gantt.snap`. A start lands where work starts, an end lands where work stops, and a drop on off time lands at the next work start.
+- New types `Calendar`, `CalendarOptions`, `DayLength`, `DayOverride`, `WorkingHours`, `WorkingTimeSnapOptions` and `WorkingTimeUnit`. New constant `CALENDAR_ID`. New error `UnsupportedWorkingTimeUnitError`, for a working-time snap unit that is not day, hour or minute.
+- Harness: the generic page installs an office `calendar()` with lunch breaks and a half day on 24 December. Its Snap picker gains _Working days_ and _Working hours_, and the page shades the off hours at the hour zoom. The page still starts with the 0.3.0 snap. ([#708](https://github.com/freegantt/freegantt/issues/708))
 
 ### Changed
 
+- `InvalidWorkingCalendarError` takes an optional second argument, `operation`, that starts its message. It defaults to `'workingCalendar()'`.
+- A drag keeps the snap it had when it started, for every `gantt.snap` value. A change to `gantt.snap` during a drag applies from the next drag.
+- An external drag reads `gantt.snap` once, when it starts.
 - `navigationChange` fires only when its payload changes. The payload is `presetId`, `fit`, `canZoomIn`, `canZoomOut` and `visibleSpan`, compared by value. A vertical scroll or a content height change no longer fires it. A horizontal pan, a zoom and a pane resize that changes the time window still fire it. ([#721](https://github.com/freegantt/freegantt/issues/721))
 - Harness: the performance page counts rendered rows on `navigationChange` and on a capture-phase `scroll` listener.
 - `scheduling()` reads Dependencies from the installed Dependency source, so it no longer names `entryDependencies()` in `requires`. `[scheduling(), entryDependencies()]` still installs, in any order. With no source, the Dataset still throws `MissingPluginError`.
@@ -46,6 +58,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 ### Fixed
 
 - A dragged bar stays under the pointer when the timeline pans, and the drop lands at the Cursor line. A bar move and a resize count the pan as travel, and a pan with a still pointer moves the preview. On a shared x axis, a shorter Gantt stops counting at its own extent. ([#717](https://github.com/freegantt/freegantt/issues/717))
+
+### Deprecated
+
+**`workingCalendar()` and `WorkingCalendarOptions`.** They work as in 0.3.0 and go away in 0.4.
+
+- Migrate: replace `workingCalendar({ workdays, holidays })` with `calendar({ workdays, holidays })`. The options and the answers are the same.
+- Pass the result to `scheduling({ calendar })` and `timeShading()` as before, or install it on the Dataset.
 
 ### Upgrading from 0.3.0
 
@@ -83,6 +102,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: a test that pans the timeline in the middle of a bar move and expects the old drift. The old result was a bug.
 - Fix: expect the bar to stay under the pointer, and the drop to land at the Cursor line.
+
+**`WorkingCalendar` has a new optional member: `workingSpans`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
+- Fix: add the key, or ignore it. A hand-written calendar needs no change.
+
+**`SnapSetting` and `SnapUnit` have a new member: `StepSnap`.**
+
+- Who it reaches: code that reads `gantt.snap`, rules out strings and functions, then reads `.unit` or `.increment`.
+- Fix: test `'stepsTo' in setting` before you read `.unit`.
+- `snapInstant` takes the members of `SnapUnit` that name a boundary, so it no longer takes a `StepSnap`.
+
+**`BuiltInThrownCode` has a new member: `'unsupported-working-time-unit'`.**
+
+- Who it reaches: code that switches on `error.code` and checks that every member has a case.
+- Fix: add a case, or let the default branch take it.
 
 **`GanttEventMap` has a new key: `entryDragOut`.**
 

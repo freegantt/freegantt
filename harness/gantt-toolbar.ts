@@ -15,13 +15,24 @@
 // cached "can undo" would be a second source of truth for something the Dataset already answers.
 
 import type { Gantt, SnapSetting, TimeSpan } from 'freegantt';
-import { diffMs, formatStartAndEnd, isTimeUnit, MS, overlap } from 'freegantt';
+import { diffMs, formatStartAndEnd, MS, overlap } from 'freegantt';
 
 export interface GanttToolbarOptions {
   gantt: Gantt;
   container: HTMLElement;
   /** Include the snap picker. Default `true`. */
   showSnap?: boolean;
+  /** What the snap picker offers. Default `DEFAULT_SNAP_CHOICES`. A page adds its own, such as a
+   *  working-time snap, by spreading the defaults and appending. */
+  snapChoices?: readonly SnapChoice[];
+}
+
+/** One entry of the snap picker: what it shows and the setting it writes to `gantt.snap`. `id` is the
+ *  option value, so a test can pick a choice without reading its label. */
+export interface SnapChoice {
+  readonly id: string;
+  readonly label: string;
+  readonly setting: SnapSetting;
 }
 
 // Preset ids are API identifiers (`dayWeekMonth`); a picker shows people words. The map is
@@ -45,16 +56,26 @@ const PRESET_LABELS: Readonly<Record<string, string>> = {
   sixHour: 'Every 6 hours',
 };
 
-const SNAP_CHOICES: readonly { readonly value: string; readonly label: string }[] = [
-  { value: 'tick', label: 'Tick' },
-  { value: 'none', label: 'Off' },
-  { value: 'hour', label: 'Hour' },
+export const DEFAULT_SNAP_CHOICES: readonly SnapChoice[] = [
+  { id: 'tick', label: 'Tick', setting: 'tick' },
+  { id: 'none', label: 'Off', setting: 'none' },
+  { id: 'hour', label: 'Hour', setting: { unit: 'hour', increment: 1 } },
   // #489: a custom, stepped increment — the same anchoring the "Every 6 hours" preset above draws,
   // read here through the public `{ unit, increment }` snap surface alone.
-  { value: 'sixHour', label: 'Every 6 hours' },
-  { value: 'day', label: 'Day' },
-  { value: 'week', label: 'Week' },
+  { id: 'sixHour', label: 'Every 6 hours', setting: { unit: 'hour', increment: 6 } },
+  { id: 'day', label: 'Day', setting: { unit: 'day', increment: 1 } },
+  { id: 'week', label: 'Week', setting: { unit: 'week', increment: 1 } },
 ];
+
+/** Does this choice write the snap the Gantt shows now? A step snap is one object, so identity decides.
+ *  A `{ unit, increment }` setting is a value, so its two numbers decide. */
+function isShowing(choice: SnapChoice, current: SnapSetting): boolean {
+  const { setting } = choice;
+  if (setting === current) return true;
+  if (typeof setting !== 'object' || typeof current !== 'object') return false;
+  if ('stepsTo' in setting || 'stepsTo' in current) return false;
+  return setting.unit === current.unit && setting.increment === current.increment;
+}
 
 function group(...children: readonly HTMLElement[]): HTMLDivElement {
   const el = document.createElement('div');
@@ -101,7 +122,7 @@ function option(value: string, label: string): HTMLOptionElement {
 /** Builds the toolbar and binds it to the `Gantt`. Every button runs a registered command; the
  *  pickers write published properties. */
 export function mountGanttToolbar(options: GanttToolbarOptions): void {
-  const { gantt, container, showSnap = true } = options;
+  const { gantt, container, showSnap = true, snapChoices = DEFAULT_SNAP_CHOICES } = options;
   // #226: the Dataset comes off the Gantt that already holds it, so the page cannot hand this
   // toolbar a Gantt and a Dataset that do not belong to each other.
   const dataset = gantt.dataset;
@@ -159,7 +180,7 @@ export function mountGanttToolbar(options: GanttToolbarOptions): void {
   let snapSelect: HTMLSelectElement | undefined;
   if (showSnap) {
     snapSelect = select('Snap');
-    for (const choice of SNAP_CHOICES) snapSelect.append(option(choice.value, choice.label));
+    for (const choice of snapChoices) snapSelect.append(option(choice.id, choice.label));
     const field = document.createElement('label');
     field.className = 'toolbar-field';
     field.append('Snap', snapSelect);
@@ -168,19 +189,10 @@ export function mountGanttToolbar(options: GanttToolbarOptions): void {
 
   container.append(bar);
 
-  // A custom `SnapRule` function names no picker option — leave the select at whatever it already
-  // shows rather than guessing (`refresh()` below only writes when this answers a value).
-  function snapValue(setting: SnapSetting): string | undefined {
-    if (typeof setting === 'function') return undefined;
-    if (typeof setting === 'string') return setting;
-    if (setting.unit === 'hour' && setting.increment === 6) return 'sixHour';
-    return setting.unit;
-  }
-
-  function readSnapChoice(value: string): SnapSetting {
-    if (value === 'tick' || value === 'none') return value;
-    if (value === 'sixHour') return { unit: 'hour', increment: 6 };
-    return isTimeUnit(value) ? { unit: value, increment: 1 } : 'tick';
+  // A setting no choice writes, such as a custom `SnapRule` function, leaves the select at whatever it
+  // already shows rather than guessing.
+  function snapChoiceShowing(setting: SnapSetting): SnapChoice | undefined {
+    return snapChoices.find((choice) => isShowing(choice, setting));
   }
 
   // The window total the readout shows. Walks every leaf — a row with children already rolls its
@@ -205,8 +217,8 @@ export function mountGanttToolbar(options: GanttToolbarOptions): void {
     zoomOutBtn.disabled = !gantt.canZoomOut;
     zoomInBtn.disabled = !gantt.canZoomIn;
     presetSelect.value = gantt.preset.id;
-    const snapReadout = snapValue(gantt.snap);
-    if (snapSelect && snapReadout !== undefined) snapSelect.value = snapReadout;
+    const showing = snapChoiceShowing(gantt.snap);
+    if (snapSelect && showing !== undefined) snapSelect.value = showing.id;
     const span = gantt.visibleSpan;
     spanReadout.textContent = `Showing ${formatStartAndEnd(span, gantt.formatContext)}`;
     hoursReadout.textContent = `Visible hours: ${Math.round(visibleHours(span))}`;
@@ -224,7 +236,8 @@ export function mountGanttToolbar(options: GanttToolbarOptions): void {
     gantt.preset = presetSelect.value;
   });
   snapSelect?.addEventListener('change', () => {
-    gantt.snap = readSnapChoice(snapSelect!.value);
+    const chosen = snapChoices.find((choice) => choice.id === snapSelect!.value);
+    if (chosen !== undefined) gantt.snap = chosen.setting;
   });
 
   gantt.on('navigationChange', refresh);
