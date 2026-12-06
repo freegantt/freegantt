@@ -379,7 +379,17 @@ gantt.snap = 'none'; // off again
 - One keyboard nudge is one step. Alt turns the snap off for one drag.
 - A calendar with no hours counts whole workdays, midnight to midnight.
 
-`scheduling()` still counts days. The hours shape the snap and the shading.
+### Scheduling with hours
+
+`scheduling()` counts working time when the calendar states `hours` or `dayOverrides`. A calendar with neither counts whole workdays, as in 0.3.0.
+
+- A start in off time moves to the next work start. A start at 17:30 becomes 08:00 on the next workday.
+- An end in off time moves back to the last work stop. An end at 18:00 becomes 17:00.
+- A day lag counts workdays. The date keeps its place inside its workday.
+- A moved Entry keeps its length in workdays. A part of a day counts as its share of that day's working time.
+- A lag counts in the calendar of its successor.
+- A week, month or year lag, and a lag in a part of a day, give an `unsupported-lag-unit` diagnostic.
+- Inside one working span, working time is elapsed time, so a daylight-saving change counts correctly.
 
 ### Calendars per Entry
 

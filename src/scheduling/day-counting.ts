@@ -1,17 +1,15 @@
-// scheduling/ — the one place the engine counts days. Without a working calendar a day is 24 hours.
+// scheduling/ — the one place the engine picks how it counts days. Without a working calendar a day is 24 hours.
 // With one, a day count skips the days off, and a bar keeps its length in workdays when it moves.
-import type { Duration, EntryId, Instant } from '../model/index.js';
+import type { EntryId, Instant } from '../model/index.js';
 import { MS, addMs, diffMs } from '../time/index.js';
 import type { ZonedTime } from '../time/index.js';
 import { applyLag } from './apply-lag.js';
+import type { DayCounting } from './day-counting-types.js';
 import type { ScheduleField } from './schedule-entry.js';
 import type { WorkingCalendar } from './working-calendar.js';
+import { workingTimeCounting } from './working-time-counting.js';
 
-/** The two dates of one Entry. */
-export interface Span {
-  readonly start: Instant;
-  readonly end: Instant;
-}
+export type { DayCounting, Span } from './day-counting-types.js';
 
 /**
  * The working calendars of one request. The engine reads `time` to place a day in the Dataset zone.
@@ -22,24 +20,6 @@ export interface ScheduleCalendar {
   /** The calendar of every Entry that `ofEntry` does not name. */
   readonly calendar?: WorkingCalendar;
   readonly ofEntry?: ReadonlyMap<EntryId, WorkingCalendar>;
-}
-
-/** How one Entry counts days. The engine asks it and never reads a calendar directly. */
-export interface DayCounting {
-  /** Can the engine count this lag? A calendar counts hours and whole days. A month, a year or a week has no length in workdays. */
-  supports(lag: Duration): boolean;
-  /**
-   * The date a lag lands on, counted from `anchor`. `field` names the date of this Entry that lands:
-   * a start waits for the next workday, an end counts back to its last worked day.
-   * Answers `undefined` for a lag this counting does not support.
-   */
-  lagLanding(anchor: Instant, lag: Duration, field: ScheduleField): Instant | undefined;
-  /** The date in the form `lagLanding` answers, so two dates that mean the same working time compare equal. */
-  settle(field: ScheduleField, date: Instant): Instant;
-  /** How many days from `from` to `to`: workdays with a calendar, 24-hour days without one. Negative when `to` is earlier. */
-  daysBetween(from: Instant, to: Instant): number;
-  /** The span after its `anchor` date lands on `to`. The span keeps its length: in workdays with a calendar, in time without one. */
-  follow(span: Span, anchor: ScheduleField, to: Instant): Span;
 }
 
 const elapsedDays: DayCounting = Object.freeze<DayCounting>({
@@ -103,5 +83,9 @@ function countingFor(calendar: WorkingCalendar, time: ZonedTime): DayCounting {
 export function dayCountingFor(scheduleCalendar: ScheduleCalendar | undefined, id: EntryId): DayCounting {
   if (!scheduleCalendar) return elapsedDays;
   const calendar = scheduleCalendar.ofEntry?.get(id) ?? scheduleCalendar.calendar;
-  return calendar ? countingFor(calendar, scheduleCalendar.time) : elapsedDays;
+  if (!calendar) return elapsedDays;
+  // A calendar that states hours counts working time. One that does not keeps the 0.3.0 day counting.
+  return calendar.workingSpans
+    ? workingTimeCounting(calendar, scheduleCalendar.time, { unit: 'day' })
+    : countingFor(calendar, scheduleCalendar.time);
 }

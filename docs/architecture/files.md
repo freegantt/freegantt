@@ -304,7 +304,9 @@ where they do something beyond re-export.
 | file | exports | what it is for |
 | --- | --- | --- |
 | `scheduling/apply-lag.ts` | `applyLag()` | Turns a lag into a distance in time. Every sub-day lag goes through it; `day-counting.ts` wraps it for workdays. |
+| `scheduling/day-counting-types.ts` | `DayCounting, Span` | The shapes every way of counting days shares. `day-counting.ts` picks one, and each counting names the shape here, so no import cycle forms. |
 | `scheduling/day-counting.ts` | `dayCountingFor(), DayCounting, ScheduleCalendar, Span` | Counts days for one Entry: in workdays with a working calendar, in 24-hour days without one. A lag lands through it and a moved Entry keeps its length through it. |
+| `scheduling/working-time-counting.ts` | `workingTimeCounting(), WorkingTimeScale` | Counts days for one Entry whose calendar states working hours. A lag, a moved span and a day count become sums of places on the working-time line, so the engine and the working-time snap agree. A start in off time moves to the next work start. An end moves back to the last work stop. |
 | `scheduling/dependency-order.ts` | `orderByDependency(), OrderStep` | Orders Entries so each predecessor comes first, and finds loops. It uses no recursion. |
 | `scheduling/find-driving-path.ts` | `findDrivingPath()` | The chain of predecessors that holds one Entry in place. It uses no recursion. |
 | `scheduling/float-graph.ts` | `buildFloatGraph(), FloatRequest, FloatGraph, FloatNode, FloatEdge, drivenField(), anchorField()` | The dated leaf Entries and readable Dependencies that the float analysis and the driving path both read. It marks loop members. |
