@@ -42,6 +42,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `scheduling()` reads Dependencies from the installed Dependency source, so it no longer names `entryDependencies()` in `requires`. `[scheduling(), entryDependencies()]` still installs, in any order. With no source, the Dataset still throws `MissingPluginError`.
 - A Dependency source outside the Dataset that fires `change` with no Dataset commit now refreshes the scheduling findings.
 
+### Fixed
+
+- A dragged bar stays under the pointer when the timeline pans, and the drop lands at the Cursor line. A bar move and a resize count the pan as travel, and a pan with a still pointer moves the preview. On a shared x axis, a shorter Gantt stops counting at its own extent. ([#717](https://github.com/freegantt/freegantt/issues/717))
+
 ### Upgrading from 0.3.0
 
 #### Medium impact

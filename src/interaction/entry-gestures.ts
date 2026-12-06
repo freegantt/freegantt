@@ -177,22 +177,39 @@ export function attachEntryGestures(
     sessionRefused = session === undefined;
   }
 
-  /** The last pointer reading of a drag that reads rows, so a scroll step can preview again with no
-   *  pointer move. */
-  let lastDxPx = 0;
-  let lastClientY = 0;
-  let lastCursorX = 0;
+  /** Content x under the pointer at pointerdown. Time travel counts from here. */
+  let grabContentX = 0;
+
+  /** The last pointer reading of an armed drag, so a pan or a scroll step can preview again with no
+   *  pointer move. `undefined` while no drag previews. */
+  let lastPointer: { clientX: number; clientY: number; axis: DragAxis | undefined } | undefined;
+
+  function contentXAt(clientX: number): number {
+    return ctx.contentXAtPaneOffset(clientX - pane.getBoundingClientRect().left);
+  }
+
+  /** How far the grabbed spot moved along the time axis, in content px. The pointer's own travel
+   *  would miss a pan: the timeline slides under a still pointer, and the bar must slide with it. */
+  function contentTravelAt(clientX: number): number {
+    return contentXAt(clientX) - grabContentX;
+  }
 
   function previewAtLastPointer(): void {
-    session?.preview(lastDxPx, {
+    if (lastPointer === undefined) return;
+    const { clientX, clientY, axis } = lastPointer;
+    const cursorX = contentXAt(clientX);
+    session?.preview(dragShiftsTime(axis) ? cursorX - grabContentX : 0, {
       suspendSnap: true,
-      cursorX: lastCursorX,
-      contentY: ctx.contentYAtClientY(lastClientY),
+      cursorX,
+      ...(dragReorders(axis) ? { contentY: ctx.contentYAtClientY(clientY) } : undefined),
     });
   }
 
+  const stopListeningToPan = ctx.onTimelinePanned(previewAtLastPointer);
+
   function endGrab(): void {
     ctx.rowEdgeScroll.stop();
+    lastPointer = undefined;
     session = undefined;
     armedGesture = undefined;
     sessionRefused = false;
@@ -220,6 +237,7 @@ export function attachEntryGestures(
       // move omits `contentY`. With `'both'`, `dragShiftsTime` and `dragReorders` send both values
       // whenever the session may reorder.
       move(e, dxPx, dyPx, axis): void {
+        // `dxPx` tells travel from no travel here. The time travel itself counts in content px.
         // The live preview always tracks the pointer at full resolution (never quantized to a snap
         // unit) so the grabbed spot on the bar never drifts from the cursor mid-drag. Snapping still
         // applies to what actually gets written — see commit() below — this only affects what paints
@@ -234,24 +252,17 @@ export function attachEntryGestures(
         // A bar held outside the Gantt parks at home: the drop would hand the Entry to the app.
         if (grabbedEdge === undefined && ctx.dragsOut({ x: e.clientX, y: e.clientY })) {
           ctx.rowEdgeScroll.stop();
+          lastPointer = undefined;
           session.preview(0, { suspendSnap: true });
           return;
         }
-        const rect = pane.getBoundingClientRect();
-        const offsetX = e.clientX - rect.left;
-        const cursorX = ctx.contentXAtPaneOffset(offsetX);
-        if (!dragReorders(axis)) {
-          session.preview(dragShiftsTime(axis) ? dxPx : 0, { suspendSnap: true, cursorX });
-          return;
-        }
-        lastDxPx = dragShiftsTime(axis) ? dxPx : 0;
-        lastClientY = e.clientY;
-        lastCursorX = cursorX;
+        lastPointer = { clientX: e.clientX, clientY: e.clientY, axis };
         previewAtLastPointer();
+        if (!dragReorders(axis)) return;
         // A drag held near the rows' edge scrolls them, so a drop can reach an off-screen row.
         ctx.rowEdgeScroll.follow(e.clientY, previewAtLastPointer);
       },
-      commit(e, dxPx, _dyPx, axis): void {
+      commit(e, _dxPx, _dyPx, axis): void {
         // A bar released outside the Gantt hands its Entry to the app and writes nothing.
         const releasedAt = { x: e.clientX, y: e.clientY };
         if (session !== undefined && grabbedEdge === undefined && ctx.dragsOut(releasedAt)) {
@@ -264,7 +275,7 @@ export function attachEntryGestures(
         // always previews raw. The row drop itself reads the same content-y move() already resolved,
         // so a drag that ends over row 3 commits into row 3 even where the pointer never fires
         // another move first.
-        void session?.commit(dragShiftsTime(axis) ? dxPx : 0, {
+        void session?.commit(dragShiftsTime(axis) ? contentTravelAt(e.clientX) : 0, {
           ...(e.altKey ? { suspendSnap: true } : undefined),
           ...(dragReorders(axis) ? { contentY: ctx.contentYAtClientY(e.clientY) } : undefined),
         });
@@ -342,13 +353,14 @@ export function attachEntryGestures(
       grabbedEdge = undefined;
       grabbedBarId = undefined;
     }
+    if (grabbedId !== undefined) grabContentX = contentXAt(e.clientX);
     if (bar === undefined) startTimelineClick(e);
     drag.down(e);
   }
 
   function contentPointOf(e: PointerEvent): { x: number; y: number } {
     return {
-      x: ctx.contentXAtPaneOffset(e.clientX - pane.getBoundingClientRect().left),
+      x: contentXAt(e.clientX),
       y: ctx.contentYAtClientY(e.clientY),
     };
   }
@@ -620,6 +632,7 @@ export function attachEntryGestures(
 
   return {
     detach(): void {
+      stopListeningToPan();
       ctx.rowEdgeScroll.stop();
       drag.detach();
       rowReorder.detach();

@@ -1038,6 +1038,7 @@ export class GanttShell {
         if (this.#phase === 'constructing') return;
         this.#frames.request();
         this.#emitNavigationChange();
+        this.#tellTimelinePanned();
       },
     );
     // The shared-model case (#403): this binding is the whole of this Gantt's footprint on a
@@ -1604,8 +1605,9 @@ export class GanttShell {
       subjectEntryOf: (hit) => this.#subjectEntryOf(hit),
       setHovered: (barId, pointerType) => this.#pointerHover.setBar(barId, pointerType),
       setHoveredRow: (rowId) => this.#pointerHover.setRow(rowId),
-      contentXAtPaneOffset: (offsetX) => offsetX + this.#viewport.scroll.x.state.position,
+      contentXAtPaneOffset: (offsetX) => offsetX + this.#viewport.visible.x,
       contentYAtClientY: (clientY) => this.#contentYAtClientY(clientY),
+      onTimelinePanned: (listener) => this.#listenToTimelinePan(listener),
       rowEdgeScroll: this.#rowEdgeScroll,
       session: (grabbed, gesture) => this.#gesturePipeline.session(grabbed, gesture),
       discardHeldGesture: () => this.#gesturePipeline.discardHeldGesture(),
@@ -1621,13 +1623,31 @@ export class GanttShell {
     return (
       clientY -
       this.#paneLayout.timelineTop() +
-      this.#viewport.scroll.y.state.position -
+      this.#viewport.visible.y -
       this.#paneLayout.measureHeaderHeight()
     );
   }
 
   #contentXAtClientX(clientX: number): number {
-    return clientX - this.#paneLayout.paneBounds().timeline.left + this.#viewport.scroll.x.state.position;
+    return clientX - this.#paneLayout.paneBounds().timeline.left + this.#viewport.visible.x;
+  }
+
+  /** Listeners that follow the x pan of this Gantt's own timeline. */
+  readonly #timelinePanListeners = new Set<() => void>();
+  #lastPannedX = 0;
+
+  #listenToTimelinePan(listener: () => void): () => void {
+    this.#timelinePanListeners.add(listener);
+    return () => this.#timelinePanListeners.delete(listener);
+  }
+
+  /** A pan shows in `visible.x`, this Gantt's clamped position. A shared axis can move with no
+   *  change here, when another Gantt is wider. A scroll in y or a zoom with the same x stays silent. */
+  #tellTimelinePanned(): void {
+    const x = this.#viewport.visible.x;
+    if (x === this.#lastPannedX) return;
+    this.#lastPannedX = x;
+    for (const listener of this.#timelinePanListeners) listener();
   }
 
   #hitPorts?: GanttHitPorts;

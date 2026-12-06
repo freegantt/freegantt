@@ -148,6 +148,9 @@ export interface EntryGestureContext {
   /** Content-y under a pointer at `clientY`, read through the bound y `ScrollAxis`. Both panes
    *  share one row geometry, so it needs no pane. */
   contentYAtClientY(clientY: number): number;
+  /** Calls `listener` each time the timeline pans, by wheel, scrollbar or API. A drag listens so the
+   *  bar stays under a still pointer. Returns the function that stops the listening. */
+  onTimelinePanned(listener: () => void): () => void;
   /** Scrolls the rows while a row drag rests near the top or bottom edge of the rows viewport
    *  (#603). Only a row-axis drag feeds it. */
   rowEdgeScroll: RowEdgeScroll;

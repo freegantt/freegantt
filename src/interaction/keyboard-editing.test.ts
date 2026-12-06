@@ -72,6 +72,7 @@ function makeContext(
     setHoveredRow: () => {},
     contentXAtPaneOffset: (offsetX) => offsetX,
     contentYAtClientY: (clientY) => clientY,
+    onTimelinePanned: () => () => {},
     rowEdgeScroll: { follow: () => {}, stop: () => {} },
     selection: {
       selectableEntriesInRowOrder: () => ORDER,
