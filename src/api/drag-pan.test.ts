@@ -156,7 +156,7 @@ describe('a drag while the timeline pans (#717)', () => {
     const beforePan = starts.at(-1);
 
     scroll.panTo(PAN_PX);
-    await frame();
+    // `panTo` previews at once, and the preview paints on the next animation frame.
     await frame();
 
     const atPan = starts.at(-1);
@@ -177,7 +177,7 @@ describe('a drag while the timeline pans (#717)', () => {
     await dragTo(shorter.container, 5 + DRAG_PX);
 
     shared.panTo(1_000_000);
-    await frame();
+    // `panTo` previews at once, and the preview paints on the next animation frame.
     await frame();
     const atEnd = shorter.starts.at(-1);
 
@@ -186,10 +186,39 @@ describe('a drag while the timeline pans (#717)', () => {
     await dragTo(control.container, 5 + DRAG_PX);
     alone.panTo(1_000_000);
     await frame();
-    await frame();
 
     expect(shared.state.max).toBeGreaterThan(alone.state.max);
     expect(atEnd).toBe(control.starts.at(-1));
+    shorter.gantt.destroy();
+    longer.gantt.destroy();
+    control.gantt.destroy();
+  });
+
+  it('answers a hit on a shorter Gantt at its own extent on a shared axis', async () => {
+    const shared = new ScrollAxis();
+    const shorter = mountOn(shared, 300);
+    const longer = mountOn(shared, 100);
+    const alone = new ScrollAxis();
+    const control = mountOn(alone, 300);
+    shared.panTo(1_000_000);
+    alone.panTo(1_000_000);
+    await frame();
+
+    const hitOf = (mounted: Mounted): unknown => {
+      const timeline = mounted.container.querySelector<HTMLElement>('.fg-timeline-pane')!;
+      // The test DOM has no layout, so the visible box of the pane needs a size.
+      Object.defineProperty(timeline, 'clientWidth', { value: 300 });
+      Object.defineProperty(timeline, 'clientHeight', { value: 200 });
+      const original = document.elementFromPoint.bind(document);
+      document.elementFromPoint = () => timeline;
+      const hit = mounted.gantt.hitTest(5, 5);
+      document.elementFromPoint = original;
+      return hit?.instant;
+    };
+
+    expect(shared.state.max).toBeGreaterThan(alone.state.max);
+    expect(hitOf(shorter)).toBeDefined();
+    expect(hitOf(shorter)).toBe(hitOf(control));
     shorter.gantt.destroy();
     longer.gantt.destroy();
     control.gantt.destroy();
