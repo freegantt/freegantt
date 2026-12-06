@@ -58,6 +58,10 @@ frontmatter.
 | [0044](0044-row-height-is-a-resolver.md) | Row height is a resolver | accepted | `gantt.rowHeight` takes a number or a function with a `RowHeightContext` that carries `laneCount`, `laneHeight` and `defaultHeight` |
 | [0045](0045-a-header-tick-can-be-drawn-by-the-consumer.md) | A header tick can be drawn by the consumer | accepted | `headerTickRenderer` with content and flags, and a per-band `heightPx` |
 | [0046](0046-a-row-detail-is-content-the-library-places-under-a-row.md) | A Row detail is content the library places under a Row | accepted | `ctx.view.presentRowDetail(rowId, content)`: the library measures, reserves and places the content; it is not a Row and not an Entry |
+| [0047](0047-snap-steps-by-a-unit.md) | Snap steps by a unit | accepted | `snap` takes one step with a unit: day, hour or minute; a working-time snap is opt-in |
+| [0048](0048-the-working-calendar-is-a-plugin.md) | The working calendar is a plugin | accepted | `calendar()` holds workdays, hours, holidays and dated hours; scheduling counts working hours |
+| [0049](0049-the-browser-measures-lane-height.md) | The browser measures lane height | accepted | Lane height = max(`--fg-lane-height`, measured label + padding); a label wraps to 2 lines |
+| [0050](0050-scheduling-reads-dependencies-through-a-port.md) | Scheduling reads dependencies through a port | accepted | A plugin declares `dependencySource: true`; core gives the one source to `scheduling()` |
 
 ## The gap at 0014
 
