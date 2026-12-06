@@ -193,6 +193,7 @@ where they do something beyond re-export.
 | `view/gantt-dom.ts` | `GanttDom, ContainerDom, DomTarget` | This Gantt's rendered DOM as a read surface: is this node mine, what is it, where is the element for this entry. |
 | `view/gantt-hit.ts` | `GanttHit, GanttHitPorts, hitAt, isEmptyTimeline` | What lies under one client point: the pane, the Row, the Instant, the Lane, and the Bar or Connector. `Gantt.hitTest` and `timelineActivate` both read it. |
 | `view/mount-layer.ts` | `MountLayer` | Where a plugin mounts and how it stays put. Overlay escapes the pane box; row layer travels with the rows. |
+| `view/lane-fit.ts` | `LaneFit, LaneFitPorts` | Measures the painted wrapping labels with one observer and answers how much each Lane grows. Exists only while `lanes.height` is `'fitLabels'`. |
 | `view/row-details.ts` | `RowDetails` | Mounts, measures and places the content a plugin presents under a Row. Costs nothing while no Row detail is open. |
 | `view/row-layout-watch.ts` | `RowLayoutWatch` | Tells a plugin after a frame moved a row top or height. A scroll never does. |
 | `view/column-chrome.ts` | `ColumnChrome` | Grid-column resolve, live resize/reorder preview, and the one commit sequence pointer drag and `gantt.gridColumns = …` share. |
