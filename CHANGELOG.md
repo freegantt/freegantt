@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- `ctx.view.refreshDecorations()` asks every decoration provider again and repaints the decorations. Call it when state that only the screen shows changes, such as the day under the mouse. Several calls before the next frame give one repaint. ([#726](https://github.com/freegantt/freegantt/issues/726))
+- Harness: on _Hierarchy and timeline_, move the mouse over an empty day of the segments row. A dashed cell follows it. No cue shows on a bar, on touch, or on another row.
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
 - `DuplicateDependencySourceError` (`'duplicate-dependency-source'`) when two plugins declare `dependencySource`.
 - `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
