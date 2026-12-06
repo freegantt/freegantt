@@ -11,6 +11,16 @@ declare global {
 
 const CUE = '#gantt .demo-hover-cue';
 
+/** Shows the cue on an empty day. A later move that draws nothing must then remove it, which
+ *  proves the plugin ran. The cue leaves on the next animation frame, so `toHaveCount(0)` waits
+ *  for that paint and a plugin that ignored the move would fail. */
+async function showCueOnEmptyDay(page: Page, rowId: string): Promise<{ xs: number[]; y: number }> {
+  const points = await emptyPoints(page, rowId);
+  await page.mouse.move(points.xs[0]!, points.y);
+  await expect(page.locator(CUE)).toHaveCount(1);
+  return points;
+}
+
 async function openPage(page: Page): Promise<void> {
   await page.goto('/hierarchy-and-timeline.html');
   await expect(page.locator('#gantt .fg-bar').first()).toBeVisible();
@@ -69,10 +79,10 @@ test('the cue leaves with the mouse', async ({ page }) => {
 
 test('no cue over a bar', async ({ page }) => {
   await openPage(page);
+  await showCueOnEmptyDay(page, await segmentsRowId(page));
   const box = (await page.locator('#gantt .fg-bar:not(.fg-bar-summary)').first().boundingBox())!;
 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(100);
 
   await expect(page.locator(CUE)).toHaveCount(0);
 });
@@ -83,17 +93,17 @@ test('no cue on a row that adds nothing', async ({ page }) => {
     () =>
       window.__dataset.entries.all.find((entry) => entry.read('showDaysOnRow') !== true && entry.start)!.id,
   );
+  await showCueOnEmptyDay(page, await segmentsRowId(page));
   const { xs, y } = await emptyPoints(page, otherRowId);
 
   await page.mouse.move(xs[0]!, y);
-  await page.waitForTimeout(100);
 
   await expect(page.locator(CUE)).toHaveCount(0);
 });
 
 test('no cue for a touch pointer', async ({ page }) => {
   await openPage(page);
-  const { xs, y } = await emptyPoints(page, await segmentsRowId(page));
+  const { xs, y } = await showCueOnEmptyDay(page, await segmentsRowId(page));
 
   await page.evaluate(
     ({ x, py }) => {
@@ -107,9 +117,8 @@ test('no cue for a touch pointer', async ({ page }) => {
         }),
       );
     },
-    { x: xs[0]!, py: y },
+    { x: xs[xs.length - 1]!, py: y },
   );
-  await page.waitForTimeout(100);
 
   await expect(page.locator(CUE)).toHaveCount(0);
 });
