@@ -385,11 +385,22 @@ gantt.snap = 'none'; // off again
 
 - A start in off time moves to the next work start. A start at 17:30 becomes 08:00 on the next workday.
 - An end in off time moves back to the last work stop. An end at 18:00 becomes 17:00.
-- A day lag counts workdays. The date keeps its place inside its workday.
-- A moved Entry keeps its length in workdays. A part of a day counts as its share of that day's working time.
+- `dayLength` says what one day means. The two choices are below.
 - A lag counts in the calendar of its successor.
 - A week, month or year lag, and a lag in a part of a day, give an `unsupported-lag-unit` diagnostic.
 - Inside one working span, working time is elapsed time, so a daylight-saving change counts correctly.
+
+The day length changes how a day lag, a moved Entry and the `float` Field count.
+
+| | `dayLength: 'workday'` (default) | `dayLength: { hours: 8 }` |
+|---|---|---|
+| One day is | one workday, whatever its length | 8 working hours |
+| A day lag of `n` | `n` workdays. The date keeps its place inside its workday. | `n` times 8 working hours |
+| A moved Entry keeps | its length in workdays. A part of a day counts as its share of that day's working time. | its length in working hours |
+| `float` | workdays of slack. A part day counts as its share. | working hours of slack divided by 8 |
+| The `'day'` snap | agrees | disagrees on a day of another length |
+
+Pick `'workday'` when you plan in days and some days are shorter. A 3-hour Entry moved to a 4-hour Friday then keeps 3/8 of that day and ends at 09:30. Pick `{ hours: n }` when you plan in hours, as Primavera P6 does. The same Entry then keeps 3 hours and ends at 11:00. A calendar with no hours ignores `dayLength`.
 
 ### Calendars per Entry
 

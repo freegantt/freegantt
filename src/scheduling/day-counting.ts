@@ -8,6 +8,7 @@ import type { DayCounting } from './day-counting-types.js';
 import type { ScheduleField } from './schedule-entry.js';
 import type { WorkingCalendar } from './working-calendar.js';
 import { workingTimeCounting } from './working-time-counting.js';
+import type { WorkingTimeScale } from './working-time-counting.js';
 
 export type { DayCounting, Span } from './day-counting-types.js';
 
@@ -79,6 +80,16 @@ function countingFor(calendar: WorkingCalendar, time: ZonedTime): DayCounting {
   });
 }
 
+const MINUTES_PER_HOUR = 60;
+
+/** A day of `{ hours: n }` is n working hours, counted in minutes. A `'workday'` is one place of the day unit. */
+function scaleOf(calendar: WorkingCalendar): WorkingTimeScale {
+  const { dayLength } = calendar;
+  return typeof dayLength === 'object'
+    ? { unit: 'minute', unitsPerDay: dayLength.hours * MINUTES_PER_HOUR }
+    : { unit: 'day' };
+}
+
 /** The counting one Entry uses. `undefined` means the request names no calendar, so days are 24 hours. */
 export function dayCountingFor(scheduleCalendar: ScheduleCalendar | undefined, id: EntryId): DayCounting {
   if (!scheduleCalendar) return elapsedDays;
@@ -86,6 +97,6 @@ export function dayCountingFor(scheduleCalendar: ScheduleCalendar | undefined, i
   if (!calendar) return elapsedDays;
   // A calendar that states hours counts working time. One that does not keeps the 0.3.0 day counting.
   return calendar.workingSpans
-    ? workingTimeCounting(calendar, scheduleCalendar.time, { unit: 'day' })
+    ? workingTimeCounting(calendar, scheduleCalendar.time, scaleOf(calendar))
     : countingFor(calendar, scheduleCalendar.time);
 }

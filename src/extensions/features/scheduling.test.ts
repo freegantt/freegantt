@@ -467,3 +467,41 @@ describe('scheduling() reads the calendar plugin', () => {
     expect(twoTasks([scheduling(options)], 'office').entries.get('b')?.start).toBe(day(11));
   });
 });
+
+describe('scheduling() counts the working hours of an installed calendar', () => {
+  /** `hour` o'clock UTC, `offset` days after January 1. */
+  const atHour = (offset: number, hour: number): number => Date.UTC(2026, 0, 1 + offset, hour);
+  // Day 0 is Thursday 2026-01-01. Friday works until 12:00 and Saturday is an extra half day.
+  const office = (dayLength: 'workday' | { hours: number }) =>
+    calendar({
+      workdays: [1, 2, 3, 4, 5],
+      hours: [{ from: '08:00', to: '17:00' }],
+      dayOverrides: [{ date: '2026-01-02', hours: [{ from: '08:00', to: '12:00' }] }],
+      dayLength,
+    });
+
+  /** Task a ends Thursday 17:00 and task b follows it with no lag, so b starts Friday 08:00. */
+  function endOfSuccessor(dayLength: 'workday' | { hours: number }): number | undefined {
+    const dependencies = entryDependencies();
+    const dataset = new Dataset<ScheduleProps>({
+      entries: [
+        { id: 'a', name: 'a', start: atHour(0, 8), end: atHour(0, 17) },
+        { id: 'b', name: 'b', start: atHour(7, 8), end: atHour(7, 17) },
+      ],
+      timeZone: 'UTC',
+      plugins: [dependencies, scheduling(), office(dayLength)],
+    });
+    dependencies.replaceAll([dependency('d1', 'a', 'b')]);
+    dataset.entries.update('a', { start: atHour(0, 8), end: atHour(0, 17) });
+    return dataset.entries.get('b')?.end;
+  }
+
+  it('keeps a workday as one workday on a part day', () => {
+    expect(endOfSuccessor('workday')).toBe(atHour(1, 12));
+  });
+
+  it('keeps a bar of 9 working hours over a part day when a day is 9 hours', () => {
+    // Friday gives 4 hours, so the other 5 hours end Monday 13:00.
+    expect(endOfSuccessor({ hours: 9 })).toBe(atHour(4, 13));
+  });
+});

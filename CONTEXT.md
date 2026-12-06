@@ -312,7 +312,7 @@ The request option that says how a successor follows its predecessors. `pushAndP
 _Avoid_: Direction, As soon as possible (a Constraint name in other tools)
 
 **Float**:
-The days a scheduled Entry can start later without moving the project finish. It counts workdays when the request has a working calendar, and 24-hour days when it has none. It is negative when the schedule is already late. A summary Entry, an Entry with a missing date and a member of a loop of Dependencies have no Float. The default scheduling plugin stores it in the `float` Field. The analysis is plain critical path method: the backward pass ignores Constraints.
+The days a scheduled Entry can start later without moving the project finish. It counts workdays when the request has a working calendar, and 24-hour days when it has none. With a calendar that states hours it may be fractional: a part day counts as its share of that day's working time, or as working hours divided by the Day length. It is negative when the schedule is already late. A summary Entry, an Entry with a missing date and a member of a loop of Dependencies have no Float. The default scheduling plugin stores it in the `float` Field. The analysis is plain critical path method: the backward pass ignores Constraints.
 _Avoid_: Slack (the word stays for one Dependency's gap, not an Entry), Buffer
 
 **Critical**:
@@ -347,6 +347,9 @@ The time a Calendar counts as work: each workday's hours, or the whole workday w
 **Working span**:
 One unbroken piece of Working time, as a `TimeSpan`. It belongs to the date it starts on. `calendar().workingSpans(window, time)` lists them.
 
+**Day length**:
+what one day is when Calendar states hours. `'workday'` (default): one workday, whatever its hours; part day counts as its share. `{ hours: n }`: n working hours, as Primavera P6 counts. Calendar with no hours ignores it. `calendar({ dayLength })` sets it.
+_Avoid_: day duration, shift length
 **Dated hours**:
 The hours of one date, in place of its weekday's hours. A Calendar states them in `dayOverrides`.
 

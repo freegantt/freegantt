@@ -319,6 +319,7 @@ where they do something beyond re-export.
 | `scheduling/golden/follow.golden.ts` | `followScenarios` | Hand-worked answers for how a successor follows: earlier or only later, and the start floor. |
 | `scheduling/golden/index.ts` | `goldenScenarios` | Joins the scenario lists into one list for the engine tests. |
 | `scheduling/golden/scenario.ts` | `GoldenScenario, GoldenEntry, GoldenDependency, GoldenChange, GoldenDiagnostic, day(), toRequest(), toExpectedResult()` | The scenario shape, in whole days. It converts a scenario to a request and to the expected result. |
+| `scheduling/golden/working-hours.golden.ts` | `workingHoursScenarios` | Hand-worked answers for a calendar with hours, under both day lengths: a day lag, a moved Entry and a part day. |
 | `scheduling/index.ts` | barrel | Re-exports the engine, the policy, the request and result types, and the working calendar. |
 | `scheduling/propagate.ts` | `moveSuccessor(), movableFields(), FIELDS, Node, Edge, Run` | Moves one Entry to satisfy the dependencies that reach it. It uses no recursion. |
 | `scheduling/schedule-entry.ts` | `ScheduleEntry, ScheduleField` | The slice of an Entry that the engine reads. |

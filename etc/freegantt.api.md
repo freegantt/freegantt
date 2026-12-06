@@ -3552,6 +3552,7 @@ export type Workday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 // @public
 export interface WorkingCalendar {
     addWorkdays(instant: InstantInput, count: number, time: ZonedTime): Instant;
+    readonly dayLength?: DayLength;
     isWorkday(day: InstantInput, time: ZonedTime): boolean;
     offTime(): OffTimeCover;
     workdaysBetween(a: InstantInput, b: InstantInput, time: ZonedTime): number;

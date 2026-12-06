@@ -5,6 +5,7 @@ import { dependencyTypeScenarios } from './dependency-types.golden.js';
 import { editScenarios } from './edit.golden.js';
 import { followScenarios } from './follow.golden.js';
 import type { GoldenScenario } from './scenario.js';
+import { workingHoursScenarios } from './working-hours.golden.js';
 
 export const goldenScenarios: readonly GoldenScenario[] = Object.freeze([
   ...dependencyTypeScenarios,
@@ -13,4 +14,5 @@ export const goldenScenarios: readonly GoldenScenario[] = Object.freeze([
   ...conflictScenarios,
   ...constraintScenarios,
   ...calendarScenarios,
+  ...workingHoursScenarios,
 ]);

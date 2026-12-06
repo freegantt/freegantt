@@ -69,6 +69,11 @@ describe('calendar() dayLength', () => {
     expect(() => calendar({ ...OFFICE, dayLength: { hours: 0.5 } })).not.toThrow();
   });
 
+  it('states the day length on the calendar, a workday by default', () => {
+    expect(calendar(OFFICE).dayLength).toBe('workday');
+    expect(calendar({ ...OFFICE, dayLength: { hours: 6 } }).dayLength).toEqual({ hours: 6 });
+  });
+
   it.each([0, -1, 24.5, Number.NaN, Number.POSITIVE_INFINITY])('refuses %s hours', (hours) => {
     expect(() => calendar({ ...OFFICE, dayLength: { hours } })).toThrow(InvalidWorkingCalendarError);
     expect(() => calendar({ ...OFFICE, dayLength: { hours } })).toThrow(/^calendar\(\): /);
