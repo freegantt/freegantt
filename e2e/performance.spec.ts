@@ -49,3 +49,27 @@ test('scrolling the main chart pans the overview chart, through the shared Scrol
   // listener on the mount element. A shared-axis scroll reaches it either way.
   await expect(page.locator('#rendered-readout')).toContainText(/Rendered: \d+ rows \/ \d+ bars/);
 });
+
+test('a vertical scroll of the main chart re-reads the rendered-count readout', async ({ page }) => {
+  await page.goto('/performance.html');
+  await expect(page.locator('#gantt [data-testid="fg-row"]').first()).toBeVisible();
+
+  const readout = page.locator('#rendered-readout');
+  await expect(readout).toContainText(/Rendered: \d+ rows \/ \d+ bars/);
+  const firstRowBefore = await page.locator('#gantt [data-testid="fg-row"]').first().innerText();
+
+  // The windowed counts can stay equal across a scroll, so blank the readout to see a re-read.
+  await readout.evaluate((el) => {
+    el.textContent = 'stale';
+  });
+  await page.locator('#gantt .fg-timeline-pane').evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 2;
+  });
+
+  // The window repaints on the next frame, so wait for the first rendered row to change.
+  await expect
+    .poll(() => page.locator('#gantt [data-testid="fg-row"]').first().innerText())
+    .not.toBe(firstRowBefore);
+  // `navigationChange` stays quiet on a vertical scroll, so only the scroll listener re-reads it.
+  await expect(readout).toContainText(/Rendered: \d+ rows \/ \d+ bars/);
+});

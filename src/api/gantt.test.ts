@@ -1339,14 +1339,17 @@ describe('Gantt navigationChange (S1.12)', () => {
       }
     });
 
-    it('a content height change alone does not fire navigationChange', () => {
+    it('a content height change alone does not fire navigationChange', async () => {
       try {
-        const { gantt } = mountScrollable();
+        const { gantt, scrollY } = mountScrollable();
         let fired = 0;
         gantt.on('navigationChange', () => {
           fired++;
         });
+        const maxBefore = scrollY.state.max;
         gantt.rowHeight = 60;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        expect(scrollY.state.max).toBeGreaterThan(maxBefore);
         expect(fired).toBe(0);
         gantt.destroy();
       } finally {

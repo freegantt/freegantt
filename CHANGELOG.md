@@ -32,8 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Changed
 
-- `navigationChange` fires only when its payload changes. The payload is `presetId`, `fit`, `canZoomIn`, `canZoomOut` and `visibleSpan`, compared by value. A vertical scroll or a content height change no longer fires it. A horizontal pan, a zoom and a pane resize still fire it. ([#721](https://github.com/freegantt/freegantt/issues/721))
-- Harness: the performance page counts rendered rows on a `scroll` event, not on `navigationChange`.
+- `navigationChange` fires only when its payload changes. The payload is `presetId`, `fit`, `canZoomIn`, `canZoomOut` and `visibleSpan`, compared by value. A vertical scroll or a content height change no longer fires it. A horizontal pan, a zoom and a pane resize that changes the time window still fire it. ([#721](https://github.com/freegantt/freegantt/issues/721))
+- Harness: the performance page counts rendered rows on `navigationChange` and on a capture-phase `scroll` listener.
 
 ### Upgrading from 0.3.0
 
@@ -42,7 +42,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 **`navigationChange` no longer fires on a vertical scroll.**
 
 - Who it reaches: code that used the event as a vertical scroll signal, or as a signal for a content height change.
-- Fix: listen for the DOM `scroll` event in the capture phase on your own mount element: `container.addEventListener('scroll', handler, { capture: true })`.
+- Fix for a vertical scroll: listen for the DOM `scroll` event in the capture phase on your own mount element: `container.addEventListener('scroll', handler, { capture: true })`.
+- That listener covers a vertical scroll only. The library no longer signals a content height change through this event.
 
 #### Low impact
 
