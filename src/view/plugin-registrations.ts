@@ -57,6 +57,7 @@ export interface PluginRegistrationPorts {
 export interface PluginRegistrar {
   registerRenderer<P extends RendererPoint>(point: P, renderer: RendererFor<P>, pluginId: PluginId): Disposer;
   registerDecoration(layer: DecorationLayer, provider: DecorationProvider): Disposer;
+  refreshDecorations(): void;
   registerConnector(provider: ConnectorProvider): Disposer;
   refreshConnectors(): void;
   registerConnectHandler(handler: ConnectHandler): Disposer;
@@ -129,6 +130,14 @@ export class PluginRegistrations implements PluginRegistrar {
         this.#ports.requestFrame();
       },
     );
+  }
+
+  /** Screen-only provider state changed, so every provider answers again. Dropping the held list
+   *  gives the layout a new list, and the decoration runner reads a new list as a stale answer.
+   *  Frame requests merge, so calls before one frame draw once. */
+  refreshDecorations(): void {
+    this.#activeDecorations = undefined;
+    this.#ports.requestFrame();
   }
 
   /** A connector changes what paints, so the repaint runs on both edges, and the held list goes

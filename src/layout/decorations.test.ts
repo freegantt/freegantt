@@ -43,6 +43,19 @@ describe('DecorationRunner', () => {
     expect(result.overBars).toEqual([]);
   });
 
+  it('asks the providers again for a new provider list, and keeps the answer for the same list', () => {
+    const runner = new DecorationRunner();
+    const provider = vi.fn<DecorationProvider>(() => []);
+    const providers = [{ layer: 'underBars' as const, provider }];
+
+    runner.run(baseInput(providers));
+    runner.run(baseInput(providers));
+    expect(provider).toHaveBeenCalledTimes(1);
+
+    runner.run(baseInput([...providers]));
+    expect(provider).toHaveBeenCalledTimes(2);
+  });
+
   it('converts a rowSpan to pixels through the bound scale at two zoom levels', () => {
     const dayStart = addDays(ZONE, start, 1);
     const dayStop = addDays(ZONE, start, 3);

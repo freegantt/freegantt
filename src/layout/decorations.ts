@@ -82,6 +82,7 @@ function memoKey(input: RunDecorationsInput, providerIds: ReadonlyMap<Decoration
  *  otherwise it returns the previous frame's result unchanged. */
 export class DecorationRunner {
   #lastKey: string | undefined;
+  #lastProviders: readonly RegisteredDecorationProvider[] | undefined;
   #lastResult: DecorationsByLayer = EMPTY;
   #nextProviderId = 0;
   #providerIds = new WeakMap<DecorationProvider, number>();
@@ -100,13 +101,16 @@ export class DecorationRunner {
   run(input: RunDecorationsInput): DecorationsByLayer {
     if (input.providers.length === 0) {
       this.#lastKey = undefined;
+      this.#lastProviders = undefined;
       this.#lastResult = EMPTY;
       return EMPTY;
     }
 
     const providerIds = new Map(input.providers.map(({ provider }) => [provider, this.#idOf(provider)]));
     const key = memoKey(input, providerIds);
-    if (key === this.#lastKey) return this.#lastResult;
+    // A new list object means the registrations changed or a plugin asked for a refresh. Its
+    // providers may read state the key cannot see, so they answer again.
+    if (key === this.#lastKey && input.providers === this.#lastProviders) return this.#lastResult;
 
     const time = createZonedTime(input.timeZone);
     const ctx = {
@@ -124,6 +128,7 @@ export class DecorationRunner {
     }
 
     this.#lastKey = key;
+    this.#lastProviders = input.providers;
     this.#lastResult = { underBars, overBars };
     return this.#lastResult;
   }
