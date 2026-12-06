@@ -13,6 +13,9 @@ export interface ExternalDragOptions {
   readonly duration: Duration;
   /** Text the Placeholder bar shows. Default: none. */
   readonly label?: string;
+  /** Does the drop follow `gantt.snap`? Default `true`. `false` lands the drop where the pointer is.
+   *  Alt holds snapping off either way. The drag reads `gantt.snap` once, when it starts. */
+  readonly snap?: boolean;
 }
 
 /** Where an external drag lands: a Tree place and a snapped span. */
@@ -21,7 +24,7 @@ export interface ExternalDrop {
    *  `entries.add`. Over a row that draws its children as segments, the place is a child of that
    *  row's Entry. */
   readonly place: TreePlace;
-  /** Snapped to `gantt.snap`. Alt holds snapping off. */
+  /** Snapped to `gantt.snap`. Alt and `snap: false` hold snapping off. */
   readonly start: Instant;
   /** `start` plus the drag's `duration`, in calendar time. */
   readonly end: Instant;
@@ -44,6 +47,7 @@ export interface ExternalDrag {
 export interface ExternalDragSpec {
   readonly duration: Duration;
   readonly label?: string;
+  readonly snap?: boolean;
 }
 
 /** One armed external drag. */

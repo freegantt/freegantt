@@ -1278,6 +1278,9 @@ export class Gantt<TProps = unknown> {
    *  target, scrolls the rows at their edge, and ends on release, Escape or `cancel()`. Core writes
    *  nothing: the app creates the Entry from the drop.
    *
+   *  The drop follows `gantt.snap`, read once when the drag starts. Pass `snap: false` to land the
+   *  drop where the pointer is.
+   *
    *  Touch: give the element `touch-action: none`, or the browser takes the press for a scroll and the
    *  400 ms long press never arms. Give the element `user-select: none` and `draggable="false"` too,
    *  so the browser starts no text selection or native drag.

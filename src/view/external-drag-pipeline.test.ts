@@ -4,7 +4,8 @@ import type { ExternalDragPaint, ExternalDragPipelineDeps } from './external-dra
 import type { GanttHit } from './gantt-hit.js';
 import type { RowsForDrop } from '../layout/row-drop-target.js';
 import type { RowDropZone } from '../layout/row-drop-zone.js';
-import type { FrameLane, TimeScale, ViewPreset } from '../layout/index.js';
+import type { FrameLane, SnapSetting, StepSnap, TimeScale, ViewPreset } from '../layout/index.js';
+import type { ExternalDragSpec } from './external-drag-context.js';
 import { PLANNED_ROW_KIND } from '../layout/rows/row-source.js';
 import type { PlannedRow } from '../layout/rows/row-source.js';
 import { entryDoubles } from '../layout/entry-double.js';
@@ -72,7 +73,7 @@ const holds = (point: ClientPoint): boolean =>
 /** Content y is client y minus the pane top. The header band is not modelled: rows start at 0. */
 const contentY = (clientY: number): number => clientY - PANE.top;
 
-function setup(overrides: Partial<ExternalDragPipelineDeps> = {}) {
+function setup(overrides: Partial<ExternalDragPipelineDeps> = {}, spec: Partial<ExternalDragSpec> = {}) {
   const paints: (ExternalDragPaint | undefined)[] = [];
   const follows: number[] = [];
   const stop = vi.fn();
@@ -116,6 +117,7 @@ function setup(overrides: Partial<ExternalDragPipelineDeps> = {}) {
   const session = new ExternalDragPipeline(deps).session({
     duration: { value: 30, unit: 'millisecond' },
     label: 'Job',
+    ...spec,
   });
   return {
     session,
@@ -268,5 +270,44 @@ describe('ExternalDragPipeline', () => {
     session.cancel();
     await frame();
     expect(paints.at(-1)).toBeUndefined();
+  });
+});
+
+describe('ExternalDragPipeline snap', () => {
+  const TIMELINE_LEFT = PANE.left;
+  const pointer = (offset: number): ClientPoint => at(TIMELINE_LEFT + offset, 60);
+  const stepSnapThatLands = (land?: StepSnap['land']): StepSnap => ({
+    stepsTo: () => 0,
+    shift: (date) => date.at,
+    ...(land === undefined ? {} : { land }),
+  });
+  /** The first work start at or after `at`, on a toy calendar whose work starts every 100 ms. */
+  const nextWorkStart: StepSnap['land'] = (point) => (Math.ceil(Number(point) / 100) * 100) as Instant;
+
+  it('an external drop on a day off lands at the next work start', () => {
+    const { session } = setup({ snap: () => stepSnapThatLands(nextWorkStart) });
+    expect(session.commit(pointer(23))).toMatchObject({ start: 100, end: 130 });
+  });
+
+  it('a step snap with no land leaves the drop at the pointer', () => {
+    const { session } = setup({ snap: () => stepSnapThatLands() });
+    expect(session.commit(pointer(23))).toMatchObject({ start: 23, end: 53 });
+  });
+
+  it('an external drag with snap false lands at the pointer', () => {
+    const { session } = setup({ snap: () => stepSnapThatLands(nextWorkStart) }, { snap: false });
+    expect(session.commit(pointer(23))).toMatchObject({ start: 23, end: 53 });
+  });
+
+  it('Alt holds a step snap off for one drop', () => {
+    const { session } = setup({ snap: () => stepSnapThatLands(nextWorkStart) });
+    expect(session.commit(pointer(23), { suspendSnap: true })).toMatchObject({ start: 23 });
+  });
+
+  it('an external drag keeps the snap it started with', () => {
+    let snap: SnapSetting = { unit: 'millisecond', increment: 10 };
+    const { session } = setup({ snap: () => snap });
+    snap = stepSnapThatLands(nextWorkStart);
+    expect(session.commit(pointer(23))).toMatchObject({ start: 20 });
   });
 });

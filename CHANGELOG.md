@@ -36,11 +36,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Harness: the dependencies page names the Entry under the pointer in its status bar.
 - `--fg-cursor-line-color` and `--fg-cursor-line-label-color` theme the Cursor line apart from the Date lines. Neither has a default of its own, so `--fg-cursor-line-color` follows `--fg-date-line-color`, and `--fg-cursor-line-label-color` follows `--fg-date-line-label-color`, until you set it. ([#728](https://github.com/freegantt/freegantt/issues/728))
 - New types `StepSnap`, `SnapEdge` and `SnapSpan`. A `StepSnap` counts its own steps, so `gantt.snap` can move dates by workdays or working hours. Its `stepsTo` and `shift` count and land dates. Its optional `follow` moves both dates of one Entry, and its optional `land` lands a point with no Entry. See [Write a step snap](docs/06-plugin-authoring.md).
+- `beginExternalDrag` takes `snap`. The default `true` lands the drop by `gantt.snap`. `snap: false` lands it where the pointer is.
 - New report code `step-snap-failed`: a `StepSnap` answered a drag with a step count that is not a whole number. That frame moves nothing, and the drag goes on.
 
 ### Changed
 
 - A drag keeps the snap it had when it started, for every `gantt.snap` value. A change to `gantt.snap` during a drag applies from the next drag.
+- An external drag reads `gantt.snap` once, when it starts.
 
 ### Changed
 

@@ -1268,6 +1268,7 @@ export interface ExternalDragOptions {
     readonly duration: Duration;
     readonly event: PointerEvent;
     readonly label?: string;
+    readonly snap?: boolean;
 }
 
 // @public
