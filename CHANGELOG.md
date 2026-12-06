@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
 - `DuplicateDependencySourceError` (`'duplicate-dependency-source'`) when two plugins declare `dependencySource`.
+- `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
+- A custom Dependency source can leave out `changedIn` and `successorsGainedIn`. A plugin then reacts to its `change` event after the edit, in a separate undo step.
 - The new `allowDragOut` Gantt option and the `entryDragOut` event hand a bar to your own list. A bar move released outside the Gantt writes nothing, and `entryDragOut` fires with the Entry, every Entry the drag carried, the release point and the Entry's `duration`. ([#706](https://github.com/freegantt/freegantt/issues/706))
 - `allowDragOut` is `false` by default and changes live. A bar held outside the Gantt parks at home and stops the row edge scroll.
 - Harness: on _Planner_, drag a bar onto the Unscheduled list below the chart to take its Entry out of the schedule.
@@ -48,6 +50,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - That listener covers a vertical scroll only. The library no longer signals a content height change through this event.
 
 #### Low impact
+
+**`EntryDependencies` has a new member: `dependencySource`.**
+
+- Who it reaches: code that builds an object typed as `EntryDependencies` by hand, such as a test double.
+- Fix: add the member, or build the double from `entryDependencies()`.
 
 **`DatasetPluginContext` has a new optional member: `dependencySource`.**
 

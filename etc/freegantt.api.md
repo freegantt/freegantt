@@ -1054,6 +1054,7 @@ export interface EntryDelta<TProps = Record<string, unknown>> {
 export interface EntryDependencies extends DataPlugin {
     add(dependency: DependencyInput): void;
     all(): readonly Dependency[];
+    readonly dependencySource: DependencySource;
     on<Name extends keyof DependencyEvents>(name: Name, handler: DependencyEvents[Name]): Disposer;
     predecessorsOf(entry: EntryId | string): readonly Dependency[];
     remove(id: string): void;
