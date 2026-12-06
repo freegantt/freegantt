@@ -1,0 +1,9 @@
+---
+status: accepted — ruled 2026-12-05 by the owner.
+decided: A snap may count its own steps (`StepSnap`). `snap` keeps every 0.3.0 value and gains that one member. A working-time snap is opt-in, and a drag keeps the snap it started with.
+open: none. A drag keeps the snap it started with, for every snap value. An external drop follows the snap too, and `beginExternalDrag({ snap: false })` opts out.
+---
+
+# A snap may count its own steps
+
+`snap` keeps every 0.3.0 value: a `TickStep` `{ unit, increment }` with any of the seven `TimeUnit`s, `'tick'`, `'none'` and a `SnapRule`. It gains one member, `StepSnap`. A step snap answers `stepsTo(grabbed, to, time)` and `shift(date, steps, time)`, and optionally `follow(span, steps, time)`. Core measures the pointer, keeps a selection rigid, clamps a resize, makes one keyboard nudge one step, and lets Alt turn snapping off; the snap only counts steps and lands dates, and a step count never has the opposite sign of the drag. `calendar().workingTimeSnap({ unit: 'day' | 'hour' | 'minute', increment })` is the first step snap: it keeps each date's place inside its unit of working time, lands a start where work starts and an end where work stops, and lands a drop on off time at the next work start. Only the app turns it on; no preset returns a step snap. `gantt.snap` is live, and a drag keeps the snap it had when it started, the same rule as `moveAxis`. `SnapSetting` and `SnapUnit` widen, so code that reads `.unit` after it rules out strings and functions must test `'stepsTo' in setting` first (CHANGELOG, Low impact). Rejected: one snap kind per unit (three options for one idea), a working-time snap by default (an app with no calendar would see dates move), and a bigger `SnapRule` (a function of one instant sees no edge, no grabbed date and no selection).
