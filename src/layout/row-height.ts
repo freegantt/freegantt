@@ -18,8 +18,10 @@ export interface RowHeightContext extends RowContext {
   readonly laneCount: number;
   /** The `--fg-row-height` value in px: the height a Row takes when no function answers for it. */
   readonly defaultHeight: number;
-  /** The height in px the Lane tokens give this Row, or `undefined` when it has no Lanes. A function
-   *  answers `ctx.laneHeight ?? 48`, so it never repeats the Lane formula. */
+  /** The height in px the Lane stack of this Row takes, or `undefined` when it has no Lanes. With the Lane
+   *  tokens alone it is the Lane formula. With `height: 'fitLabels'` it follows the measured Lanes, so a
+   *  function runs again when a label measurement changes it. A function answers `ctx.laneHeight ?? 48`,
+   *  so it never repeats the Lane formula. */
   readonly laneHeight: number | undefined;
 }
 

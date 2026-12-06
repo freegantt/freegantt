@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { laneAtY, laneBandsOf, laneCountOf, laneRowHeight, uniformLaneStack } from './lane.js';
+import {
+  fittedLaneStack,
+  laneAtY,
+  laneBandsOf,
+  laneCountOf,
+  laneGrowthOf,
+  laneRowHeight,
+  uniformLaneStack,
+} from './lane.js';
 import type { LaneGeometry, LaneLayout } from './lane.js';
+import { rowId } from '../model/index.js';
 import type { Entry } from '../model/index.js';
 
 const geometry: LaneGeometry = { heightPx: 30, gapPx: 6, paddingPx: 10 };
@@ -67,5 +76,55 @@ describe('laneAtY', () => {
 
   it('answers nothing for a Row with no Lanes', () => {
     expect(laneAtY([], 10)).toBeUndefined();
+  });
+});
+
+describe('fittedLaneStack', () => {
+  it('a fitted stack adds each Lane’s growth', () => {
+    const stack = fittedLaneStack(3, geometry, [0, 12, 4]);
+    expect([0, 1, 2].map((lane) => stack.heightOf(lane))).toEqual([30, 42, 34]);
+    expect([0, 1, 2].map((lane) => stack.offsetOf(lane))).toEqual([0, 36, 84]);
+    expect(stack.height).toBe(30 + 42 + 34 + 2 * 6);
+    expect(laneRowHeight(stack, geometry)).toBe(2 * 10 + stack.height);
+  });
+
+  it('a missing growth entry keeps the token', () => {
+    const stack = fittedLaneStack(3, geometry, [5]);
+    expect([0, 1, 2].map((lane) => stack.heightOf(lane))).toEqual([35, 30, 30]);
+    const bare = fittedLaneStack(2, geometry, undefined);
+    expect(bare.height).toBe(uniformLaneStack(2, geometry).height);
+  });
+
+  it('counts the growth of a Lane the Row does not hold for the last Lane', () => {
+    const stack = fittedLaneStack(2, geometry, [0, 3, 9]);
+    expect([0, 1].map((lane) => stack.heightOf(lane))).toEqual([30, 39]);
+  });
+});
+
+describe('laneGrowthOf', () => {
+  const a = rowId('a');
+  const b = rowId('b');
+
+  it('laneGrowthOf keeps the tallest growth per Lane', () => {
+    const growth = laneGrowthOf([
+      { rowId: a, lane: 1, growthPx: 8 },
+      { rowId: a, lane: 1, growthPx: 14 },
+      { rowId: a, lane: 0, growthPx: 3 },
+      { rowId: b, lane: 0, growthPx: 5 },
+    ]);
+    expect(growth.get(a)).toEqual([3, 14]);
+    expect(growth.get(b)).toEqual([5]);
+  });
+
+  it('skips a label that adds no growth', () => {
+    const growth = laneGrowthOf([
+      { rowId: a, lane: 0, growthPx: 0 },
+      { rowId: b, lane: 0, growthPx: Number.NaN },
+    ]);
+    expect(growth.size).toBe(0);
+  });
+
+  it('reads a Lane that is no number as Lane 0', () => {
+    expect(laneGrowthOf([{ rowId: a, lane: Number.NaN, growthPx: 6 }]).get(a)).toEqual([6]);
   });
 });

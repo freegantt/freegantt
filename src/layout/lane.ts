@@ -1,8 +1,11 @@
 // layout/ — a Lane is a band inside one Row. A Row with n Lanes stacks n guides, and the Row grows to
 // hold them (ADR 0043). Geometry comes from `--fg-lane-*` tokens only, never from an option.
 
-import type { Entry } from '../model/index.js';
+import type { Entry, RowId } from '../model/index.js';
 import type { RowContext } from './row-height.js';
+
+/** How tall each Lane is. `'fitLabels'`: each Lane grows to hold its tallest wrapping Bar label. */
+export type LaneHeight = 'fitLabels';
 
 /** Which Lanes does a Row hold? A consumer states it per Row, and per Entry for the Bar's Lane. */
 export interface LaneRule {
@@ -10,6 +13,9 @@ export interface LaneRule {
   laneCount(row: RowContext): number;
   /** The zero-based Lane a Bar of this Entry sits in. */
   laneOf(entry: Entry): number;
+  /** Absent: every Lane is `--fg-lane-height`. `'fitLabels'`: a Lane grows by the height its tallest
+   *  wrapping label takes past one label line. A Lane is never shorter than `--fg-lane-height`. */
+  height?: LaneHeight;
 }
 
 /** The three `--fg-lane-*` tokens, read as px. */
@@ -58,6 +64,55 @@ export function uniformLaneStack(count: number, geometry: LaneGeometry): LaneSta
     offsetOf: (lane) => lane * step,
     height: count * geometry.heightPx + (count - 1) * geometry.gapPx,
   };
+}
+
+/** The stack of `count` Lanes where each Lane takes the `--fg-lane-height` token plus its own growth.
+ *  A Lane with no growth entry keeps the token. A Lane past `count` counts for the last Lane,
+ *  because a Bar of that Lane sits in the last Lane. */
+export function fittedLaneStack(
+  count: number,
+  geometry: LaneGeometry,
+  growth: readonly number[] | undefined,
+): LaneStack {
+  const heights = Array.from({ length: count }, () => geometry.heightPx);
+  growth?.forEach((px, lane) => {
+    const held = Math.min(lane, count - 1);
+    if (held >= 0 && px > 0) heights[held] = Math.max(heights[held]!, geometry.heightPx + px);
+  });
+  const offsets: number[] = [];
+  let offset = 0;
+  for (const height of heights) {
+    offsets.push(offset);
+    offset += height + geometry.gapPx;
+  }
+  return {
+    count,
+    heightOf: (lane) => heights[lane]!,
+    offsetOf: (lane) => offsets[lane]!,
+    height: Math.max(0, offset - geometry.gapPx),
+  };
+}
+
+/** What one painted label tells about its Lane: the px it needs past one label line. */
+export interface LabelGrowth {
+  readonly rowId: RowId;
+  readonly lane: number;
+  readonly growthPx: number;
+}
+
+/** The px each Lane of each Row grows by. A Lane holds the tallest growth of its labels. A Lane that
+ *  is no number reads as Lane 0, as the Bar does. */
+export function laneGrowthOf(labels: Iterable<LabelGrowth>): ReadonlyMap<RowId, readonly number[]> {
+  const growthByRow = new Map<RowId, number[]>();
+  for (const { rowId, lane, growthPx } of labels) {
+    if (!(growthPx > 0)) continue;
+    const held = Number.isFinite(lane) ? Math.max(0, Math.floor(lane)) : 0;
+    const growth = growthByRow.get(rowId) ?? [];
+    while (growth.length <= held) growth.push(0);
+    growth[held] = Math.max(growth[held]!, growthPx);
+    growthByRow.set(rowId, growth);
+  }
+  return growthByRow;
 }
 
 /** The Row height that holds the stack with the padding above and below. */

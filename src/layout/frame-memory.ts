@@ -5,8 +5,15 @@
 import type { Entry, EntryId, RowId } from '../model/index.js';
 import type { PlannedRow } from './rows/row-source.js';
 import type { RowContext, RowHeightResolver } from './row-height.js';
-import { barLaneBandIn, laneBandsOf, laneCountOf, laneRowHeight, uniformLaneStack } from './lane.js';
-import type { BarLaneBand, FrameLane, LaneLayout } from './lane.js';
+import {
+  barLaneBandIn,
+  fittedLaneStack,
+  laneBandsOf,
+  laneCountOf,
+  laneRowHeight,
+  uniformLaneStack,
+} from './lane.js';
+import type { BarLaneBand, FrameLane, LaneLayout, LaneStack } from './lane.js';
 import { HeaderTickPaintCache } from './header-tick.js';
 import { PrefixSumHeightIndex } from './row-height-index.js';
 import type { RowHeightIndex } from './row-height-index.js';
@@ -22,6 +29,10 @@ export interface RowMemory {
 
 const NO_LANES: readonly FrameLane[] = Object.freeze([]);
 
+function sameGrowth(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((px, lane) => px === b[lane]);
+}
+
 export interface FrameMemoryBind {
   readonly plan: readonly PlannedRow[];
   readonly rowHeight: number;
@@ -34,6 +45,8 @@ export interface FrameMemoryBind {
   readonly datasetRevision: number;
   /** The measured height of each Row detail, by Row. Absent or empty: no Row holds one. */
   readonly rowDetailHeights?: ReadonlyMap<RowId, number>;
+  /** The px each Lane of a Row grows by, by Row. Only a rule with `height: 'fitLabels'` reads it. */
+  readonly laneGrowth?: ReadonlyMap<RowId, readonly number[]>;
   /** Test seam: override row height for index-space overscan checks. */
   readonly heightAt?: (index: number) => number;
 }
@@ -65,6 +78,8 @@ export class FrameMemory {
   /** The Row details the index steps over, or `undefined` when none is open, so a Gantt with no
    *  Row detail never pays a map lookup per Row. */
   #details: ReadonlyMap<RowId, number> | undefined;
+  /** The Lane growth the index steps over, or `undefined` when the rule does not fit labels. */
+  #laneGrowth: ReadonlyMap<RowId, readonly number[]> | undefined;
   /** What the consumer's header tick renderer answered, kept between frames. */
   readonly headerTickPaints = new HeaderTickPaintCache();
   /** Bumped when this memory builds a fresh height index. */
@@ -107,8 +122,10 @@ export class FrameMemory {
       bind.rowDetailHeights !== undefined && bind.rowDetailHeights.size > 0
         ? bind.rowDetailHeights
         : undefined;
-    const firstChangedDetail = this.#firstRowWhereMapsDiffer(this.#details, details, Object.is);
+    const firstChangedDetail = this.#rowsWhereMapsDiffer(this.#details, details, Object.is)[0];
     this.#details = details;
+
+    const growthChangedRows = this.#adoptLaneGrowth(bind);
 
     const countChanged = this.#cachedRowCount !== bind.plan.length;
     const metricsChanged =
@@ -117,7 +134,9 @@ export class FrameMemory {
       this.#cachedLanes !== bind.lanes;
     const revisionChanged = bind.datasetRevision !== this.#datasetRevision;
 
+    let indexRebuilt = false;
     if (this.#heights === undefined || countChanged || metricsChanged) {
+      indexRebuilt = true;
       this.#produced.clear();
       this.producedRevision++;
       this.#heights = new PrefixSumHeightIndex(bind.plan.length, (index) => this.#stepOfRow(index));
@@ -139,27 +158,43 @@ export class FrameMemory {
       this.#heights.invalidateFrom(firstChangedDetail);
       this.heightIndexRevision++;
     }
+    if (growthChangedRows.length > 0 && !indexRebuilt && this.#heights !== undefined) {
+      // A Lane that grew moves the Rows below its Row, but the Rows below keep their own heights.
+      this.#heights.invalidateRows(growthChangedRows);
+      this.heightIndexRevision++;
+    }
     this.#datasetRevision = bind.datasetRevision;
   }
 
-  /** The index of the first planned Row whose value differs between two maps. `undefined` when no Row
-   *  in the plan changed, because a value of a Row the plan lacks takes no room. */
-  #firstRowWhereMapsDiffer<T>(
+  /** Keeps the Lane growth the rule reads, and answers which planned Rows it changed. A rule that does not
+   *  fit labels reads none, so a default Gantt never pays a map lookup per Row. */
+  #adoptLaneGrowth(bind: FrameMemoryBind): number[] {
+    const fits = bind.lanes?.rule.height === 'fitLabels';
+    const growth =
+      fits && bind.laneGrowth !== undefined && bind.laneGrowth.size > 0 ? bind.laneGrowth : undefined;
+    const changedRows = this.#rowsWhereMapsDiffer(this.#laneGrowth, growth, sameGrowth);
+    this.#laneGrowth = growth;
+    return changedRows;
+  }
+
+  /** The indexes of the planned Rows whose value differs between two maps, ascending. Empty when no
+   *  Row in the plan changed, because a value of a Row the plan lacks takes no room. */
+  #rowsWhereMapsDiffer<T>(
     before: ReadonlyMap<RowId, T> | undefined,
     after: ReadonlyMap<RowId, T> | undefined,
     same: (a: T, b: T) => boolean,
-  ): number | undefined {
-    if (before === after) return undefined;
-    let first: number | undefined;
+  ): number[] {
+    if (before === after) return [];
+    const rows = new Set<number>();
     const note = (id: RowId): void => {
       const row = this.#rowById.get(id);
-      if (row !== undefined && (first === undefined || row.index < first)) first = row.index;
+      if (row !== undefined) rows.add(row.index);
     };
     const differs = (a: T | undefined, b: T | undefined): boolean =>
       a === undefined || b === undefined ? a !== b : !same(a, b);
     for (const [id, value] of after ?? []) if (differs(before?.get(id), value)) note(id);
     for (const [id, value] of before ?? []) if (differs(after?.get(id), value)) note(id);
-    return first;
+    return [...rows].sort((a, b) => a - b);
   }
 
   /** Call: `memory.laneCountOfRow(index)` — how many Lanes the row holds, a header row too. `0` for a
@@ -179,11 +214,22 @@ export class FrameMemory {
     };
   }
 
+  /** The Lanes of the row, each at the `--fg-lane-height` token plus the growth its labels measured.
+   *  `undefined` for a row with no Lanes. */
+  #laneStackOfRow(index: number): LaneStack | undefined {
+    const planned = this.#plan[index];
+    const count = this.laneCountOfRow(index);
+    if (this.#lanes === undefined || planned === undefined || count === 0) return undefined;
+    const growth = this.#laneGrowth?.get(planned.id);
+    return growth === undefined
+      ? uniformLaneStack(count, this.#lanes.geometry)
+      : fittedLaneStack(count, this.#lanes.geometry, growth);
+  }
+
   /** Call: `memory.lanesOfRow(index, top, height)` — the Lanes to draw in the row, or none. */
   lanesOfRow(index: number, top: number, height: number): readonly FrameLane[] {
-    const count = this.laneCountOfRow(index);
-    if (this.#lanes === undefined || count === 0) return NO_LANES;
-    return laneBandsOf(top, height, uniformLaneStack(count, this.#lanes.geometry));
+    const stack = this.#laneStackOfRow(index);
+    return stack === undefined ? NO_LANES : laneBandsOf(top, height, stack);
   }
 
   /** Call: `memory.laneBandOfEntry(entry, rowLanes)` — the Lane the Entry's Bar sits in and the band
@@ -200,11 +246,12 @@ export class FrameMemory {
     if (this.#heightAt !== undefined) return this.#heightAt(index);
     const planned = this.#plan[index];
     if (planned === undefined) return this.#rowHeight;
-    const lanes = this.laneCountOfRow(index);
+    const stack = this.#laneStackOfRow(index);
+    const lanes = stack?.count ?? 0;
     const laneHeight =
-      this.#lanes === undefined || lanes === 0
+      this.#lanes === undefined || stack === undefined
         ? undefined
-        : laneRowHeight(uniformLaneStack(lanes, this.#lanes.geometry), this.#lanes.geometry);
+        : laneRowHeight(stack, this.#lanes.geometry);
     const resolve = this.#rowHeightOf;
     // A Lane Row never clips its stack: a default height taller than the stack wins, a shorter one does not.
     if (resolve === undefined) return Math.max(laneHeight ?? 0, this.#rowHeight);

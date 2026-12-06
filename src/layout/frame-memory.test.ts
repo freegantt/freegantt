@@ -363,6 +363,102 @@ describe('FrameMemory lanes (ADR 0043)', () => {
   });
 });
 
+describe('FrameMemory fitted Lanes', () => {
+  const registry = createVariantRegistry({ fieldFor: () => undefined });
+  const entries = sampleEntries.slice(0, 4);
+  const plan = planOf(entries);
+  const id = (index: number): RowId => plan[index]!.id;
+  const geometry = { heightPx: 30, gapPx: 6, paddingPx: 10 };
+  const growthOf = (...pairs: [number, number[]][]) =>
+    new Map<RowId, readonly number[]>(pairs.map(([index, growth]) => [id(index), growth]));
+  const fitting = (laneCount: () => number = () => 2): LaneLayout => ({
+    rule: { laneCount, laneOf: () => 0, height: 'fitLabels' },
+    geometry,
+  });
+  const bind = (
+    lanes: LaneLayout,
+    laneGrowth?: ReadonlyMap<RowId, readonly number[]>,
+    extra: { rowHeight?: number; rowHeightOf?: (ctx: RowHeightContext) => number } = {},
+  ) => ({
+    plan,
+    rowHeight: extra.rowHeight ?? 32,
+    ...(extra.rowHeightOf !== undefined ? { rowHeightOf: extra.rowHeightOf } : {}),
+    lanes,
+    entries,
+    registry,
+    datasetRevision: 0,
+    ...(laneGrowth !== undefined ? { laneGrowth } : {}),
+  });
+
+  it('a Lane takes its growth from laneGrowth', () => {
+    const memory = new FrameMemory();
+    memory.sync(bind(fitting(), growthOf([1, [0, 14]])));
+    expect([0, 1, 2].map((i) => memory.heightOfRow(i))).toEqual([86, 100, 86]);
+    expect(memory.lanesOfRow(1, 86, 100)).toEqual([
+      { top: 96, height: 30 },
+      { top: 132, height: 44 },
+    ]);
+    expect(memory.heights.topAt(2)).toBe(186);
+  });
+
+  it('a rule without height ignores laneGrowth', () => {
+    const memory = new FrameMemory();
+    const plain: LaneLayout = { rule: { laneCount: () => 2, laneOf: () => 0 }, geometry };
+    memory.sync(bind(plain, growthOf([1, [0, 14]])));
+    expect(memory.heightOfRow(1)).toBe(86);
+  });
+
+  it('a growth change in one Row calls the lane rule once', () => {
+    const memory = new FrameMemory();
+    const laneCount = vi.fn(() => 2);
+    const lanes = fitting(laneCount);
+    memory.sync(bind(lanes, growthOf([1, [0, 14]])));
+    expect(memory.heights.totalHeight).toBe(86 + 100 + 86 + 86);
+    laneCount.mockClear();
+    memory.sync(bind(lanes, growthOf([1, [0, 20]])));
+    expect(memory.heights.totalHeight).toBe(86 + 106 + 86 + 86);
+    expect(laneCount).toHaveBeenCalledTimes(1);
+  });
+
+  it('a growth change bumps heightIndexRevision', () => {
+    const memory = new FrameMemory();
+    const lanes = fitting();
+    memory.sync(bind(lanes, growthOf([1, [0, 14]])));
+    const before = memory.heightIndexRevision;
+    memory.sync(bind(lanes, growthOf([1, [0, 14]])));
+    expect(memory.heightIndexRevision).toBe(before);
+    memory.sync(bind(lanes, growthOf([2, [6]])));
+    expect(memory.heightIndexRevision).toBe(before + 1);
+  });
+
+  it('a rowHeight function reads the fitted sum', () => {
+    const memory = new FrameMemory();
+    const seen: (number | undefined)[] = [];
+    const rowHeightOf = (ctx: RowHeightContext): number => {
+      seen.push(ctx.laneHeight);
+      return ctx.laneHeight ?? 48;
+    };
+    memory.sync(bind(fitting(), growthOf([1, [0, 14]]), { rowHeightOf }));
+    expect(memory.heightOfRow(1)).toBe(100);
+    expect(seen.at(-1)).toBe(100);
+  });
+
+  it('a rowHeight function answer wins over the fit', () => {
+    const memory = new FrameMemory();
+    memory.sync(bind(fitting(), growthOf([1, [0, 14]]), { rowHeightOf: () => 140 }));
+    expect(memory.heightOfRow(1)).toBe(140);
+  });
+
+  it('a number rowHeight is a floor under a fitted stack', () => {
+    const tall = new FrameMemory();
+    tall.sync(bind(fitting(), growthOf([1, [0, 14]]), { rowHeight: 120 }));
+    expect(tall.heightOfRow(1)).toBe(120);
+    const short = new FrameMemory();
+    short.sync(bind(fitting(), growthOf([1, [0, 14]]), { rowHeight: 20 }));
+    expect(short.heightOfRow(1)).toBe(100);
+  });
+});
+
 describe('FrameMemory Row details', () => {
   const registry = createVariantRegistry({ fieldFor: () => undefined });
   const entries = sampleEntries.slice(0, 6);

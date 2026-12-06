@@ -127,6 +127,7 @@ export type {
   HeaderTickContext,
   HeaderTickPaint,
   HeaderTickRenderer,
+  LaneHeight,
   LaneRule,
   RowHeight,
   RowContext,

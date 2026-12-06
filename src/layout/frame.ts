@@ -416,6 +416,8 @@ export interface LayoutInput {
   lanes?: LaneLayout;
   /** The measured height of each Row detail, by Row. Absent or empty: no Row holds one. */
   rowDetailHeights?: ReadonlyMap<RowId, number>;
+  /** The px each Lane of a Row grows by, by Row. Read only when `lanes.rule.height` is `'fitLabels'`. */
+  laneGrowth?: ReadonlyMap<RowId, readonly number[]>;
   revision: number;
   /** Feeds every header band's `resolveDateFormat` call and `a11yLabel`.
    * `undefined` = the runtime default. */
@@ -598,6 +600,7 @@ function memoryFor(input: LayoutInput, plan: readonly PlannedRow[], memory?: Fra
     ...(input.rowHeightOf !== undefined ? { rowHeightOf: input.rowHeightOf } : {}),
     ...(input.lanes !== undefined ? { lanes: input.lanes } : {}),
     ...(input.rowDetailHeights !== undefined ? { rowDetailHeights: input.rowDetailHeights } : {}),
+    ...(input.laneGrowth !== undefined ? { laneGrowth: input.laneGrowth } : {}),
     entries: input.entries,
     registry: input.variants,
     datasetRevision: input.datasetRevision,

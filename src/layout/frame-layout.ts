@@ -61,6 +61,7 @@ export interface RowPlanMemoryInput {
   rowHeightOf?: RowHeightResolver;
   lanes?: LaneLayout;
   rowDetailHeights?: ReadonlyMap<RowId, number>;
+  laneGrowth?: ReadonlyMap<RowId, readonly number[]>;
   registry: VariantBars;
 }
 
@@ -158,6 +159,7 @@ export class FrameLayout implements FrameLayoutView {
       ...(input.rowHeightOf !== undefined ? { rowHeightOf: input.rowHeightOf } : {}),
       ...(input.lanes !== undefined ? { lanes: input.lanes } : {}),
       ...(input.rowDetailHeights !== undefined ? { rowDetailHeights: input.rowDetailHeights } : {}),
+      ...(input.laneGrowth !== undefined ? { laneGrowth: input.laneGrowth } : {}),
       registry: input.variants,
     });
     return placeFrame(input, this.#plan, this.#memory, this.#decorations, this.#connectors);
@@ -171,6 +173,7 @@ export class FrameLayout implements FrameLayoutView {
       ...(input.rowHeightOf !== undefined ? { rowHeightOf: input.rowHeightOf } : {}),
       ...(input.lanes !== undefined ? { lanes: input.lanes } : {}),
       ...(input.rowDetailHeights !== undefined ? { rowDetailHeights: input.rowDetailHeights } : {}),
+      ...(input.laneGrowth !== undefined ? { laneGrowth: input.laneGrowth } : {}),
       registry: input.variants,
     });
     return placeConnectors(input, this.#plan, this.#memory, this.#connectors);
@@ -207,6 +210,7 @@ export class FrameLayout implements FrameLayoutView {
       ...(memory.rowHeightOf !== undefined ? { rowHeightOf: memory.rowHeightOf } : {}),
       ...(memory.lanes !== undefined ? { lanes: memory.lanes } : {}),
       ...(memory.rowDetailHeights !== undefined ? { rowDetailHeights: memory.rowDetailHeights } : {}),
+      ...(memory.laneGrowth !== undefined ? { laneGrowth: memory.laneGrowth } : {}),
       entries: input.entries,
       registry: memory.registry,
       datasetRevision: input.datasetRevision,
