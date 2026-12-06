@@ -91,8 +91,12 @@ A first-class entity linking a predecessor Entry to a successor Entry with a typ
 _Avoid_: Link (the drawn line is a **Connector**), Relationship
 
 **Dependency source**:
-The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateDependencySourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
+The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateSourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
 _Avoid_: "source" alone (the Row source and the hierarchy source are other things), Dependency store (the store is one implementation, not the port)
+
+**Calendar source**:
+The one door through which a plugin reads the working calendar of an Entry: a `CalendarSource` object with `calendarOf(entry)`, which answers a `WorkingCalendar` or `undefined`. A plugin declares it with `calendarSource: source`. Core hands it to every `data()` half as `ctx.calendarSource`. A Dataset takes one; a second throws `DuplicateSourceError`. `calendar()` is the built-in one and answers itself for every Entry. An app can supply its own to give each Entry its own calendar.
+_Avoid_: "source" alone, Dependency source (a different port).
 
 **`entryDependencies()`**:
 The first-party plugin that owns the `Dependency` store, the handler for the **Connect gesture**, and the **Connectors** that draw each Dependency. It runs standalone — installed with no scheduling plugin, it gives arrows with no auto-move. It is the built-in **Dependency source**. The default scheduling plugin reads Dependencies through that port and never names `entryDependencies()`; `entryDependencies()` never names the scheduling plugin (issue #111; `plans/s5-extensibility-and-editing/s5.10-dataset-plugins.md`).
@@ -308,7 +312,7 @@ The request option that says how a successor follows its predecessors. `pushAndP
 _Avoid_: Direction, As soon as possible (a Constraint name in other tools)
 
 **Float**:
-The days a scheduled Entry can start later without moving the project finish. It counts workdays when the request has a working calendar, and 24-hour days when it has none. It is negative when the schedule is already late. A summary Entry, an Entry with a missing date and a member of a loop of Dependencies have no Float. The default scheduling plugin stores it in the `float` Field. The analysis is plain critical path method: the backward pass ignores Constraints.
+The days a scheduled Entry can start later without moving the project finish. It counts workdays when the request has a working calendar, and 24-hour days when it has none. With a calendar that states hours it may be fractional. A part day counts as its share of that day's working time. With a Day length in hours, it counts as working hours divided by the Day length. It is negative when the schedule is already late. A summary Entry, an Entry with a missing date and a member of a loop of Dependencies have no Float. The default scheduling plugin stores it in the `float` Field. The analysis is plain critical path method: the backward pass ignores Constraints.
 _Avoid_: Slack (the word stays for one Dependency's gap, not an Entry), Buffer
 
 **Critical**:
@@ -343,6 +347,9 @@ The time a Calendar counts as work: each workday's hours, or the whole workday w
 **Working span**:
 One unbroken piece of Working time, as a `TimeSpan`. It belongs to the date it starts on. `calendar().workingSpans(window, time)` lists them.
 
+**Day length**:
+what one day is when Calendar states hours. `'workday'` (default): one workday, whatever its hours; part day counts as its share. `{ hours: n }`: n working hours, as Primavera P6 counts. Calendar with no hours ignores it. `calendar({ dayLength })` sets it.
+_Avoid_: day duration, shift length
 **Dated hours**:
 The hours of one date, in place of its weekday's hours. A Calendar states them in `dayOverrides`.
 

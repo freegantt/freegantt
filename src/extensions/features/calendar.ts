@@ -1,5 +1,5 @@
 // extensions/features/ — the `calendar()` built-in (ADR 0048). One object is the working calendar value and
-// a Dataset plugin. Shading, the working-time snap and, later, `scheduling()` all read the same object.
+// a Dataset plugin. Shading, the working-time snap and `scheduling()` all read the same object.
 // It holds no install state, so one calendar serves many Datasets and works as a plain value.
 
 import type { DataPlugin } from '../../api/gantt.js';
@@ -10,6 +10,7 @@ import type {
   WorkingCalendar,
   WorkingTimeUnit,
 } from '../../api/schedule-facade.js';
+import type { CalendarSource } from '../../api/calendar-source.js';
 import type { StepSnap } from '../../api/time-facade.js';
 import { InvalidSnapIncrementError, UnsupportedWorkingTimeUnitError } from '../../model/index.js';
 import { workingTimeSnapOf } from './calendar-snap.js';
@@ -61,5 +62,8 @@ export function calendar(options: CalendarOptions): Calendar {
     return workingTimeSnapOf(rules, unit, increment);
   };
 
-  return Object.freeze({ ...rules, id: CALENDAR_ID, workingTimeSnap });
+  // Every Entry follows this calendar. A plugin that answers per Entry declares its own source.
+  const calendarSource: CalendarSource = { calendarOf: () => handle };
+  const handle: Calendar = Object.freeze({ ...rules, id: CALENDAR_ID, workingTimeSnap, calendarSource });
+  return handle;
 }

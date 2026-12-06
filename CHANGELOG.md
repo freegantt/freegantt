@@ -11,7 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Harness: on _Hierarchy and timeline_, turn on "Outline where a bar was" and drag a crew day. A dashed outline stays where the bar sat, in the same Lane.
 - The `start` and `end` of an `entrySpan` belong to your provider, not to the Entry. A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits. The band is its Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band. `start` and `end` belong to the provider, not to the Entry. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus. The new type `EntrySpan` is the resolved shape. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
-- `DuplicateDependencySourceError` (`'duplicate-dependency-source'`) when two plugins declare `dependencySource`.
+- A plugin can say which working calendar each Entry follows. Declare `calendarSource` with an object that implements `CalendarSource`, whose `calendarOf(entry)` answers a calendar or `undefined`. Every `data()` reads it as `ctx.calendarSource`. `calendar()` declares one that answers itself for every Entry.
+- `scheduling()` counts working time when the calendar states hours. A start in off time moves to the next work start, and an end moves back to the last work stop. A calendar with no hours counts as in 0.3.0.
+- `scheduling()` reads the installed calendar source. `ConflictingCalendarError` (`'conflicting-calendar'`) names the clash with the deprecated calendar options.
+- `DuplicateSourceError` (`'duplicate-source'`) when two plugins declare the same source key. It names the key and both plugin ids.
 - `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
 - A custom Dependency source can leave out `changedIn` and `successorsGainedIn`. A plugin then reacts to its `change` event after the edit, in a separate undo step.
 - Harness: the _Custom Dependency source_ page keeps Dependencies in the app's own array. A button adds one, the source fires its change, and `scheduling()` moves the successor.
@@ -45,6 +48,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `calendar().workingSpans(window, time)` answers the working time in a window. `calendar().offHours()` is a cover for `timeShading()` that shades the off time on workdays.
 - `calendar().workingTimeSnap({ unit?, increment? })` is a `StepSnap` that moves dates by whole days, hours or minutes of working time. It is opt-in: set it with `gantt.snap`. A start lands where work starts, an end lands where work stops, and a drop on off time lands at the next work start.
 - New types `Calendar`, `CalendarOptions`, `DayLength`, `DayOverride`, `WorkingHours`, `WorkingTimeSnapOptions` and `WorkingTimeUnit`. New constant `CALENDAR_ID`. New error `UnsupportedWorkingTimeUnitError`, for a working-time snap unit that is not day, hour or minute.
+- `scheduling()` counts working time when the installed calendar states `hours` or `dayOverrides`. `dayLength` chooses what one day means for a day lag, a moved Entry and `float`: `'workday'` (default, a part day counts as its share) or `{ hours: n }` (n working hours, as Primavera P6 counts). A calendar has a read-only `dayLength` when it states hours. A calendar with no hours schedules as in 0.3.0 under either value. See [Scheduling with hours](docs/13-dependencies-and-scheduling.md).
+- Harness: the scheduling page installs a `calendar()` with 08:00 to 17:00 hours and two holidays, and shades the off hours at the hour zoom. A successor now starts at 08:00 or later, never at midnight. ([#708](https://github.com/freegantt/freegantt/issues/708))
 - Harness: the generic page installs an office `calendar()` with lunch breaks and a half day on 24 December. Its Snap picker gains _Working days_ and _Working hours_, and the page shades the off hours at the hour zoom. The page still starts with the 0.3.0 snap. ([#708](https://github.com/freegantt/freegantt/issues/708))
 - The new `LaneRule.height` option, `'fitLabels'`, lets a Lane grow past `--fg-lane-height`. Without it, every Lane keeps the token height. New type `LaneHeight`. ([#709](https://github.com/freegantt/freegantt/issues/709))
 - The new `BarLabelSpec.wrap` option, `true`, lets an `'inside'` label in a Lane break onto up to `--fg-bar-label-max-lines` lines. The last line ends in an ellipsis. It defaults to `false`, and a Variant can set it. ([#709](https://github.com/freegantt/freegantt/issues/709))
@@ -75,6 +80,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Migrate: replace `workingCalendar({ workdays, holidays })` with `calendar({ workdays, holidays })`. The options and the answers are the same.
 - Pass the result to `scheduling({ calendar })` and `timeShading()` as before, or install it on the Dataset.
+
+**`scheduling({ calendar, calendars, calendarField })`.** They work as in 0.3.0 and go away in 0.4.
+
+- Migrate: install `calendar()` on the Dataset. `scheduling()` reads it.
+- For a calendar per Entry, install a plugin that declares `calendarSource`, and answer in `calendarOf(entry)`.
+- Pass any of these options while a calendar source is installed, and the Dataset throws `PluginSetupError`, with `ConflictingCalendarError` as its cause.
 
 ### Upgrading from 0.3.0
 
@@ -108,7 +119,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Who it reaches: code with a mapped type such as `Required<DatasetPluginContext>`, or a type that lists every key of it.
 - Fix: handle the new key, or ignore it.
 
-**`BuiltInThrownCode` has a new member: `'duplicate-dependency-source'`.**
+**`DatasetPluginContext` has a second new optional member: `calendarSource`.**
+
+- Who it reaches: code with a mapped type such as `Required<DatasetPluginContext>`, or a type that lists every key of it.
+- Fix: handle the new key, or ignore it.
+
+**`Calendar` has a new member: `calendarSource`.**
+
+- Who it reaches: code that builds an object typed as `Calendar` by hand, such as a test double.
+- Fix: add the member, or build the double from `calendar()`.
+
+**`BuiltInThrownCode` has a new member: `'conflicting-calendar'`.**
+
+- Who it reaches: code that switches on `error.code` and checks that every member has a case.
+- Fix: add a case for the new code, or let the default branch take it.
+
+**`BuiltInThrownCode` has a new member: `'duplicate-source'`.**
 
 - Who it reaches: code that switches on `error.code` and checks that every member has a case.
 - Fix: add a case for the new code, or let the default branch take it.
@@ -122,6 +148,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
 - Fix: add the key, or ignore it. A hand-written calendar needs no change.
+
+**`WorkingCalendar` has a second new optional member: `dayLength`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
+- Fix: add the key, or ignore it. A hand-written calendar needs no change.
+
+**`DataPluginOf` has a new optional member: `calendarSource`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof DataPluginOf`, that lists every member.
+- Fix: add the key, or ignore it. A plugin that does not declare one needs no change.
 
 **`SnapSetting` and `SnapUnit` have a new member: `StepSnap`.**
 

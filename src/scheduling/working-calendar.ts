@@ -79,6 +79,9 @@ export interface WorkingCalendar {
    *  crosses a window edge is not cut. Present only on a calendar that states working hours; omit it,
    *  and every reader treats each workday as working all 24 hours. */
   workingSpans?(window: TimeSpan, time: ZonedTime): readonly TimeSpan[];
+  /** What one day means to a reader that counts days in this calendar's working time. Present only on a
+   *  calendar that states working hours, beside `workingSpans`. `'workday'` is the default. */
+  readonly dayLength?: DayLength;
 }
 
 /** What `buildCalendar` makes: a `WorkingCalendar` and the off hours of its workdays. */
@@ -142,6 +145,13 @@ function checkDayLength(dayLength: DayLength | undefined, operation: string): vo
       `dayLength.hours is ${String(hours)}. Use a number above 0 and at most ${HOURS_PER_DAY}.`,
       operation,
     );
+}
+
+// A copy, so a caller who changes the option later does not change the calendar.
+function readDayLength(dayLength: DayLength | undefined): DayLength {
+  return dayLength === undefined || dayLength === 'workday'
+    ? 'workday'
+    : Object.freeze({ hours: dayLength.hours });
 }
 
 /**
@@ -228,7 +238,8 @@ export function buildCalendar(options: CalendarOptions, operation: string): Buil
       };
     },
   };
-  return Object.freeze(hours ? { ...calendar, workingSpans } : calendar);
+  const dayLength = readDayLength(options.dayLength);
+  return Object.freeze(hours ? { ...calendar, workingSpans, dayLength } : calendar);
 }
 
 /** @deprecated Since 0.3.1. Use `calendar()`: the same options, and it also installs as a plugin. Removed in 0.4.

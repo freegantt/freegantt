@@ -96,10 +96,12 @@ export type {
 } from './field.js';
 export type { BuiltInThrownCode, ThrownCode } from './errors.js';
 export type { InvalidInstantReason } from './errors.js';
+export type { SourceFlag } from './errors.js';
 export {
   FreeGanttError,
   UnsupportedUnitError,
   UnsupportedWorkingTimeUnitError,
+  ConflictingCalendarError,
   InvalidSnapIncrementError,
   InvalidDragEventError,
   InvalidDurationError,
@@ -140,7 +142,7 @@ export {
   DuplicatePluginIdError,
   PluginNotInstalledError,
   MissingPluginError,
-  DuplicateDependencySourceError,
+  DuplicateSourceError,
   PluginRequirementCycleError,
   RegistrationClosedError,
   PluginSetupError,

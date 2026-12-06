@@ -651,7 +651,7 @@ A source that leaves them out still works. `scheduling()` waits for the `change`
 ### `requiresDependencySource` and the order
 
 A reader of the source declares `requiresDependencySource: true`. `scheduling()` does so. Core sets the source up just before each such reader. The list order of the plugins does not matter. Core never refuses a list order.
-With no source in the list, the reader's Dataset throws `MissingPluginError`. Two plugins that declare `dependencySource` throw `DuplicateDependencySourceError`.
+With no source in the list, the reader's Dataset throws `MissingPluginError`. Two plugins that declare `dependencySource` throw `DuplicateSourceError`.
 
 ### `ctx.dependencySource`
 
@@ -1156,7 +1156,8 @@ that one `requires` graph.
 | --- | --- | --- | --- |
 | `DuplicatePluginIdError` | `'duplicate-plugin-id'` | Two plugins in one install share an `id` | `src/extensions/plugin-runtime.test.ts`, "a duplicate id throws DuplicatePluginIdError" |
 | `MissingPluginError` | `'missing-plugin'` | A plugin's `requires` names an `id` not present in the install list | `src/extensions/plugin-order.test.ts` |
-| `DuplicateDependencySourceError` | `'duplicate-dependency-source'` | Two plugins in one list declare `dependencySource` | `src/api/dependency-source.test.ts` |
+| `DuplicateSourceError` | `'duplicate-source'` | Two plugins in one list declare `dependencySource` or `calendarSource` | `src/api/dependency-source.test.ts` |
+| `ConflictingCalendarError` | `'conflicting-calendar'` | `scheduling()` got a calendar option while a plugin declares `calendarSource` | `src/extensions/features/scheduling.test.ts` |
 | `PluginRequirementCycleError` | `'plugin-requirement-cycle'` | Two or more plugins require each other in a cycle | `src/extensions/plugin-order.test.ts` |
 | `RegistrationClosedError` | `'registration-closed'` | A gated method is called after that plugin's half has returned | `src/view/plugin-ports.test.ts` |
 | `PluginSetupError` | `'plugin-setup-failed'` | A plugin's half throws, or a plugin with a `data` half reaches a `Gantt` | `src/api/define-plugin.test.ts`, "the message says where to install it" |

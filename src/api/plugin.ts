@@ -20,6 +20,7 @@ import type {
   PluginId,
 } from '../model/index.js';
 import type { DatasetPluginContextOf, PropsOf } from './dataset-plugin.js';
+import type { CalendarSource } from './calendar-source.js';
 import type { DependencySource } from './dependency-source.js';
 
 /** The two members every plugin declares, whichever halves it fills.
@@ -63,6 +64,7 @@ export interface ChromePluginOf<TViewContext = unknown> extends PluginIdentity {
   hierarchySource?: never;
   dependencySource?: never;
   requiresDependencySource?: never;
+  calendarSource?: never;
 }
 
 /** A plugin that owns state — Fields, the edit hook, a store — and may paint it too.
@@ -108,8 +110,13 @@ export interface DataPluginOf<TViewContext = unknown, TDataset = unknown> extend
   hierarchySource?: (next: HierarchySource<PropsOf<TDataset>>) => HierarchySource<PropsOf<TDataset>>;
   /** Makes this plugin supply the Dataset's Dependencies. Call: `{ id: 'acme.links', dependencySource:
    *  links }` — "its dependency source is `links`." Core hands it to every `data()` as
-   *  `ctx.dependencySource`. A second plugin that declares one throws `DuplicateDependencySourceError`. */
+   *  `ctx.dependencySource`. A second plugin that declares one throws `DuplicateSourceError`. */
   dependencySource?: DependencySource;
+  /** Makes this plugin say which working calendar each Entry follows. Call: `{ id: 'acme.calendars',
+   *  calendarSource: { calendarOf: (entry) => plantOrOffice(entry) } }` — "its calendar source answers
+   *  with the plant or the office calendar." Core hands it to every `data()` as `ctx.calendarSource`.
+   *  A second plugin that declares one throws `DuplicateSourceError`. `calendar()` declares one. */
+  calendarSource?: CalendarSource;
   /** This plugin reads Dependencies through `ctx.dependencySource`. Core sets up the Dependency source
    *  just before it, whatever the list order. With no source installed, the Dataset throws
    *  `MissingPluginError` naming `freegantt.entryDependencies`. */

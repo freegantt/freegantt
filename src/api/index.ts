@@ -292,6 +292,8 @@ export type {
 } from '../extensions/features/entry-dependencies.js';
 // The Dependency source port: the one door through which a plugin reads Dependencies.
 export type { DependencyChange, DependencyChangeHandler, DependencySource } from './dependency-source.js';
+// The Calendar source port: the one door through which a plugin reads the working calendar of an Entry.
+export type { CalendarSource } from './calendar-source.js';
 // `scheduling()`: the first-party plugin that keeps Dependencies true. It reads the installed Dependency source.
 // Without a source, `scheduling()` throws `MissingPluginError`.
 export { scheduling, SCHEDULING_ID } from '../extensions/features/scheduling.js';
@@ -343,10 +345,12 @@ export type { BuiltInThrownCode, ThrownCode } from '../model/index.js';
 // `InvalidInstantError.reason`'s closed set (#242) — exported so a consumer can branch on it by type,
 // not just read it off a caught error.
 export type { InvalidInstantReason } from '../model/index.js';
+export type { SourceFlag } from '../model/index.js';
 export {
   FreeGanttError,
   UnsupportedUnitError,
   UnsupportedWorkingTimeUnitError,
+  ConflictingCalendarError,
   InvalidSnapIncrementError,
   InvalidDragEventError,
   InvalidDurationError,
@@ -388,7 +392,7 @@ export {
   DuplicatePluginIdError,
   PluginNotInstalledError,
   MissingPluginError,
-  DuplicateDependencySourceError,
+  DuplicateSourceError,
   PluginRequirementCycleError,
   RegistrationClosedError,
   PluginSetupError,

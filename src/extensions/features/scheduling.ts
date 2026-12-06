@@ -17,7 +17,12 @@ import type {
   SuccessorMoves,
   WorkingCalendar,
 } from '../../api/schedule-facade.js';
-import { MissingPluginError, SchedulingNotInstalledError, entryId } from '../../model/index.js';
+import {
+  ConflictingCalendarError,
+  MissingPluginError,
+  SchedulingNotInstalledError,
+  entryId,
+} from '../../model/index.js';
 import type {
   Disposer,
   EditRequest,
@@ -30,6 +35,7 @@ import type {
   PluginStore,
   StoreRowWrite,
 } from '../../model/index.js';
+import type { CalendarSource } from '../../api/calendar-source.js';
 import { ENTRY_DEPENDENCIES_ID, edgesOf } from '../../api/dependency-source.js';
 import type { Dependency, DependencySource } from '../../api/dependency-source.js';
 import { CRITICAL_FIELD, FLOAT_FIELD, floatFields, floatWrites } from './scheduling-float.js';
@@ -60,14 +66,22 @@ export interface SchedulingOptions {
    * The working calendar of every Entry. Pass the object that `timeShading()` shades from, so the shading
    * and the schedule agree. A lag counts workdays and a moved Entry keeps its length in workdays.
    * Omit it and a day is 24 hours.
+   *
+   * @deprecated Since 0.3.1. Install `calendar()` on the Dataset instead, and `scheduling()` reads it. Removed in 0.4.
    */
   readonly calendar?: WorkingCalendar;
-  /** Named calendars, for Entries that follow a calendar other than `calendar`. */
+  /**
+   * Named calendars, for Entries that follow a calendar other than `calendar`.
+   *
+   * @deprecated Since 0.3.1. Install a plugin that declares `calendarSource` and answers per Entry. Removed in 0.4.
+   */
   readonly calendars?: Readonly<Record<string, WorkingCalendar>>;
   /**
    * The key of a consumer Field whose value names a calendar in `calendars`. An Entry with no value, or
    * a name `calendars` lacks, uses `calendar`, then 24-hour days.
    * A lag counts in the calendar of its successor, the default of Primavera P6.
+   *
+   * @deprecated Since 0.3.1. See `calendars`. Removed in 0.4.
    */
   readonly calendarField?: string;
 }
@@ -111,12 +125,35 @@ interface Installation {
   readonly dataset: Dataset;
   readonly store: PluginStore<EntryConstraint>;
   readonly dependencySource: DependencySource;
+  /** The installed calendar source, or `undefined`: the deprecated calendar options then count. */
+  readonly calendarSource: CalendarSource | undefined;
   /** The source's in-edit questions. Absent when the source omits one: the push then follows the edit. */
   readonly inEdit: Required<Pick<DependencySource, 'changedIn' | 'successorsGainedIn'>> | undefined;
 }
 
 function sameFindings(a: readonly ScheduleDiagnostic[], b: readonly ScheduleDiagnostic[]): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
+}
+
+function hasCalendarOption(options: SchedulingOptions): boolean {
+  return (
+    options.calendar !== undefined || options.calendars !== undefined || options.calendarField !== undefined
+  );
+}
+
+/** The calendar each Entry of one run follows, as a calendar source answers it. */
+function calendarsFromSource(
+  dataset: Dataset,
+  source: CalendarSource,
+  calendarNames: Iterable<readonly [EntryId, unknown]>,
+): ScheduleCalendar {
+  const ofEntry = new Map<EntryId, WorkingCalendar>();
+  for (const [id] of calendarNames) {
+    const entry = dataset.entries.get(id);
+    const own = entry && source.calendarOf(entry);
+    if (own) ofEntry.set(id, own);
+  }
+  return { time: dataset.time, ofEntry };
 }
 
 /**
@@ -164,11 +201,14 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
     return ids;
   }
 
-  /** The calendars one run counts days with, or `undefined` when the options name none. */
+  /** The calendars one run counts days with, or `undefined` when none applies. An installed calendar
+   *  source answers for each Entry. Without one, the deprecated options count as in 0.3.0. */
   function scheduleCalendar(
     dataset: Dataset,
     calendarNames: Iterable<readonly [EntryId, unknown]>,
   ): ScheduleCalendar | undefined {
+    const source = installed?.calendarSource;
+    if (source) return calendarsFromSource(dataset, source, calendarNames);
     const { calendar, calendars, calendarField } = options;
     if (!calendar && !calendars) return undefined;
     const ofEntry = new Map<EntryId, WorkingCalendar>();
@@ -637,6 +677,7 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
     ],
 
     data(ctx) {
+      if (ctx.calendarSource && hasCalendarOption(options)) throw new ConflictingCalendarError();
       const store = ctx.store.reserve<EntryConstraint>();
       const dependencySource = ctx.dependencySource;
       // Core refuses a plugin list with no source before any data() runs. This guards a hand-built context.
@@ -645,6 +686,7 @@ export function scheduling(options: SchedulingOptions = {}): Scheduling {
         dataset: ctx.dataset,
         store,
         dependencySource,
+        calendarSource: ctx.calendarSource,
         inEdit:
           dependencySource.changedIn && dependencySource.successorsGainedIn
             ? {

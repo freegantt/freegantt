@@ -5,11 +5,14 @@ declare global {
   interface Window {
     __dataset: import('freegantt').Dataset;
     __gantt: import('freegantt').Gantt;
-    __calendar: import('freegantt').WorkingCalendar;
+    __calendar: import('freegantt').Calendar;
   }
 }
 
 // The scheduling plugin in a real browser: a bar drag runs the engine, and one undo restores every task.
+// The page's calendar works 08:00-17:00, so a task that the engine places starts at 08:00, not at midnight.
+
+const WORK_START = 8 * 3_600_000;
 
 const startMs = (page: Page, id: string): Promise<number> =>
   page.evaluate((entryId) => Number(window.__dataset.entries.get(entryId)?.start), id);
@@ -85,7 +88,7 @@ test('dragging a task before its predecessor ends keeps it behind the predecesso
   await dragBarByDays(page, 'design', -2);
 
   await expect.poll(() => page.evaluate(() => window.__dataset.canUndo)).toBe(true);
-  expect(await startMs(page, 'design')).toBe(designBefore);
+  expect(await startMs(page, 'design')).toBe(designBefore + WORK_START);
 });
 
 test('a manually scheduled task stays put and the page reports the broken link', async ({ page }) => {
@@ -163,7 +166,7 @@ test('a start floor moves a task that has no Dependency, with its successors, an
 
   await setConstraint(page, 'plan', 'startNoEarlierThan', '2026-03-09');
 
-  await expect.poll(() => startMs(page, 'plan')).toBe(Date.UTC(2026, 2, 9));
+  await expect.poll(() => startMs(page, 'plan')).toBe(Date.UTC(2026, 2, 9) + WORK_START);
   expect((await startsOf(page))[1]).toBeGreaterThan(before[1]!);
   await expect(page.locator('#constraint-readout')).toHaveText(
     'Constraint: start no earlier than 2026-03-09',
@@ -178,7 +181,7 @@ test('a must-start-on date wins over a Dependency and the page names the broken 
   // Plan ends on March 5. Design starts there, so March 3 breaks the Dependency.
   await setConstraint(page, 'design', 'mustStartOn', '2026-03-03');
 
-  await expect.poll(() => startMs(page, 'design')).toBe(Date.UTC(2026, 2, 3));
+  await expect.poll(() => startMs(page, 'design')).toBe(Date.UTC(2026, 2, 3) + WORK_START);
   await expect(page.locator('#constraint-findings li')).toHaveText([
     'Design keeps "must start on" and breaks a Dependency',
   ]);

@@ -7,7 +7,8 @@ import { calculateFloat } from './float.js';
 import type { FloatRequest } from './float.js';
 import { day } from './golden/scenario.js';
 import type { ScheduleDependency, ScheduleDependencyType, ScheduleEntry } from './schedule-request.js';
-import { workingCalendar } from './working-calendar.js';
+import { buildCalendar, workingCalendar } from './working-calendar.js';
+import type { CalendarOptions, DayLength } from './working-calendar.js';
 
 const id = (name: string): EntryId => entryId(name);
 
@@ -203,5 +204,57 @@ describe('findDrivingPath', () => {
     const entries = Array.from({ length: length + 1 }, (_, index) => entryOf(`e${index}`, index, index + 1));
     const dependencies = Array.from({ length }, (_, index) => link(`e${index}`, `e${index + 1}`));
     expect(findDrivingPath({ entries, dependencies }, id(`e${length}`))).toHaveLength(length + 1);
+  });
+});
+
+describe('calculateFloat — working calendar with hours', () => {
+  const time = createZonedTime('UTC');
+  const monday = 20794;
+  const officeWith = (dayLength?: DayLength) => {
+    const options: CalendarOptions = {
+      workdays: [1, 2, 3, 4, 5],
+      hours: [
+        { from: '08:00', to: '12:00' },
+        { from: '13:00', to: '17:00' },
+      ],
+      dayOverrides: [
+        { date: '2026-12-11', hours: [{ from: '08:00', to: '12:00' }] },
+        { date: '2026-12-12', hours: [{ from: '08:00', to: '12:00' }] },
+      ],
+      ...(dayLength === undefined ? {} : { dayLength }),
+    };
+    return buildCalendar(options, 'calendar()');
+  };
+  // Thursday 08:00-17:00 feeds a Saturday 08:00-12:00 Entry. The first can slip over all of Friday only.
+  const at = (offset: number, hour: number) => day(monday + offset + hour / 24);
+  const entries: ScheduleEntry[] = [
+    { id: id('A'), start: at(3, 8), end: at(3, 17), hasChildren: false },
+    { id: id('B'), start: at(5, 8), end: at(5, 12), hasChildren: false },
+  ];
+  const dependencies = [link('A', 'B')];
+  const floatWith = (dayLength?: DayLength) =>
+    floatsOf({ entries, dependencies, calendar: { time, calendar: officeWith(dayLength) } })['A'];
+
+  it('float with hours counts a part day as its share', () => {
+    expect(floatWith('workday')).toBe(1);
+    expect(floatWith()).toBe(1);
+  });
+
+  it('float with hours divides working hours by the day length', () => {
+    expect(floatWith({ hours: 8 })).toBe(0.5);
+    expect(floatWith({ hours: 4 })).toBe(1);
+  });
+
+  it('ignores dayLength for a calendar without hours', () => {
+    const plain = (dayLength: DayLength) =>
+      buildCalendar({ workdays: [1, 2, 3, 4, 5], dayLength }, 'calendar()');
+    const floatOf = (dayLength: DayLength) =>
+      floatsOf({
+        entries: [entryOf('A', 0, 1), entryOf('B', 1, 5), entryOf('C', 1, 2), entryOf('D', 5, 6)],
+        dependencies: [link('A', 'B'), link('A', 'C'), link('B', 'D'), link('C', 'D')],
+        calendar: { time, calendar: plain(dayLength) },
+      });
+    expect(floatOf({ hours: 8 })).toEqual(floatOf('workday'));
+    expect(floatOf({ hours: 8 })).toEqual({ A: 0, B: 0, C: 1, D: 0 });
   });
 });

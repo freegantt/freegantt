@@ -47,7 +47,7 @@ export type BuiltInThrownCode =
   | 'entry-not-found'
   | 'reveal-target-not-found'
   | 'duplicate-entry-id'
-  | 'duplicate-dependency-source'
+  | 'duplicate-source'
   | 'parent-cycle'
   | 'inverted-span'
   | 'unknown-field'
@@ -90,6 +90,7 @@ export type BuiltInThrownCode =
   | 'scheduling-not-installed'
   | 'invalid-working-calendar'
   | 'unsupported-working-time-unit'
+  | 'conflicting-calendar'
   | 'invalid-drag-event'
   | 'invalid-duration';
 
@@ -1012,17 +1013,23 @@ export class MissingPluginError extends FreeGanttError {
   }
 }
 
-/** `code: 'duplicate-dependency-source'` — two plugins in one `plugins` list declare
- *  `dependencySource`. A Dataset takes one Dependency source. Thrown at construction, naming both. */
-export class DuplicateDependencySourceError extends FreeGanttError {
+/** The plugin keys that name a source: the one object a reader of a port asks. */
+export type SourceFlag = 'dependencySource' | 'calendarSource';
+
+/** `code: 'duplicate-source'` — two plugins in one `plugins` list declare the same source key
+ *  (`dependencySource` or `calendarSource`). A Dataset takes one of each. Thrown at construction,
+ *  naming the key and both plugins. */
+export class DuplicateSourceError extends FreeGanttError {
+  readonly flag: SourceFlag;
   readonly pluginIds: readonly [PluginId, PluginId];
 
-  constructor(pluginIds: readonly [PluginId, PluginId]) {
+  constructor(flag: SourceFlag, pluginIds: readonly [PluginId, PluginId]) {
     super(
-      'duplicate-dependency-source' satisfies BuiltInThrownCode,
-      `plugins: "${pluginIds[0]}" and "${pluginIds[1]}" both declare dependencySource, and one Dataset takes one. Install one of them.`,
+      'duplicate-source' satisfies BuiltInThrownCode,
+      `plugins: "${pluginIds[0]}" and "${pluginIds[1]}" both declare ${flag}, and one Dataset takes one. Install one of them.`,
     );
-    this.name = 'DuplicateDependencySourceError';
+    this.name = 'DuplicateSourceError';
+    this.flag = flag;
     this.pluginIds = pluginIds;
   }
 }
@@ -1197,6 +1204,18 @@ export class UnsupportedWorkingTimeUnitError extends FreeGanttError {
     this.name = 'UnsupportedWorkingTimeUnitError';
     this.unit = unit;
     this.operation = operation;
+  }
+}
+
+/** `code: 'conflicting-calendar'` — `scheduling()` got a calendar option while a plugin declares a
+ *  calendar source. Two calendars for one Entry would hide which one counts. */
+export class ConflictingCalendarError extends FreeGanttError {
+  constructor() {
+    super(
+      'conflicting-calendar' satisfies BuiltInThrownCode,
+      'scheduling(): the Dataset installs a calendar plugin, so remove the calendar, calendars and calendarField options.',
+    );
+    this.name = 'ConflictingCalendarError';
   }
 }
 

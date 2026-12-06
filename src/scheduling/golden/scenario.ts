@@ -10,7 +10,7 @@ import type {
   ScheduleRequest,
   SuccessorMoves,
 } from '../schedule-request.js';
-import { workingCalendar, type WorkingCalendarOptions } from '../working-calendar.js';
+import { buildCalendar, type CalendarOptions } from '../working-calendar.js';
 import type { BlockReason, ScheduleChange, ScheduleDiagnostic, ScheduleResult } from '../schedule-result.js';
 
 /** `[id, startDay, endDay]`, or `[id, startDay, endDay, 'parent']` for an Entry that has children. */
@@ -43,7 +43,7 @@ export type GoldenDiagnostic =
  */
 export interface GoldenCalendars {
   /** The named calendars. */
-  readonly named: Readonly<Record<string, WorkingCalendarOptions>>;
+  readonly named: Readonly<Record<string, CalendarOptions>>;
   /** The calendar of every Entry that `ofEntry` does not name. */
   readonly calendar?: string;
   /** Per Entry id, the name of its calendar. */
@@ -73,12 +73,16 @@ export interface GoldenScenario {
 }
 
 export function day(count: number): Instant {
-  return (count * MS.DAY) as Instant;
+  // A scenario states hours as fractions of a day. Rounding keeps an instant a whole millisecond.
+  return Math.round(count * MS.DAY) as Instant;
 }
 
 function toCalendar(calendars: GoldenCalendars): ScheduleCalendar {
   const built = new Map(
-    Object.entries(calendars.named).map(([name, options]) => [name, workingCalendar(options)]),
+    Object.entries(calendars.named).map(([name, options]) => [
+      name,
+      buildCalendar(options, 'golden scenario'),
+    ]),
   );
   const named = (name: string) => built.get(name);
   const calendar = calendars.calendar === undefined ? undefined : named(calendars.calendar);

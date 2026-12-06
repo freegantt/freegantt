@@ -262,6 +262,7 @@ where they do something beyond re-export.
 | `api/grid-column-helper.ts` | `createGridColumnHelper()` | The typed way to write a Grid column. `column(field, options)` returns the plain column object; what it adds is the type, so a column renderer reads `fieldValue` as the key's own value. |
 | `api/plugin-context.ts` | `PluginContextOf` | What a plugin's `view` half receives. Generic over the Gantt and Dataset types so `api/` has no import ring; `api/gantt.ts` binds the arguments once as `PluginContext`, which is the name a plugin author writes. |
 | `api/dataset-plugin.ts` | `DatasetPluginContextOf, mergeEntryEdits(), moveEntryTo()` | The public Dataset-plugin contract, plus the one legal merge of two extenders' writes. |
+| `api/calendar-source.ts` | `CalendarSource` | Leaf file for the Calendar source port: the one door through which a reader asks which working calendar an Entry follows. It imports only `model/` and the calendar type, so `scheduling()` and `calendar()` share it with no cycle. |
 | `api/dependency-source.ts` | `ENTRY_DEPENDENCIES_ID, Dependency, DependencyLag, DependencyType, edgesOf(), DependencySource, DependencyChange` | Leaf file for the Dependency types, the edge each type joins and the Dependency source port. It imports only `model/`, so plugins and `entryDependencies()` share it with no cycle. |
 | `api/command.ts` | `CommandOf, CommandContextOf, BuiltInCommandId` | The public command and keybinding contract, generic over `TGantt`. |
 | `api/attempt-mutation.ts` | `attemptMutation()` | Runs a mutating body and returns `false` when `beforeChange` refuses, instead of throwing. |
@@ -303,7 +304,9 @@ where they do something beyond re-export.
 | file | exports | what it is for |
 | --- | --- | --- |
 | `scheduling/apply-lag.ts` | `applyLag()` | Turns a lag into a distance in time. Every sub-day lag goes through it; `day-counting.ts` wraps it for workdays. |
+| `scheduling/day-counting-types.ts` | `DayCounting, Span` | The shapes every way of counting days shares. `day-counting.ts` picks one, and each counting names the shape here, so no import cycle forms. |
 | `scheduling/day-counting.ts` | `dayCountingFor(), DayCounting, ScheduleCalendar, Span` | Counts days for one Entry: in workdays with a working calendar, in 24-hour days without one. A lag lands through it and a moved Entry keeps its length through it. |
+| `scheduling/working-time-counting.ts` | `workingTimeCounting(), WorkingTimeScale` | Counts days for one Entry whose calendar states working hours. A lag, a moved span and a day count become sums of places on the working-time line, so the engine and the working-time snap agree. A start in off time moves to the next work start. An end moves back to the last work stop. |
 | `scheduling/dependency-order.ts` | `orderByDependency(), OrderStep` | Orders Entries so each predecessor comes first, and finds loops. It uses no recursion. |
 | `scheduling/find-driving-path.ts` | `findDrivingPath()` | The chain of predecessors that holds one Entry in place. It uses no recursion. |
 | `scheduling/float-graph.ts` | `buildFloatGraph(), FloatRequest, FloatGraph, FloatNode, FloatEdge, drivenField(), anchorField()` | The dated leaf Entries and readable Dependencies that the float analysis and the driving path both read. It marks loop members. |
@@ -316,6 +319,7 @@ where they do something beyond re-export.
 | `scheduling/golden/follow.golden.ts` | `followScenarios` | Hand-worked answers for how a successor follows: earlier or only later, and the start floor. |
 | `scheduling/golden/index.ts` | `goldenScenarios` | Joins the scenario lists into one list for the engine tests. |
 | `scheduling/golden/scenario.ts` | `GoldenScenario, GoldenEntry, GoldenDependency, GoldenChange, GoldenDiagnostic, day(), toRequest(), toExpectedResult()` | The scenario shape, in whole days. It converts a scenario to a request and to the expected result. |
+| `scheduling/golden/working-hours.golden.ts` | `workingHoursScenarios` | Hand-worked answers for a calendar with hours, under both day lengths: a day lag, a moved Entry and a part day. |
 | `scheduling/index.ts` | barrel | Re-exports the engine, the policy, the request and result types, and the working calendar. |
 | `scheduling/propagate.ts` | `moveSuccessor(), movableFields(), FIELDS, Node, Edge, Run` | Moves one Entry to satisfy the dependencies that reach it. It uses no recursion. |
 | `scheduling/schedule-entry.ts` | `ScheduleEntry, ScheduleField` | The slice of an Entry that the engine reads. |

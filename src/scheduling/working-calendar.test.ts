@@ -308,3 +308,28 @@ describe('buildCalendar() with hours', () => {
     );
   });
 });
+
+describe('buildCalendar() dayLength', () => {
+  const hours = [{ from: '08:00', to: '17:00' }];
+
+  it('states the day length on a calendar with hours, defaulting to a workday', () => {
+    expect(buildCalendar({ workdays: WEEKDAYS, hours }, 'calendar()').dayLength).toBe('workday');
+    expect(
+      buildCalendar({ workdays: WEEKDAYS, hours, dayLength: { hours: 6 } }, 'calendar()').dayLength,
+    ).toEqual({
+      hours: 6,
+    });
+  });
+
+  it('has no dayLength on a calendar without hours', () => {
+    const plain = buildCalendar({ workdays: WEEKDAYS, dayLength: { hours: 6 } }, 'calendar()');
+    expect('dayLength' in plain).toBe(false);
+  });
+
+  it('keeps the day length it was given even if the caller changes the option later', () => {
+    const dayLength = { hours: 6 };
+    const built = buildCalendar({ workdays: WEEKDAYS, hours, dayLength }, 'calendar()');
+    dayLength.hours = 2;
+    expect(built.dayLength).toEqual({ hours: 6 });
+  });
+});
