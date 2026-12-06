@@ -90,6 +90,7 @@ export type BuiltInThrownCode =
   | 'scheduling-not-installed'
   | 'invalid-working-calendar'
   | 'unsupported-working-time-unit'
+  | 'conflicting-calendar'
   | 'invalid-drag-event'
   | 'invalid-duration';
 
@@ -1203,6 +1204,18 @@ export class UnsupportedWorkingTimeUnitError extends FreeGanttError {
     this.name = 'UnsupportedWorkingTimeUnitError';
     this.unit = unit;
     this.operation = operation;
+  }
+}
+
+/** `code: 'conflicting-calendar'` — `scheduling()` got a calendar option while a plugin declares a
+ *  calendar source. Two calendars for one Entry would hide which one counts. */
+export class ConflictingCalendarError extends FreeGanttError {
+  constructor() {
+    super(
+      'conflicting-calendar' satisfies BuiltInThrownCode,
+      'scheduling(): the Dataset installs a calendar plugin, so remove the calendar, calendars and calendarField options.',
+    );
+    this.name = 'ConflictingCalendarError';
   }
 }
 

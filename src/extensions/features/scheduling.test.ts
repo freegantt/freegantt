@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { PluginContext } from '../../api/gantt.js';
 import { Dataset } from '../../api/dataset.js';
-import { SchedulingNotInstalledError, entryId } from '../../model/index.js';
+import {
+  ConflictingCalendarError,
+  PluginSetupError,
+  SchedulingNotInstalledError,
+  entryId,
+} from '../../model/index.js';
+import type { Entry } from '../../model/index.js';
 import type { Duration, Instant } from '../../model/index.js';
 import { entryDependencies } from './entry-dependencies.js';
 import type { DependencyInput, DependencyType } from './entry-dependencies.js';
 import { SCHEDULING_ID, scheduling } from './scheduling.js';
 import type { SchedulingOptions } from './scheduling.js';
 import { workingCalendar } from '../../api/schedule-facade.js';
+import { calendar } from './calendar.js';
 
 /** Midnight UTC of January 1 plus `offset` days. */
 const day = (offset: number): number => Date.UTC(2026, 0, 1 + offset);
@@ -372,5 +379,91 @@ describe('scheduling({ calendar }) counts workdays', () => {
     expect(startOf(twoTasks(options, 'shop'), 'b')).toBe(day(9));
     expect(startOf(twoTasks(options, 'unknown'), 'b')).toBe(day(11));
     expect(startOf(twoTasks(options), 'b')).toBe(day(11));
+  });
+});
+
+describe('scheduling() reads the calendar plugin', () => {
+  const weekdays = [1, 2, 3, 4, 5] as const;
+
+  /** The same two tasks as above. Task b follows task a by one day, and a moves to Friday January 9. */
+  function twoTasks(plugins: readonly object[], bCalendar?: string) {
+    const dependencies = entryDependencies();
+    const dataset = new Dataset<ScheduleProps>({
+      entries: [
+        { id: 'a', name: 'a', start: day(0), end: day(1) },
+        { id: 'b', name: 'b', start: day(1), end: day(2), ...(bCalendar ? { calendar: bCalendar } : {}) },
+      ],
+      fields: [{ key: 'calendar', type: 'text' }],
+      timeZone: 'UTC',
+      plugins: [dependencies, ...(plugins as never[])],
+    });
+    dependencies.replaceAll([{ id: 'd1', fromId: 'a', toId: 'b', type: 'FS', lag: days(1) }]);
+    dataset.entries.update('a', { start: day(7), end: day(8) });
+    return dataset;
+  }
+
+  it('counts a day-only calendar exactly as scheduling({ calendar }) did', () => {
+    const installed = twoTasks([scheduling(), calendar({ workdays: weekdays })]);
+    const option = twoTasks([scheduling({ calendar: workingCalendar({ workdays: weekdays }) })]);
+
+    for (const id of ['a', 'b']) {
+      expect(installed.entries.get(id)?.start).toBe(option.entries.get(id)?.start);
+      expect(installed.entries.get(id)?.end).toBe(option.entries.get(id)?.end);
+    }
+    expect(installed.entries.get('b')?.start).toBe(day(11));
+  });
+
+  it('asks the calendar source for each Entry, so a lag counts in the calendar of its successor', () => {
+    const office = calendar({ workdays: weekdays });
+    const shop = calendar({ workdays: [1, 2, 3, 4, 5, 6] });
+    const calendarByField = {
+      id: 'acme.calendarByField',
+      calendarSource: {
+        calendarOf: (entry: Entry) => (entry.read('calendar') === 'shop' ? shop : office),
+      },
+    };
+
+    const inShop = twoTasks([scheduling(), calendarByField], 'shop');
+    const inOffice = twoTasks([scheduling(), calendarByField]);
+
+    expect(inShop.entries.get('b')?.start).toBe(day(9));
+    expect(inOffice.entries.get('b')?.start).toBe(day(11));
+  });
+
+  it('counts 24-hour days for an Entry whose source answers no calendar', () => {
+    const none = { id: 'acme.none', calendarSource: { calendarOf: () => undefined } };
+
+    expect(twoTasks([scheduling(), none]).entries.get('b')?.start).toBe(day(9));
+  });
+
+  it('refuses a calendar option beside an installed calendar', () => {
+    const office = calendar({ workdays: weekdays });
+    const clashing: SchedulingOptions[] = [
+      { calendar: workingCalendar({ workdays: weekdays }) },
+      { calendars: { office: workingCalendar({ workdays: weekdays }) } },
+      { calendarField: 'calendar' },
+    ];
+
+    for (const options of clashing) {
+      let error: unknown;
+      try {
+        twoTasks([scheduling(options), office]);
+      } catch (thrown) {
+        error = thrown;
+      }
+      expect(error).toBeInstanceOf(PluginSetupError);
+      expect((error as PluginSetupError).cause).toBeInstanceOf(ConflictingCalendarError);
+    }
+  });
+
+  it('still counts per Entry from calendars and calendarField when no calendar plugin is installed', () => {
+    const calendars = {
+      office: workingCalendar({ workdays: weekdays }),
+      shop: workingCalendar({ workdays: [1, 2, 3, 4, 5, 6] }),
+    };
+    const options = { calendars, calendarField: 'calendar' };
+
+    expect(twoTasks([scheduling(options)], 'shop').entries.get('b')?.start).toBe(day(9));
+    expect(twoTasks([scheduling(options)], 'office').entries.get('b')?.start).toBe(day(11));
   });
 });

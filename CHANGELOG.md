@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - The `start` and `end` of an `entrySpan` belong to your provider, not to the Entry. A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits. The band is its Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band. `start` and `end` belong to the provider, not to the Entry. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus. The new type `EntrySpan` is the resolved shape. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
 - A plugin can say which working calendar each Entry follows. Declare `calendarSource` with an object that implements `CalendarSource`, whose `calendarOf(entry)` answers a calendar or `undefined`. Every `data()` reads it as `ctx.calendarSource`. `calendar()` declares one that answers itself for every Entry.
+- `scheduling()` reads the installed calendar source. `ConflictingCalendarError` (`'conflicting-calendar'`) names the clash with the deprecated calendar options.
 - `DuplicateSourceError` (`'duplicate-source'`) when two plugins declare the same source key. It names the key and both plugin ids.
 - `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
 - A custom Dependency source can leave out `changedIn` and `successorsGainedIn`. A plugin then reacts to its `change` event after the edit, in a separate undo step.
@@ -77,6 +78,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Migrate: replace `workingCalendar({ workdays, holidays })` with `calendar({ workdays, holidays })`. The options and the answers are the same.
 - Pass the result to `scheduling({ calendar })` and `timeShading()` as before, or install it on the Dataset.
 
+**`scheduling({ calendar, calendars, calendarField })`.** They work as in 0.3.0 and go away in 0.4.
+
+- Migrate: install `calendar()` on the Dataset. `scheduling()` reads it.
+- For a calendar per Entry, install a plugin that declares `calendarSource`, and answer in `calendarOf(entry)`.
+- Pass any of these options while a calendar source is installed, and the Dataset throws `PluginSetupError`, with `ConflictingCalendarError` as its cause.
+
 ### Upgrading from 0.3.0
 
 #### Medium impact
@@ -118,6 +125,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: code that builds an object typed as `Calendar` by hand, such as a test double.
 - Fix: add the member, or build the double from `calendar()`.
+
+**`BuiltInThrownCode` has a new member: `'conflicting-calendar'`.**
+
+- Who it reaches: code that switches on `error.code` and checks that every member has a case.
+- Fix: add a case for the new code, or let the default branch take it.
 
 **`BuiltInThrownCode` has a new member: `'duplicate-source'`.**
 

@@ -1157,6 +1157,7 @@ that one `requires` graph.
 | `DuplicatePluginIdError` | `'duplicate-plugin-id'` | Two plugins in one install share an `id` | `src/extensions/plugin-runtime.test.ts`, "a duplicate id throws DuplicatePluginIdError" |
 | `MissingPluginError` | `'missing-plugin'` | A plugin's `requires` names an `id` not present in the install list | `src/extensions/plugin-order.test.ts` |
 | `DuplicateSourceError` | `'duplicate-source'` | Two plugins in one list declare `dependencySource` or `calendarSource` | `src/api/dependency-source.test.ts` |
+| `ConflictingCalendarError` | `'conflicting-calendar'` | `scheduling()` got a calendar option while a plugin declares `calendarSource` | `src/extensions/features/scheduling.test.ts` |
 | `PluginRequirementCycleError` | `'plugin-requirement-cycle'` | Two or more plugins require each other in a cycle | `src/extensions/plugin-order.test.ts` |
 | `RegistrationClosedError` | `'registration-closed'` | A gated method is called after that plugin's half has returned | `src/view/plugin-ports.test.ts` |
 | `PluginSetupError` | `'plugin-setup-failed'` | A plugin's half throws, or a plugin with a `data` half reaches a `Gantt` | `src/api/define-plugin.test.ts`, "the message says where to install it" |

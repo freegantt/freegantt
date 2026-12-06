@@ -350,6 +350,7 @@ export {
   FreeGanttError,
   UnsupportedUnitError,
   UnsupportedWorkingTimeUnitError,
+  ConflictingCalendarError,
   InvalidSnapIncrementError,
   InvalidDragEventError,
   InvalidDurationError,
