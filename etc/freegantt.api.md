@@ -740,8 +740,9 @@ export type DecorationInput = {
     class?: string;
     text?: string;
 }
-/** A box between two Instants in the band where one Entry's Bar sits: its Lane, or the centred bar
-*  band in a Row with no Lanes. `start` and `end` belong to the provider, not to the Entry. */
+/** `start` and `end` belong to the provider, not to the Entry. A box between those Instants in the band
+*  where the Entry's Bar sits: its Lane, or the centred bar band in a Row with no Lanes. Return one
+*  decoration for each Entry. The runner paints one box in every Row that lists it. */
 | {
     kind: 'entrySpan';
     entryId: EntryId;
