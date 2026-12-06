@@ -1,34 +1,9 @@
 ---
 status: accepted — ruled 2026-12-05 by the owner. Follows [ADR 0002](0002-scheduling-is-a-plugin-not-a-core-layer.md).
-decided: Scheduling reads Dependencies through a `DependencySource` port. A plugin declares `dependencySource: true`, and core gives that source to `scheduling()`. `entryDependencies()` declares it.
+decided: Scheduling reads Dependencies through a `DependencySource` port. A plugin declares `dependencySource: true`, core hands that one source to every plugin as `ctx.dependencySource`, and `entryDependencies()` declares it.
 open: none.
 ---
 
 # Scheduling reads dependencies through a port
 
-## Decision
-
-```ts
-interface DependencySource extends DataPlugin {
-  all(): readonly Dependency[];
-  predecessorsOf(entry: EntryId | string): readonly Dependency[];
-  on(name: 'change', handler: () => void): Disposer; // once for each edit
-  connectorIdOf(dependency: Dependency): string;
-}
-
-interface DataPluginContext {
-  readonly dependencySource: DependencySource | undefined;
-}
-```
-
-- A plugin declares `dependencySource: true` on its definition, like `hierarchySource`.
-- A source is a Dataset plugin with a store.
-- Two declared sources refuse when the Dataset starts.
-- `scheduling()` with no declared source refuses. Core adds no source by itself.
-- A source installs before `scheduling()`. Core checks the order.
-- Existing apps keep working. `EntryDependencies` gets the `'change'` event.
-
-## Options rejected
-
-- **A plugin layer between them.** It adds a layer for one contract.
-- **An option, `scheduling({ dependencies })`.** The app must name the source twice.
+`DependencySource` is a plain interface in a leaf file (`all()`, `successorsGainedIn(rows)` for the in-edit answer, `connectorIdOf(dependency): string`, and a `'change'` event), so `scheduling()` reads Dependencies only through it and never through another plugin's store rows; a plugin declares `dependencySource: true` on its definition, core sorts a declared source before every other plugin and never refuses a list order, two sources throw, and `scheduling()` with no source keeps today's `MissingPluginError`. Existing apps change nothing: `[scheduling(), entryDependencies()]` still installs, an added Dependency still moves its successors in the same undo step, and every scheduling test passes unedited. Ids stay plain strings, because no connector id type exists and a brand here would ask every connector provider to change. Rejected: scheduling reading the Dependency store directly (two plugins share one storage format), a value passed to `scheduling({ dependencies })` beside the plugin (the app names one source twice), and refusing a source listed after `scheduling()` (it breaks 0.3.0 apps).

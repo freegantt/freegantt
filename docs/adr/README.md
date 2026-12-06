@@ -54,14 +54,14 @@ frontmatter.
 | [0040](0040-a-plugin-states-a-connectors-two-ends-and-core-routes-it.md) | A plugin states a connector's two ends, and core routes it | accepted | A plugin registers `ConnectorInput` values with `ctx.view.registerConnector`, each naming two `{ entryId, edge }` ends; `layout/` routes, culls and clips them |
 | [0041](0041-core-owns-the-connect-gesture-and-a-plugin-owns-its-meaning.md) | Core owns the connect gesture, and a plugin owns its meaning | accepted | A core `Connect` controller, a `'connect'` capability and `beforeConnect` / `connect` events; a plugin registers `ctx.view.onConnect` and maps two ends to its own record |
 | [0042](0042-an-extension-overrides-a-proposed-field-only-when-it-says-so.md) | An extension overrides a proposed field only when it says so | accepted | The extension hook may replace a Field the user proposed on the same Entry only when its result marks the override; an unmarked overwrite still throws in dev mode (amends I4) |
-| [0043](0043-a-lane-is-a-band-inside-a-row.md) | A Lane is a band inside a Row | accepted | A consumer states Lane count and Lane of a Bar. Lane geometry is tokens only |
+| [0043](0043-a-lane-is-a-band-inside-a-row.md) | A Lane is a band inside a Row | amended by 0049 | A consumer states Lane count and Lane of a Bar. Lane geometry is tokens only |
 | [0044](0044-row-height-is-a-resolver.md) | Row height is a resolver | accepted | `gantt.rowHeight` takes a number or a function with a `RowHeightContext` that carries `laneCount`, `laneHeight` and `defaultHeight` |
 | [0045](0045-a-header-tick-can-be-drawn-by-the-consumer.md) | A header tick can be drawn by the consumer | accepted | `headerTickRenderer` with content and flags, and a per-band `heightPx` |
 | [0046](0046-a-row-detail-is-content-the-library-places-under-a-row.md) | A Row detail is content the library places under a Row | accepted | `ctx.view.presentRowDetail(rowId, content)`: the library measures, reserves and places the content; it is not a Row and not an Entry |
-| [0047](0047-snap-steps-by-a-unit.md) | Snap steps by a unit | accepted | `snap` takes one step with a unit: day, hour or minute; a working-time snap is opt-in |
-| [0048](0048-the-working-calendar-is-a-plugin.md) | The working calendar is a plugin | accepted | `calendar()` holds workdays, hours, holidays and dated hours; scheduling counts working hours |
-| [0049](0049-the-browser-measures-lane-height.md) | The browser measures lane height | accepted | Lane height = max(`--fg-lane-height`, measured label + padding); a label wraps to 2 lines |
-| [0050](0050-scheduling-reads-dependencies-through-a-port.md) | Scheduling reads dependencies through a port | accepted | A plugin declares `dependencySource: true`; core gives the one source to `scheduling()` |
+| [0047](0047-a-snap-may-count-its-own-steps.md) | A snap may count its own steps | accepted | `snap` gains `StepSnap`; `calendar().workingTimeSnap()` is opt-in; a drag keeps the snap it started with |
+| [0048](0048-the-working-calendar-is-a-plugin.md) | The working calendar is a plugin | accepted | `calendar({ workdays, holidays?, hours?, dayOverrides?, dayLength? })` is one plugin; hours are opt-in; `workingCalendar()` is deprecated |
+| [0049](0049-a-lane-height-fits-its-labels.md) | A Lane's height fits its labels | accepted | `lanes.height: 'fitLabels'` grows a Lane to its painted wrapped label; row jumps accepted (#719) |
+| [0050](0050-scheduling-reads-dependencies-through-a-port.md) | Scheduling reads dependencies through a port | accepted | `scheduling()` reads a `DependencySource`; a declared source sorts first; existing apps change nothing |
 
 ## The gap at 0014
 
