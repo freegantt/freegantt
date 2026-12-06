@@ -24,7 +24,6 @@ import type {
 } from '../../model/index.js';
 import { ENTRY_DEPENDENCIES_ID, edgesOf } from '../../api/dependency-source.js';
 import type {
-  BarEdge,
   Dependency,
   DependencyChangeHandler,
   DependencyLag,
@@ -97,6 +96,8 @@ interface PredecessorRow {
 interface DependencyRow {
   readonly predecessors: readonly PredecessorRow[];
 }
+
+type BarEdge = 'start' | 'end';
 
 /** Which type joins these two edges? The inverse of `edgesOf`. */
 function typeOfEdges(from: BarEdge, to: BarEdge): DependencyType {

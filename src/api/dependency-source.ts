@@ -25,10 +25,8 @@ export interface Dependency {
   readonly lag: DependencyLag;
 }
 
-export type BarEdge = 'start' | 'end';
-
 /** Each type joins one edge of the predecessor to one edge of the successor. */
-export function edgesOf(type: DependencyType): readonly [from: BarEdge, to: BarEdge] {
+export function edgesOf(type: DependencyType): readonly [from: 'start' | 'end', to: 'start' | 'end'] {
   switch (type) {
     case 'FS':
       return ['end', 'start'];
