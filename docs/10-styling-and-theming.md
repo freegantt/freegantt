@@ -114,6 +114,8 @@ not a consumer's to set" below for the four channels.
 | `--fg-today-highlight-bg` | `oklch(0.55 0.13 245 / 0.07)` | `oklch(0.72 0.13 245 / 0.08)` | `.fg-today-highlight` — the tint of the finest tick that holds today. Shows only when `todayHighlight` is on. Over the bars, use a translucent colour |
 | `--fg-today-highlight-border` | `none` | — | `.fg-today-highlight` `border` shorthand, for example `1px solid #C93820` |
 | `--fg-today-highlight-min-width` | `0px` | — | `.fg-today-highlight` `min-width`. It keeps a narrow tick visible. The band grows to the right |
+| `--fg-cursor-line-color` | `var(--fg-date-line-color)` | — | `.fg-cursor-line` stroke and `.fg-cursor-line-label` fill. Unset, the Cursor line follows `--fg-date-line-color` |
+| `--fg-cursor-line-label-color` | `var(--fg-date-line-label-color)` | — | `.fg-cursor-line-label` text. Unset, it follows `--fg-date-line-label-color` |
 | `--fg-today-line-color` | `var(--fg-date-line-color)` | — | `.fg-date-line[data-flag='today']` stroke colour. Unset, the Today line follows `--fg-date-line-color` |
 | `--fg-today-line-width` | `1px` | — | `.fg-date-line[data-flag='today']` stroke width. The line stays centred on its instant |
 | `--fg-today-line-opacity` | `1` | — | `.fg-date-line[data-flag='today']` opacity |
