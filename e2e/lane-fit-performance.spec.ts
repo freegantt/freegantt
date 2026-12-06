@@ -40,9 +40,10 @@ const SCROLL_FRAME_P95_LIMIT_MS = { chromium: 67, firefox: 67, webkit: 170 } as 
 const ZOOM_FRAME_P95_LIMIT_MS = { chromium: 190, firefox: 330, webkit: 450 } as const;
 // First paint, three runs per engine on the dev machine. The fit adds no measurable cost.
 // - Chromium: about 350 ms with the fit on and off. 584 ms on CI.
-// - Firefox: 564 to 576 ms with the fit on, 552 to 780 ms off.
+// - Firefox: 564 to 576 ms with the fit on, 552 to 780 ms off. 886 to 1165 ms on CI, so the limit
+//   carries CI headroom.
 // - WebKit: 677 to 956 ms with the fit on, 658 to 1932 ms off. 1238 to 1307 ms on CI.
-const FIRST_PAINT_LIMIT_MS = { chromium: 1050, firefox: 1050, webkit: 2000 } as const;
+const FIRST_PAINT_LIMIT_MS = { chromium: 1050, firefox: 1500, webkit: 2000 } as const;
 
 function p95(samples: readonly number[]): number {
   const sorted = [...samples].sort((a, b) => a - b);
