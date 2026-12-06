@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
+- `DuplicateDependencySourceError` (`'duplicate-dependency-source'`) when two plugins declare `dependencySource`.
 - The new `allowDragOut` Gantt option and the `entryDragOut` event hand a bar to your own list. A bar move released outside the Gantt writes nothing, and `entryDragOut` fires with the Entry, every Entry the drag carried, the release point and the Entry's `duration`. ([#706](https://github.com/freegantt/freegantt/issues/706))
 - `allowDragOut` is `false` by default and changes live. A bar held outside the Gantt parks at home and stops the row edge scroll.
 - Harness: on _Planner_, drag a bar onto the Unscheduled list below the chart to take its Entry out of the schedule.
@@ -46,6 +48,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - That listener covers a vertical scroll only. The library no longer signals a content height change through this event.
 
 #### Low impact
+
+**`DatasetPluginContext` has a new optional member: `dependencySource`.**
+
+- Who it reaches: code with a mapped type such as `Required<DatasetPluginContext>`, or a type that lists every key of it.
+- Fix: handle the new key, or ignore it.
+
+**`BuiltInThrownCode` has a new member: `'duplicate-dependency-source'`.**
+
+- Who it reaches: code that switches on `error.code` and checks that every member has a case.
+- Fix: add a case for the new code, or let the default branch take it.
 
 **`GanttEventMap` has a new key: `entryDragOut`.**
 

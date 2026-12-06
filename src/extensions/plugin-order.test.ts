@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSetupOrder } from './plugin-order.js';
+import type { OrderedPlugin } from './plugin-order.js';
 import { MissingPluginError, PluginRequirementCycleError } from '../model/index.js';
 import type { PluginId } from '../model/index.js';
 
@@ -7,12 +8,13 @@ import type { PluginId } from '../model/index.js';
  *  halves, so this sort never names a half). */
 function plugin(
   id: PluginId,
-  options: { requires?: readonly PluginId[] } = {},
-): {
-  id: PluginId;
-  requires?: readonly PluginId[];
-} {
-  return { id, ...(options.requires ? { requires: options.requires } : {}) };
+  options: {
+    requires?: readonly PluginId[];
+    dependencySource?: true;
+    requiresDependencySource?: true;
+  } = {},
+): OrderedPlugin {
+  return { id, ...options };
 }
 
 describe('resolveSetupOrder (D-S5-31)', () => {
@@ -55,5 +57,39 @@ describe('resolveSetupOrder (D-S5-31)', () => {
     }
     expect(error).toBeInstanceOf(PluginRequirementCycleError);
     expect((error as PluginRequirementCycleError).pluginIds).toEqual(['a', 'b', 'a']);
+  });
+
+  describe('a declared dependency source', () => {
+    const source = plugin('source', { dependencySource: true });
+
+    it('sets up just before each plugin that requires one, whatever the list order', () => {
+      const reader = plugin('reader', { requiresDependencySource: true });
+      const other = plugin('other');
+      expect(resolveSetupOrder([other, reader, source]).map((p) => p.id)).toEqual([
+        'other',
+        'source',
+        'reader',
+      ]);
+      expect(resolveSetupOrder([reader, source, other]).map((p) => p.id)).toEqual([
+        'source',
+        'reader',
+        'other',
+      ]);
+    });
+
+    it('keeps list order when no plugin requires a source', () => {
+      expect(resolveSetupOrder([plugin('b'), source, plugin('a')]).map((p) => p.id)).toEqual([
+        'b',
+        'source',
+        'a',
+      ]);
+    });
+
+    it("sets up a source's own requires before the source", () => {
+      const base = plugin('base');
+      const needy = plugin('source', { dependencySource: true, requires: ['base'] });
+      const reader = plugin('reader', { requiresDependencySource: true });
+      expect(resolveSetupOrder([reader, needy, base]).map((p) => p.id)).toEqual(['base', 'source', 'reader']);
+    });
   });
 });

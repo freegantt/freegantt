@@ -259,7 +259,7 @@ where they do something beyond re-export.
 | `api/grid-column-helper.ts` | `createGridColumnHelper()` | The typed way to write a Grid column. `column(field, options)` returns the plain column object; what it adds is the type, so a column renderer reads `fieldValue` as the key's own value. |
 | `api/plugin-context.ts` | `PluginContextOf` | What a plugin's `view` half receives. Generic over the Gantt and Dataset types so `api/` has no import ring; `api/gantt.ts` binds the arguments once as `PluginContext`, which is the name a plugin author writes. |
 | `api/dataset-plugin.ts` | `DatasetPluginContextOf, mergeEntryEdits(), moveEntryTo()` | The public Dataset-plugin contract, plus the one legal merge of two extenders' writes. |
-| `api/dependency-source.ts` | `ENTRY_DEPENDENCIES_ID, Dependency, DependencyLag, DependencyType, BarEdge, edgesOf()` | Leaf file for the Dependency types and the edge each type joins. It imports only `model/`, so plugins and `entryDependencies()` share it with no cycle. |
+| `api/dependency-source.ts` | `ENTRY_DEPENDENCIES_ID, Dependency, DependencyLag, DependencyType, BarEdge, edgesOf(), DependencySource, DependencyChange` | Leaf file for the Dependency types, the edge each type joins and the Dependency source port. It imports only `model/`, so plugins and `entryDependencies()` share it with no cycle. |
 | `api/command.ts` | `CommandOf, CommandContextOf, BuiltInCommandId` | The public command and keybinding contract, generic over `TGantt`. |
 | `api/attempt-mutation.ts` | `attemptMutation()` | Runs a mutating body and returns `false` when `beforeChange` refuses, instead of throwing. |
 | `api/watch-all-errors.ts` | `watchAllErrors()` | One handler over the Dataset `error` feed and the Gantt's, de-duplicated. |

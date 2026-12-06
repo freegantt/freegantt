@@ -289,6 +289,8 @@ export type {
   EntryDependencies,
   EntryDependenciesOptions,
 } from '../extensions/features/entry-dependencies.js';
+// The Dependency source port: the one door through which a plugin reads Dependencies.
+export type { DependencyChange, DependencyChangeHandler, DependencySource } from './dependency-source.js';
 // `scheduling()`: the first-party plugin that keeps Dependencies true. It needs `entryDependencies()`.
 // Without it, connectors draw and nothing moves.
 export { scheduling, SCHEDULING_ID } from '../extensions/features/scheduling.js';
@@ -372,6 +374,7 @@ export {
   DuplicatePluginIdError,
   PluginNotInstalledError,
   MissingPluginError,
+  DuplicateDependencySourceError,
   PluginRequirementCycleError,
   RegistrationClosedError,
   PluginSetupError,

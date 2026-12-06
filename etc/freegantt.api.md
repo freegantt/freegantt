@@ -152,7 +152,7 @@ export type BuiltInCommandId = 'freegantt.collapseAll' | 'freegantt.expandAll' |
 export type BuiltInReportCode = 'mutation-cancelled' | 'entry-move-cancelled' | 'entry-resize-cancelled' | 'entry-remove-refused' | 'entry-clear-dates-refused' | 'entry-step-refused' | 'entry-drop-refused' | 'entry-move-dropped' | 'entry-resize-dropped' | 'renderer-failed' | 'disposer-failed' | 'extender-preview-failed' | 'rollup-preview-failed' | 'gesture-commit-failed' | 'connect-handler-failed' | 'row-layout-listener-failed' | 'scale-options-ignored' | 'rollup-corrected' | 'unknown-parent' | 'hierarchy-cycle' | 'variant-matched-twice' | 'bar-renderer-shadowed' | 'unknown-variant-field' | 'unknown-row-source-field' | 'unknown-bar-label-field' | 'derived-values-dropped' | 'sibling-index-dropped' | 'derived-value' | 'no-parse-value' | 'no-date-value' | 'unsaved-value' | 'unreadable-value' | 'refused-write';
 
 // @public
-export type BuiltInThrownCode = 'unsupported-unit' | 'invalid-snap-increment' | 'container-not-found' | 'invalid-instant' | 'invalid-plain-time' | 'unknown-preset' | 'invalid-preset' | 'entry-not-found' | 'reveal-target-not-found' | 'duplicate-entry-id' | 'parent-cycle' | 'inverted-span' | 'unknown-field' | 'duplicate-field-key' | 'reserved-field-key' | 'duplicate-props-key' | 'illegal-core-field-override' | 'computed-field-cannot-be-written' | 'field-not-editable' | 'derived-field-not-writable' | 'unknown-aggregator' | 'unknown-field-type' | 'aggregator-failed' | 'field-column-not-defined' | 'toggle-field-not-boolean' | 'unknown-grid-column' | 'mutation-during-notification' | 'mutation-during-extension-hook' | 'transaction-already-open' | 'mutation-cancelled' | 'unreadable-value' | 'invalid-replay-origin' | 'duplicate-row-id' | 'duplicate-plugin-id' | 'plugin-not-installed' | 'missing-plugin' | 'plugin-requirement-cycle' | 'registration-closed' | 'plugin-setup-failed' | 'renderer-already-registered' | 'unknown-command' | 'empty-covers' | 'custom-row-source-not-filterable-or-sortable' | 'sibling-index-out-of-range' | 'place-refused' | 'remove-refused' | 'unsupported-lag-unit' | 'duplicate-dependency-id' | 'dependency-store-not-installed' | 'scheduling-not-installed' | 'invalid-working-calendar' | 'invalid-drag-event' | 'invalid-duration';
+export type BuiltInThrownCode = 'unsupported-unit' | 'invalid-snap-increment' | 'container-not-found' | 'invalid-instant' | 'invalid-plain-time' | 'unknown-preset' | 'invalid-preset' | 'entry-not-found' | 'reveal-target-not-found' | 'duplicate-entry-id' | 'duplicate-dependency-source' | 'parent-cycle' | 'inverted-span' | 'unknown-field' | 'duplicate-field-key' | 'reserved-field-key' | 'duplicate-props-key' | 'illegal-core-field-override' | 'computed-field-cannot-be-written' | 'field-not-editable' | 'derived-field-not-writable' | 'unknown-aggregator' | 'unknown-field-type' | 'aggregator-failed' | 'field-column-not-defined' | 'toggle-field-not-boolean' | 'unknown-grid-column' | 'mutation-during-notification' | 'mutation-during-extension-hook' | 'transaction-already-open' | 'mutation-cancelled' | 'unreadable-value' | 'invalid-replay-origin' | 'duplicate-row-id' | 'duplicate-plugin-id' | 'plugin-not-installed' | 'missing-plugin' | 'plugin-requirement-cycle' | 'registration-closed' | 'plugin-setup-failed' | 'renderer-already-registered' | 'unknown-command' | 'empty-covers' | 'custom-row-source-not-filterable-or-sortable' | 'sibling-index-out-of-range' | 'place-refused' | 'remove-refused' | 'unsupported-lag-unit' | 'duplicate-dependency-id' | 'dependency-store-not-installed' | 'scheduling-not-installed' | 'invalid-working-calendar' | 'invalid-drag-event' | 'invalid-duration';
 
 // @public
 export function calculateFloat(request: FloatRequest): FloatResult;
@@ -208,11 +208,15 @@ export interface ChromePluginOf<TViewContext = unknown> extends PluginIdentity {
     aggregators?: never;
     // (undocumented)
     data?: never;
+    // (undocumented)
+    dependencySource?: never;
     fields?: never;
     // (undocumented)
     fieldTypes?: never;
     // (undocumented)
     hierarchySource?: never;
+    // (undocumented)
+    requiresDependencySource?: never;
     view(ctx: TViewContext): Disposer | void;
 }
 
@@ -497,11 +501,13 @@ export type DataPlugin<TProps = unknown> = DataPluginOf<PluginContext<TProps>, D
 export interface DataPluginOf<TViewContext = unknown, TDataset = unknown> extends PluginIdentity {
     aggregators?: Readonly<Record<string, Aggregator>>;
     data?(ctx: DatasetPluginContextOf<TDataset>): Disposer | void;
+    dependencySource?: DependencySource;
     fields?: readonly (Field & {
         key: (keyof PropsOf<TDataset> & string) | CoreFieldKey;
     })[];
     fieldTypes?: Readonly<Record<string, FieldType>>;
     hierarchySource?: (next: HierarchySource<PropsOf<TDataset>>) => HierarchySource<PropsOf<TDataset>>;
+    requiresDependencySource?: true;
     view?(ctx: TViewContext): Disposer | void;
 }
 
@@ -602,6 +608,7 @@ export type DatasetPluginContext<TProps = unknown> = DatasetPluginContextOf<Data
 export interface DatasetPluginContextOf<TDataset> {
     // (undocumented)
     dataset: TDataset;
+    dependencySource?: DependencySource;
     // (undocumented)
     disposables: DisposableStore;
     // (undocumented)
@@ -731,6 +738,15 @@ export interface Dependency {
 }
 
 // @public
+export interface DependencyChange {
+    readonly origin: ChangeOrigin;
+    readonly successorsGained: ReadonlySet<EntryId>;
+}
+
+// @public (undocumented)
+export type DependencyChangeHandler = (change: DependencyChange) => void;
+
+// @public
 export interface DependencyEvents {
     beforeDependencyRemove: BeforeDependencyRemoveHandler;
     dependencyRemove: DependencyRemoveHandler;
@@ -766,6 +782,15 @@ export interface DependencyRemoval {
 
 // @public (undocumented)
 export type DependencyRemoveHandler = (removal: DependencyRemoval) => void;
+
+// @public
+export interface DependencySource {
+    all(): readonly Dependency[];
+    changedIn?(rows: readonly StoreRowUpdated[]): boolean;
+    connectorIdOf(dependency: Dependency): string;
+    on(name: 'change', handler: DependencyChangeHandler): Disposer;
+    successorsGainedIn?(rows: readonly StoreRowUpdated[]): ReadonlySet<EntryId>;
+}
 
 // @public
 export class DependencyStoreNotInstalledError extends FreeGanttError {
@@ -849,6 +874,13 @@ export class DuplicateDependencyIdError extends FreeGanttError {
     readonly dependencyId: string;
     // (undocumented)
     readonly operation: string;
+}
+
+// @public
+export class DuplicateDependencySourceError extends FreeGanttError {
+    constructor(pluginIds: readonly [PluginId, PluginId]);
+    // (undocumented)
+    readonly pluginIds: readonly [PluginId, PluginId];
 }
 
 // @public
@@ -3446,7 +3478,7 @@ export interface ZonedTime {
 
 // Warnings were encountered during analysis:
 //
-// dist/api/plugin.d.ts:68:9 - (ae-forgotten-export) The symbol "PropsOf" needs to be exported by the entry point index.d.ts
+// dist/api/plugin.d.ts:71:9 - (ae-forgotten-export) The symbol "PropsOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

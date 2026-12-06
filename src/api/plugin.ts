@@ -20,6 +20,7 @@ import type {
   PluginId,
 } from '../model/index.js';
 import type { DatasetPluginContextOf, PropsOf } from './dataset-plugin.js';
+import type { DependencySource } from './dependency-source.js';
 
 /** The two members every plugin declares, whichever halves it fills.
  *
@@ -60,6 +61,8 @@ export interface ChromePluginOf<TViewContext = unknown> extends PluginIdentity {
   fieldTypes?: never;
   aggregators?: never;
   hierarchySource?: never;
+  dependencySource?: never;
+  requiresDependencySource?: never;
 }
 
 /** A plugin that owns state — Fields, the edit hook, a store — and may paint it too.
@@ -103,6 +106,14 @@ export interface DataPluginOf<TViewContext = unknown, TDataset = unknown> extend
    *  first plugin wraps core's own `storedParentSource`, and a later plugin wraps the one before it —
    *  the last plugin answers first. Same composing idiom `setExtender`/`setLockRule` already use. */
   hierarchySource?: (next: HierarchySource<PropsOf<TDataset>>) => HierarchySource<PropsOf<TDataset>>;
+  /** Makes this plugin supply the Dataset's Dependencies. Call: `{ id: 'acme.links', dependencySource:
+   *  links }` — "its dependency source is `links`." Core hands it to every `data()` as
+   *  `ctx.dependencySource`. A second plugin that declares one throws `DuplicateDependencySourceError`. */
+  dependencySource?: DependencySource;
+  /** This plugin reads Dependencies through `ctx.dependencySource`. Core sets up the Dependency source
+   *  just before it, whatever the list order. With no source installed, the Dataset throws
+   *  `MissingPluginError` naming `freegantt.entryDependencies`. */
+  requiresDependencySource?: true;
 }
 
 /** One installed plugin, either arm. `DatasetOptions.plugins` takes this; `GanttOptions.plugins`

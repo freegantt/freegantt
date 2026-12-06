@@ -19,7 +19,7 @@ import type {
   PluginStoreView,
   ReplayOptions,
 } from '../model/index.js';
-import { UnknownFieldError } from '../model/index.js';
+import { DuplicateDependencySourceError, MissingPluginError, UnknownFieldError } from '../model/index.js';
 import { DatasetState } from '../data/index.js';
 import type { FieldDeclarationSource } from '../data/index.js';
 import { createEditRequest } from '../data/edit-request.js';
@@ -31,6 +31,8 @@ import { DisposableStore } from '../extensions/disposables.js';
 import { RegistrationGate } from '../extensions/plugin-runtime.js';
 import type { DatasetEditHook, DatasetPluginContextOf } from './dataset-plugin.js';
 import type { PluginOf } from './plugin.js';
+import { ENTRY_DEPENDENCIES_ID } from './dependency-source.js';
+import type { DependencySource } from './dependency-source.js';
 import type { HierarchySourceWrapper, PluginId } from '../model/index.js';
 import { createZonedTime, resolveDefaultTimeZone } from '../time/index.js';
 import type { ZonedTime } from '../time/index.js';
@@ -152,6 +154,23 @@ function hierarchySourceWrappersOf(
   return wrappers;
 }
 
+/** The one plugin that declares `dependencySource`, or `undefined` when none does.
+ *
+ *  Runs before any `data()`, so its two throws reach the caller as themselves and never as a
+ *  `PluginSetupError`. Two sources are one too many. A reader with no source is a missing
+ *  prerequisite: it names `entryDependencies()`, the built-in source. */
+function dependencySourceOf(plugins: readonly PluginOf<unknown, unknown>[]): DependencySource | undefined {
+  const sources = plugins.filter((plugin) => 'dependencySource' in plugin && plugin.dependencySource);
+  const [first, second] = sources;
+  if (first && second) throw new DuplicateDependencySourceError([first.id, second.id]);
+  if (first) return 'dependencySource' in first ? first.dependencySource : undefined;
+  const reader = plugins.find(
+    (plugin) => 'requiresDependencySource' in plugin && plugin.requiresDependencySource === true,
+  );
+  if (reader) throw new MissingPluginError(reader.id, ENTRY_DEPENDENCIES_ID);
+  return undefined;
+}
+
 // Structurally satisfies model/'s `Dataset` (entries/timeZone/on/off) without an `implements` clause —
 // that clause would pull the model type into the public API report as an unexported `Dataset_2`, since
 // api-extractor inlines whatever an exported class's `implements`/`extends` names. Assignability where
@@ -176,6 +195,8 @@ export class Dataset<TProps = unknown> {
    *  (#583). */
   readonly #locale: Intl.LocalesArgument | undefined;
   readonly #plugins: readonly PluginOf<unknown, unknown>[];
+  /** Read once, before any `data()` runs, and handed to each as `ctx.dependencySource`. */
+  readonly #dependencySource: DependencySource | undefined;
   readonly #disposePlugins: () => void;
 
   constructor(options: DatasetOptions<TProps>) {
@@ -188,6 +209,7 @@ export class Dataset<TProps = unknown> {
     // `installDatasetPlugins` below asserts this again at its own install site; this earlier
     // check exists only to win that race.
     assertNoDuplicateIds(this.#plugins);
+    this.#dependencySource = dependencySourceOf(this.#plugins);
     // Declares this Dataset's whole shape — every Field, fieldType, Aggregator and hierarchy source
     // any plugin brings — so the Dataset below builds completely, Rollup included, before a single
     // plugin's `data()` runs (ADR 0031). `data/` never runs plugin code itself.
@@ -276,6 +298,7 @@ export class Dataset<TProps = unknown> {
           read: <T extends object>(otherId: PluginId) => this.#state.pluginStores.read<T>(otherId),
         },
         disposables,
+        ...(this.#dependencySource === undefined ? {} : { dependencySource: this.#dependencySource }),
       };
       return { context, disposables, registrationGate: gate };
     });
