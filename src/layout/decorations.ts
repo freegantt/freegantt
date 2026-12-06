@@ -1,6 +1,7 @@
 // layout/ — runs every registered decoration provider for the current window, converts their
 // time-based output into content pixels through the bound `TimeScale`, and memoizes the result so a
-// static provider costs one call per window change, not one per render.
+// static provider costs one call per window change, not one per render. A commit counts as a new
+// window, because a provider may read the Entries the commit changed.
 
 import type { Instant, TimeSpan, TimeUnit } from '../model/index.js';
 import { createZonedTime } from '../time/index.js';
@@ -29,6 +30,8 @@ export interface RunDecorationsInput {
   tickUnit: TimeUnit;
   tickIncrement: number;
   xForInstant: (at: Instant) => number;
+  /** The committed Dataset revision. A provider may read Entries, so a commit is a new window. */
+  datasetRevision: number;
 }
 
 const EMPTY: DecorationsByLayer = Object.freeze({ underBars: [], overBars: [] });
@@ -74,11 +77,11 @@ function memoKey(input: RunDecorationsInput, providerIds: ReadonlyMap<Decoration
   // must run again when the preset changes, and switching `dayAndWeek` → `weekAndMonth` can leave
   // span, rows and scale sample all unchanged.
   const tick = `${input.tickUnit}/${input.tickIncrement}`;
-  return `${input.timeZone}|${input.span.start}|${input.span.end}|${scaleSample}|${tick}|${providers}|${rowIds}`;
+  return `${input.datasetRevision}|${input.timeZone}|${input.span.start}|${input.span.end}|${scaleSample}|${tick}|${providers}|${rowIds}`;
 }
 
 /** One instance per Gantt (I2), held alongside its `FrameLayout` — never shared. `run()` recomputes
- *  only when the window (span, visible rows, provider list) actually changed since the last call;
+ *  only when the window (span, visible rows, provider list, Dataset revision) actually changed since the last call;
  *  otherwise it returns the previous frame's result unchanged. */
 export class DecorationRunner {
   #lastKey: string | undefined;

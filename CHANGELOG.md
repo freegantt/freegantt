@@ -64,6 +64,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Fixed
 
+- A decoration provider runs again after a commit. Before, an edit that kept the same rows in view left a `rowSpan` or a band at its old place until the next scroll. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A dragged bar stays under the pointer when the timeline pans, and the drop lands at the Cursor line. A bar move and a resize count the pan as travel, and a pan with a still pointer moves the preview. On a shared x axis, a shorter Gantt stops counting at its own extent. ([#717](https://github.com/freegantt/freegantt/issues/717))
 
 ### Deprecated

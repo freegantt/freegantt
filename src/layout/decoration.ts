@@ -1,5 +1,5 @@
-// layout/ — decoration provider types. A provider is a pure function of the window,
-// registered from the DOM side (`ctx.view.registerDecoration`) and invoked from here — the same
+// layout/ — decoration provider types. A provider is a pure function of the window and the
+// committed Dataset (a commit counts as a new window), registered from the DOM side (`ctx.view.registerDecoration`) and invoked from here — the same
 // shape `BarProducer` already has (ADR 0002's precedent). It never touches the DOM and never
 // mutates its input.
 //

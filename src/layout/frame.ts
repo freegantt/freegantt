@@ -1083,6 +1083,7 @@ export function placeFrame(
     tickUnit: finestBand?.unit ?? preset.tickUnit,
     tickIncrement: finestBand?.increment ?? preset.tickIncrement,
     xForInstant: (at) => scale.xForInstant(at),
+    datasetRevision: input.datasetRevision,
   });
 
   const connectors = placeConnectors(input, plan, mem, connectorRouter);

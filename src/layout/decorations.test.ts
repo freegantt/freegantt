@@ -29,10 +29,41 @@ const row: FrameRow = {
 };
 
 function baseInput(providers: readonly RegisteredDecorationProvider[]): RunDecorationsInput {
-  return { providers, span, rows: [row], timeZone: ZONE, tickUnit: 'day', tickIncrement: 1, xForInstant };
+  return {
+    providers,
+    span,
+    rows: [row],
+    timeZone: ZONE,
+    tickUnit: 'day',
+    tickIncrement: 1,
+    xForInstant,
+    datasetRevision: 0,
+  };
 }
 
 describe('DecorationRunner', () => {
+  it('runs a provider again after a commit, with the same window', () => {
+    const runner = new DecorationRunner();
+    const provider = vi.fn<DecorationProvider>(() => []);
+    const providers = [{ layer: 'underBars' as const, provider }];
+
+    runner.run({ ...baseInput(providers), datasetRevision: 0 });
+    runner.run({ ...baseInput(providers), datasetRevision: 1 });
+
+    expect(provider).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the memo while the dataset revision holds', () => {
+    const runner = new DecorationRunner();
+    const provider = vi.fn<DecorationProvider>(() => []);
+    const providers = [{ layer: 'underBars' as const, provider }];
+
+    runner.run({ ...baseInput(providers), datasetRevision: 3 });
+    runner.run({ ...baseInput(providers), datasetRevision: 3 });
+
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+
   it('converts a rangeBand through the bound scale', () => {
     const runner = new DecorationRunner();
     const provider: DecorationProvider = () => [{ kind: 'rangeBand', start, end: dayEnd }];
