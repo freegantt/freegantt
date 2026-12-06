@@ -160,6 +160,7 @@ test('a Lane grows to hold a wrapped label', async ({ page }) => {
   await fitFramingCrewLabels(page);
   const wrapped = page.locator('#gantt .fg-bar[data-label-wrap]').first();
   await expect(wrapped).toBeVisible();
+  // Poll one settled frame: the Lane grows after the first paint reports the label height.
   await expect
     .poll(() =>
       wrapped.evaluate((bar) => {
