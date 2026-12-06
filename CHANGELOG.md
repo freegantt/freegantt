@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `DuplicateDependencySourceError` (`'duplicate-dependency-source'`) when two plugins declare `dependencySource`.
 - `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
 - A custom Dependency source can leave out `changedIn` and `successorsGainedIn`. A plugin then reacts to its `change` event after the edit, in a separate undo step.
+- Harness: the _Custom Dependency source_ page keeps Dependencies in the app's own array. A button adds one, the source fires its change, and `scheduling()` moves the successor.
 - The new `allowDragOut` Gantt option and the `entryDragOut` event hand a bar to your own list. A bar move released outside the Gantt writes nothing, and `entryDragOut` fires with the Entry, every Entry the drag carried, the release point and the Entry's `duration`. ([#706](https://github.com/freegantt/freegantt/issues/706))
 - `allowDragOut` is `false` by default and changes live. A bar held outside the Gantt parks at home and stops the row edge scroll.
 - Harness: on _Planner_, drag a bar onto the Unscheduled list below the chart to take its Entry out of the schedule.

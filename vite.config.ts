@@ -37,6 +37,7 @@ export default defineConfig({
         'inline-details': page('inline-details.html'),
         dependencies: page('dependencies.html'),
         scheduling: page('scheduling.html'),
+        'custom-dependency-source': page('custom-dependency-source.html'),
         'critical-path': page('critical-path.html'),
       },
     },

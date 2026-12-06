@@ -244,6 +244,20 @@ const PAGE_BRIEFS: Record<HarnessPageId, PageBrief> = {
     ],
     specLinks: [],
   },
+  'custom-dependency-source': {
+    features: [
+      'The app keeps its Dependencies in its own array, outside entryDependencies()',
+      'One plugin hands the array to the Dataset as the Dependency source, and scheduling() schedules from it',
+      'Add next Dependency: the app adds one to its array, the source fires its change, and the successor moves',
+      'The same plugin draws one connector for each Dependency, named by the source connectorIdOf',
+    ],
+    config: [
+      'definePlugin({ id, dependencySource: { all, connectorIdOf, on }, view(ctx) { ctx.view.registerConnector(…) } })',
+      'new Dataset({ entries, plugins: [scheduling(), appPlugin] }) // list order does not matter',
+      "source.on('change', ({ origin: 'sync', successorsGained }) => …)",
+    ],
+    specLinks: [{ label: 'docs/06 — Be the Dependency source', href: `${PLUGIN_GUIDE}#be-the-dependency-source` }],
+  },
 };
 
 function labelledLine(label: string): HTMLParagraphElement {

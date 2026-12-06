@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FreeGantt harness — custom Dependency source</title>
+    <link rel="stylesheet" href="./harness-chrome.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="appbar">
+        <span class="appbar-mark">FreeGantt</span>
+        <nav class="harness-site-nav" aria-label="Harness pages"></nav>
+        <span class="appbar-spacer"></span>
+        <div class="harness-theme-picker"></div>
+      </header>
+      <main>
+        <div class="page-head">
+          <h1>Custom Dependency source</h1>
+          <p>
+            The app keeps its Dependencies in its own array. It does not use <code>entryDependencies()</code>.
+            A small plugin hands the array to the Dataset as the Dependency source.
+            <code>scheduling()</code> reads that source. The same plugin draws one connector for each
+            Dependency, named by the source's <code>connectorIdOf</code>. Press the button to add the next
+            Dependency to the array. The source fires its change, and the successor moves to the end of its
+            predecessor.
+          </p>
+        </div>
+        <div id="page-brief"></div>
+        <section class="workbench" aria-label="Custom Dependency source workbench">
+          <div class="workbench-actions">
+            <button type="button" id="add-dependency-btn">Add next Dependency</button>
+          </div>
+          <div id="gantt"></div>
+          <div class="statusbar">
+            <span class="readout" id="dependency-readout">Dependencies: —</span>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./custom-dependency-source.ts"></script>
+  </body>
+</html>
