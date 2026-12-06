@@ -821,6 +821,38 @@ function marksFirstWeek() {
 export { marksFirstWeek };
 ```
 
+## Paint a span in one Entry's band
+
+A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits.
+The band is the Entry's Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band.
+The `start` and `end` belong to your provider, not to the Entry. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus.
+A Bar drag moves the Bar only. The span stays at the committed band until the commit. `harness/plugins/moved-from.ts` outlines where a moved bar sat.
+
+```ts
+import { definePlugin } from 'freegantt';
+import type { EntryId, Instant } from 'freegantt';
+
+function outlinesWhereItWas(was: ReadonlyMap<EntryId, { start: Instant; end: Instant }>) {
+  return definePlugin({
+    id: 'demo.outlinesWhereItWas',
+    view(ctx) {
+      ctx.view.registerDecoration('underBars', ({ rows }) =>
+        rows.flatMap((row) =>
+          row.entryIds.flatMap((id) => {
+            const before = was.get(id);
+            return before === undefined
+              ? []
+              : [{ kind: 'entrySpan' as const, entryId: id, start: before.start, end: before.end, class: 'demo-was' }];
+          }),
+        ),
+      );
+    },
+  });
+}
+
+export { outlinesWhereItWas };
+```
+
 ## Mount content in a layer
 
 A plugin mounts HTML in one of three layers through `ctx.view`. Each layer answers one question: what does the content follow?
