@@ -36,8 +36,9 @@ import type { BarAnchor, Bar, VariantBars } from './bars/bar.js';
 import type { FrameRow } from './frame-row.js';
 export type { FrameRow };
 import type { ResolvedDecoration } from './decoration.js';
-export type { RangeBand, ResolvedDecoration, RowSpan, RowStripe } from './decoration.js';
+export type { EntrySpan, RangeBand, ResolvedDecoration, RowSpan, RowStripe } from './decoration.js';
 import { DecorationRunner } from './decorations.js';
+import type { EntryBand } from './decorations.js';
 import { previewedBox } from './bar-preview.js';
 import type { BarPreview } from './bar-preview.js';
 import { ConnectorRouter } from './connectors/connector-router.js';
@@ -1033,6 +1034,36 @@ function placeHeaderBands(
   return bands;
 }
 
+/** Call: `entryBandsIn(rows, mem, barHeightPx)(entryId)`. Where does this Entry's Bar sit in each
+ *  frame row that lists it? An id the Dataset does not hold has no Bar, so it has no band. Same placement the Bar takes, so a span follows its Bar into a grown Lane. */
+function entryBandsIn(
+  rows: readonly FrameRow[],
+  mem: FrameMemory,
+  barHeightPx: number,
+): (id: EntryId) => readonly EntryBand[] {
+  let rowsByEntry: Map<EntryId, FrameRow[]> | undefined;
+  return (id) => {
+    if (rowsByEntry === undefined) {
+      rowsByEntry = new Map();
+      for (const row of rows) {
+        for (const entryId of row.entryIds)
+          rowsByEntry.set(entryId, [...(rowsByEntry.get(entryId) ?? []), row]);
+      }
+    }
+    const entry = mem.entryById.get(id);
+    if (entry === undefined) return [];
+    return (rowsByEntry.get(id) ?? []).map((row) => {
+      const placed = barPlacementIn(
+        mem.laneBandOfEntry(entry, row.lanes ?? []),
+        row.top,
+        row.height,
+        barHeightPx,
+      );
+      return { rowId: row.id, top: placed.y, height: placed.height };
+    });
+  };
+}
+
 /** Call: `placeFrame(input, plan, memory, decorations, connectorRouter)`. Geometry only — the caller already
  *  resolved rows. */
 export function placeFrame(
@@ -1083,6 +1114,8 @@ export function placeFrame(
     tickUnit: finestBand?.unit ?? preset.tickUnit,
     tickIncrement: finestBand?.increment ?? preset.tickIncrement,
     xForInstant: (at) => scale.xForInstant(at),
+    datasetRevision: input.datasetRevision,
+    entryBandsOf: entryBandsIn(rows, mem, settings.barHeightPx),
   });
 
   const connectors = placeConnectors(input, plan, mem, connectorRouter);

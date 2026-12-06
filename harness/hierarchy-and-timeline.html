@@ -14,6 +14,10 @@
         border: 1px solid var(--rule-strong);
         border-radius: var(--radius-surface);
       }
+      /* The moved-from outline is the consumer's own class on an entrySpan decoration. */
+      .demo-moved-from {
+        border: 1px dashed var(--rule-strong);
+      }
       /* The Today tokens are plain custom properties on the Gantt's own container. */
       .today-panel {
         grid-column: 1 / -1;
@@ -161,6 +165,7 @@
               <div class="control-row">
                 <label><input id="lanes-checkbox" type="checkbox" /> Lanes in Framing crew</label>
                 <label><input id="lane-fit-checkbox" type="checkbox" /> Lanes fit wrapped labels</label>
+                <label><input id="moved-from-checkbox" type="checkbox" /> Outline where a bar was</label>
                 <label><input id="tall-rows-checkbox" type="checkbox" /> Tall parent rows</label>
               </div>
               <div class="control-row">

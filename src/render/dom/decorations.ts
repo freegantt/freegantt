@@ -1,6 +1,6 @@
 // render/dom — decoration paint. Pixel geometry for a rangeBand and a rowSpan's x axis, and row lookup
 // for a rowStripe and a rowSpan's y axis, already happened in layout/ and render/dom/index.ts's own
-// row layer respectively — this file only turns `RangeBand`/`RowStripe`/`RowSpan` into DOM nodes, keyed by array position (no `id`,
+// row layer respectively — this file only turns `RangeBand`/`RowStripe`/`RowSpan`/`EntrySpan` into DOM nodes, keyed by array position (no `id`,
 // same precedent as Header bands and Date lines).
 
 import type { FrameRow, ResolvedDecoration } from '../../layout/index.js';
@@ -9,7 +9,16 @@ import { KeyedLayer } from './sync-keyed.js';
 type DecorationGeom =
   | { paint: 'band'; x: number; width: number; height: number; className: string }
   | { paint: 'stripe'; top: number; height: number; className: string }
-  | { paint: 'span'; x: number; width: number; top: number; height: number; className: string; text: string };
+  | {
+      paint: 'span';
+      part: 'fg-row-span' | 'fg-entry-span';
+      x: number;
+      width: number;
+      top: number;
+      height: number;
+      className: string;
+      text: string;
+    };
 
 export interface DecorationsAttachment {
   /** Call once per frame with both layers' resolved output, the current row set (a rowStripe's own
@@ -44,10 +53,23 @@ function toGeom(
     const row = rowById.get(item.rowId);
     return {
       paint: 'span',
+      part: 'fg-row-span',
       x: item.x,
       width: item.width,
       top: row?.top ?? 0,
       height: row?.height ?? 0,
+      className: item.class ?? '',
+      text: item.text ?? '',
+    };
+  }
+  if (item.kind === 'entrySpan') {
+    return {
+      paint: 'span',
+      part: 'fg-entry-span',
+      x: item.x,
+      width: item.width,
+      top: item.top,
+      height: item.height,
       className: item.class ?? '',
       text: item.text ?? '',
     };
@@ -62,7 +84,7 @@ function toGeom(
 // Nodes are keyed by position, so a node can change kind. Each kind sets or clears every field the others use.
 function patch(node: HTMLElement, geom: DecorationGeom): void {
   if (geom.paint === 'span') {
-    node.className = classListFor(geom.className, 'fg-row-span');
+    node.className = classListFor(geom.className, geom.part);
     node.style.transform = `translate(${geom.x}px, ${geom.top}px)`;
     node.style.width = `${geom.width}px`;
     node.style.height = `${geom.height}px`;

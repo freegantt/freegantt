@@ -36,6 +36,7 @@ import type {
 } from 'freegantt';
 import { hierarchyEntryInputs, hierarchyFieldOptions } from '../fixtures/hierarchy-dataset.js';
 import type { HierarchyEntryProps } from '../fixtures/hierarchy-dataset.js';
+import { movedFromOutline } from './plugins/moved-from.js';
 import { phaseHierarchy } from './plugins/phase-hierarchy.js';
 import type { PhaseProps } from './plugins/phase-hierarchy.js';
 import { mountGanttToolbar } from './gantt-toolbar.js';
@@ -200,6 +201,7 @@ const crewDaysBtn = document.querySelector<HTMLButtonElement>('#crew-days-btn')!
 const localeSelect = document.querySelector<HTMLSelectElement>('#locale-select')!;
 const rangeModeSelect = document.querySelector<HTMLSelectElement>('#range-mode')!;
 const dateLinesCheckbox = document.querySelector<HTMLInputElement>('#date-lines-checkbox')!;
+const movedFromCheckbox = document.querySelector<HTMLInputElement>('#moved-from-checkbox')!;
 const laneFitCheckbox = document.querySelector<HTMLInputElement>('#lane-fit-checkbox')!;
 const lanesCheckbox = document.querySelector<HTMLInputElement>('#lanes-checkbox')!;
 const tallRowsCheckbox = document.querySelector<HTMLInputElement>('#tall-rows-checkbox')!;
@@ -432,6 +434,13 @@ function applyCrewLanes(): void {
   if (laneFitCheckbox.checked) gantt.lanes = { ...framingCrewLanes, height: 'fitLabels' };
   else gantt.lanes = lanesCheckbox.checked ? framingCrewLanes : undefined;
 }
+
+// The outline is a plugin, so the checkbox installs and removes it.
+const movedFromPlugin = movedFromOutline();
+movedFromCheckbox.addEventListener('change', () => {
+  if (movedFromCheckbox.checked) gantt.installPlugin(movedFromPlugin);
+  else gantt.uninstallPlugin(movedFromPlugin);
+});
 
 lanesCheckbox.addEventListener('change', applyCrewLanes);
 laneFitCheckbox.addEventListener('change', applyCrewLanes);

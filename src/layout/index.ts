@@ -84,6 +84,7 @@ export type {
   RangeBand,
   RowStripe,
   RowSpan,
+  EntrySpan,
   ResolvedDecoration,
   BarFlags,
   BarSpanKind,

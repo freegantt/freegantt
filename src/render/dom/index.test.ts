@@ -3138,6 +3138,105 @@ describe('render/dom backend', () => {
     timeline.remove();
   });
 
+  it('paints an entrySpan at its own top and height, hidden from assistive tech, with no hit target, on the layer the provider chose', () => {
+    const backend = paintingBackend();
+    const { grid, timeline } = mountSurfaces();
+    backend.mount({ grid, timeline });
+
+    const frame = computeFrame({
+      entries: sampleEntries.slice(0, 1),
+      scale,
+      preset,
+      visible: { x: 0, y: 0, width: 0, height: 200 },
+      rowHeight: 32,
+      revision: 0,
+      datasetRevision: 0,
+      variants: variantRegistry,
+    });
+    const row = frame.rows[0]!;
+    const entrySpan = {
+      kind: 'entrySpan' as const,
+      entryId: sampleEntries[0]!.id,
+      rowId: row.id,
+      x: 40,
+      width: 25,
+      top: row.top + 6,
+      height: 20,
+      class: 'was',
+      text: 'was 3 Sep',
+    };
+
+    backend.sync({ ...frame, underBars: [entrySpan], overBars: [] });
+
+    const bars = timeline.querySelector('.fg-bars')!;
+    const span = timeline.querySelector<HTMLElement>('.fg-entry-span')!;
+    expect(span.classList.contains('was')).toBe(true);
+    expect(span.getAttribute('aria-hidden')).toBe('true');
+    expect(span.hasAttribute('tabindex')).toBe(false);
+    expect(span.hasAttribute('data-entry-id')).toBe(false);
+    expect(span.style.transform).toBe(`translate(40px, ${row.top + 6}px)`);
+    expect(span.style.width).toBe('25px');
+    expect(span.style.height).toBe('20px');
+    expect(span.textContent).toBe('was 3 Sep');
+    expect(bars.compareDocumentPosition(span) & Node.DOCUMENT_POSITION_PRECEDING).toBeGreaterThan(0);
+
+    backend.sync({ ...frame, underBars: [], overBars: [entrySpan] });
+    const over = timeline.querySelector<HTMLElement>('.fg-entry-span')!;
+    expect(bars.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
+
+    backend.destroy();
+    grid.remove();
+    timeline.remove();
+  });
+
+  it('a reused node turns from a row span into an entry span with the entry-span Part and no stale text', () => {
+    const backend = paintingBackend();
+    const { grid, timeline } = mountSurfaces();
+    backend.mount({ grid, timeline });
+
+    const frame = computeFrame({
+      entries: sampleEntries.slice(0, 1),
+      scale,
+      preset,
+      visible: { x: 0, y: 0, width: 0, height: 200 },
+      rowHeight: 32,
+      revision: 0,
+      datasetRevision: 0,
+      variants: variantRegistry,
+    });
+    const row = frame.rows[0]!;
+
+    backend.sync({
+      ...frame,
+      underBars: [{ kind: 'rowSpan', rowId: row.id, x: 40, width: 25, text: 'was 3 Sep' }],
+      overBars: [],
+    });
+    backend.sync({
+      ...frame,
+      underBars: [
+        {
+          kind: 'entrySpan',
+          entryId: sampleEntries[0]!.id,
+          rowId: row.id,
+          x: 10,
+          width: 5,
+          top: 3,
+          height: 9,
+        },
+      ],
+      overBars: [],
+    });
+
+    const span = timeline.querySelector<HTMLElement>('.fg-entry-span')!;
+    expect(span.classList.contains('fg-row-span')).toBe(false);
+    expect(span.textContent).toBe('');
+    expect(span.style.transform).toBe('translate(10px, 3px)');
+
+    backend.destroy();
+    grid.remove();
+    timeline.remove();
+  });
+
   it('paints no rowSpan for a row outside the window', () => {
     const backend = paintingBackend();
     const { grid, timeline } = mountSurfaces();

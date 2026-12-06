@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { rowId } from '../model/index.js';
+import { entryId, rowId } from '../model/index.js';
 import type { Instant, TimeSpan } from '../model/index.js';
 import { addDays, createTimeScale, instant } from '../time/index.js';
 import { DecorationRunner } from './decorations.js';
@@ -29,10 +29,42 @@ const row: FrameRow = {
 };
 
 function baseInput(providers: readonly RegisteredDecorationProvider[]): RunDecorationsInput {
-  return { providers, span, rows: [row], timeZone: ZONE, tickUnit: 'day', tickIncrement: 1, xForInstant };
+  return {
+    providers,
+    span,
+    rows: [row],
+    timeZone: ZONE,
+    tickUnit: 'day',
+    tickIncrement: 1,
+    xForInstant,
+    datasetRevision: 0,
+    entryBandsOf: () => [],
+  };
 }
 
 describe('DecorationRunner', () => {
+  it('runs a provider again after a commit, with the same window', () => {
+    const runner = new DecorationRunner();
+    const provider = vi.fn<DecorationProvider>(() => []);
+    const providers = [{ layer: 'underBars' as const, provider }];
+
+    runner.run({ ...baseInput(providers), datasetRevision: 0 });
+    runner.run({ ...baseInput(providers), datasetRevision: 1 });
+
+    expect(provider).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the memo while the dataset revision holds', () => {
+    const runner = new DecorationRunner();
+    const provider = vi.fn<DecorationProvider>(() => []);
+    const providers = [{ layer: 'underBars' as const, provider }];
+
+    runner.run({ ...baseInput(providers), datasetRevision: 3 });
+    runner.run({ ...baseInput(providers), datasetRevision: 3 });
+
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+
   it('converts a rangeBand through the bound scale', () => {
     const runner = new DecorationRunner();
     const provider: DecorationProvider = () => [{ kind: 'rangeBand', start, end: dayEnd }];
@@ -187,5 +219,80 @@ describe('DecorationRunner', () => {
     expect(result.underBars).toEqual([
       { kind: 'rangeBand', x: rescaled.xForInstant(start), width: rescaled.xForInstant(dayEnd) },
     ]);
+  });
+
+  describe('entrySpan', () => {
+    const target = entryId('entry-1');
+    const spanOfTarget: DecorationProvider = () => [
+      { kind: 'entrySpan', entryId: target, start, end: dayEnd, class: 'was', text: 'was' },
+    ];
+
+    it("places an entrySpan in each band its Entry's Bar takes", () => {
+      const bands = [
+        { rowId: rowId('row-1'), top: 10, height: 30 },
+        { rowId: rowId('row-2'), top: 96, height: 44 },
+      ];
+      const asked: string[] = [];
+      const result = new DecorationRunner().run({
+        ...baseInput([{ layer: 'underBars', provider: spanOfTarget }]),
+        entryBandsOf: (id) => {
+          asked.push(id);
+          return bands;
+        },
+      });
+      const x = xForInstant(start);
+      const width = xForInstant(dayEnd) - x;
+      expect(result.underBars).toEqual(
+        bands.map((band) => ({
+          kind: 'entrySpan',
+          entryId: target,
+          rowId: band.rowId,
+          x,
+          width,
+          top: band.top,
+          height: band.height,
+          class: 'was',
+          text: 'was',
+        })),
+      );
+      expect(asked).toEqual([target]);
+    });
+
+    it('drops an entrySpan whose Entry no frame row holds', () => {
+      const result = new DecorationRunner().run(baseInput([{ layer: 'overBars', provider: spanOfTarget }]));
+      expect(result.overBars).toEqual([]);
+    });
+
+    it('reads the band again on a memo hit, so the span follows its Entry', () => {
+      const runner = new DecorationRunner();
+      const provider = vi.fn(spanOfTarget);
+      const input = baseInput([{ layer: 'underBars', provider }]);
+      const first = runner.run({ ...input, entryBandsOf: () => [{ rowId: row.id, top: 0, height: 30 }] });
+      const second = runner.run({ ...input, entryBandsOf: () => [{ rowId: row.id, top: 46, height: 44 }] });
+      expect(provider).toHaveBeenCalledTimes(1);
+      expect(first.underBars[0]).toMatchObject({ top: 0, height: 30 });
+      expect(second.underBars[0]).toMatchObject({ top: 46, height: 44 });
+    });
+
+    it('keeps the same result object on a memo hit when no provider returns an entrySpan', () => {
+      const runner = new DecorationRunner();
+      const input = baseInput([
+        { layer: 'underBars', provider: () => [{ kind: 'rangeBand', start, end: dayEnd }] },
+      ]);
+      expect(runner.run(input)).toBe(runner.run(input));
+    });
+
+    it('gives an entrySpan whose end precedes its start no width', () => {
+      const result = new DecorationRunner().run({
+        ...baseInput([
+          {
+            layer: 'underBars',
+            provider: () => [{ kind: 'entrySpan', entryId: target, start: dayEnd, end: start }],
+          },
+        ]),
+        entryBandsOf: () => [{ rowId: row.id, top: 0, height: 30 }],
+      });
+      expect(result.underBars[0]).toMatchObject({ kind: 'entrySpan', width: 0 });
+    });
   });
 });

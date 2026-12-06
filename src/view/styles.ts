@@ -494,8 +494,8 @@ ${DARK_COLOR_TOKENS}
    overBars layer it covers the bars, so a consumer picks a translucent colour there. */
 .fg-today-highlight { box-sizing: border-box; background: var(--fg-today-highlight-bg); border: var(--fg-today-highlight-border); min-width: var(--fg-today-highlight-min-width); }
 .fg-row-stripe { position: absolute; left: 0; width: 100%; pointer-events: none; }
-/* A row span's text sits at the span's end, inside its box. Text longer than the span is clipped. */
-.fg-row-span { position: absolute; top: 0; left: 0; box-sizing: border-box; pointer-events: none; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
+/* A row span's or an entry span's text sits at the span's end, inside its box. Text longer than the span is clipped. */
+.fg-row-span, .fg-entry-span { position: absolute; top: 0; left: 0; box-sizing: border-box; pointer-events: none; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
 .fg-bars { position: relative; }
 /* Connectors: one zero-height layer below .fg-bars and one above, each with one svg sized to the content.
    The upper layer repeats only the selected line and the label text. The layer
