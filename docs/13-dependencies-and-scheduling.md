@@ -432,7 +432,7 @@ An Entry for which `calendarOf` answers `undefined` counts 24-hour days. The lib
 
 `scheduling()` declares two Fields and keeps them true with every edit that moves a date:
 
-- `float`: the days a leaf Entry can start later without moving the project finish. It counts workdays when a calendar applies.
+- `float`: the days a leaf Entry can start later without moving the project finish. It counts workdays when a calendar applies. With hours, float is a share of a workday, or working hours divided by `dayLength`, and it may be fractional.
 - `critical`: `true` when `float` is zero or less.
 
 A summary Entry, an Entry with a missing date and a loop member have neither. Constraints do not change float.

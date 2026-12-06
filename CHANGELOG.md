@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - The `start` and `end` of an `entrySpan` belong to your provider, not to the Entry. A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits. The band is its Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band. `start` and `end` belong to the provider, not to the Entry. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus. The new type `EntrySpan` is the resolved shape. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
 - A plugin can say which working calendar each Entry follows. Declare `calendarSource` with an object that implements `CalendarSource`, whose `calendarOf(entry)` answers a calendar or `undefined`. Every `data()` reads it as `ctx.calendarSource`. `calendar()` declares one that answers itself for every Entry.
-- `scheduling()` counts working time when the calendar states hours. A start in off time moves to the next work start, an end moves back to the last work stop, and a day lag counts workdays. A calendar with no hours counts as in 0.3.0.
+- `scheduling()` counts working time when the calendar states hours. A start in off time moves to the next work start, and an end moves back to the last work stop. A calendar with no hours counts as in 0.3.0.
 - `scheduling()` reads the installed calendar source. `ConflictingCalendarError` (`'conflicting-calendar'`) names the clash with the deprecated calendar options.
 - `DuplicateSourceError` (`'duplicate-source'`) when two plugins declare the same source key. It names the key and both plugin ids.
 - `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
@@ -148,6 +148,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
 - Fix: add the key, or ignore it. A hand-written calendar needs no change.
+
+**`WorkingCalendar` has a second new optional member: `dayLength`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
+- Fix: add the key, or ignore it. A hand-written calendar needs no change.
+
+**`DataPluginOf` has a new optional member: `calendarSource`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof DataPluginOf`, that lists every member.
+- Fix: add the key, or ignore it. A plugin that does not declare one needs no change.
 
 **`SnapSetting` and `SnapUnit` have a new member: `StepSnap`.**
 

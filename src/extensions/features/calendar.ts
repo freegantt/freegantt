@@ -1,5 +1,5 @@
 // extensions/features/ — the `calendar()` built-in (ADR 0048). One object is the working calendar value and
-// a Dataset plugin. Shading, the working-time snap and, later, `scheduling()` all read the same object.
+// a Dataset plugin. Shading, the working-time snap and `scheduling()` all read the same object.
 // It holds no install state, so one calendar serves many Datasets and works as a plain value.
 
 import type { DataPlugin } from '../../api/gantt.js';

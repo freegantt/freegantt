@@ -23,7 +23,8 @@ export interface WorkingTimeScale {
 /**
  * The counting of a calendar that states working hours. A start in off time moves to the next work
  * start. An end in off time moves back to the last work stop. A day lag, a span's length and a day
- * count all go through places on the working-time line, so a part of a day counts as its share.
+ * count all go through places on the working-time line.
+ * So a part of a day counts as its share.
  */
 export function workingTimeCounting(
   calendar: WorkingCalendar,
