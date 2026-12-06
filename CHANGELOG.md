@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `calendar().workingSpans(window, time)` answers the working time in a window. `calendar().offHours()` is a cover for `timeShading()` that shades the off time on workdays.
 - `calendar().workingTimeSnap({ unit?, increment? })` is a `StepSnap` that moves dates by whole days, hours or minutes of working time. It is opt-in: set it with `gantt.snap`. A start lands where work starts, an end lands where work stops, and a drop on off time lands at the next work start.
 - New types `Calendar`, `CalendarOptions`, `DayLength`, `DayOverride`, `WorkingHours`, `WorkingTimeSnapOptions` and `WorkingTimeUnit`. New constant `CALENDAR_ID`. New error `UnsupportedWorkingTimeUnitError`, for a working-time snap unit that is not day, hour or minute.
+- Harness: the generic page installs an office `calendar()` with lunch breaks and a half day on 24 December. Its Snap picker gains _Working days_ and _Working hours_, and the page shades the off hours at the hour zoom. The page still starts with the 0.3.0 snap. ([#708](https://github.com/freegantt/freegantt/issues/708))
 
 ### Changed
 
