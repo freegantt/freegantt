@@ -96,6 +96,18 @@ describe('Lane fit in a Gantt', () => {
     expect(labelObserver()).toBeUndefined();
   });
 
+  it('paints the same DOM and geometry with wrap on as with wrap off, when no rule fits labels', () => {
+    const lanes = { laneCount: () => 2, laneOf: (entry: { id: string }) => (entry.id.length % 2) as 0 | 1 };
+    const wrapOff = mount({ lanes, barLabels: { policy: 'inside' } });
+    const wrapOn = mount({ lanes, barLabels: { policy: 'inside', wrap: true } });
+    // Each Gantt numbers its connector marker, so the number is not part of the comparison.
+    const paintOf = (container: HTMLElement): string =>
+      container.innerHTML.replace(/fg-connector-arrow-\d+/g, 'fg-connector-arrow');
+    expect(paintOf(wrapOn.container)).toBe(paintOf(wrapOff.container));
+    expect(wrapOn.container.querySelector('[data-label-wrap]')).toBeNull();
+    expect(labelObserver()).toBeUndefined();
+  });
+
   it('disconnects the observer when the rule stops fitting labels', async () => {
     const { container, gantt } = mount({ lanes: fitting });
     expect(labelObserver()).toBeDefined();
