@@ -53,10 +53,12 @@ where they do something beyond re-export.
 | `time/date-only-end.ts` | `startOfNextDay(), startOfLastCoveredDay()` | The calendar arithmetic behind a date-only `end`: where the next local day starts, and where the last day a span covers starts. Both walk a calendar day through `zone.ts`, never a fixed millisecond count, so a DST-shortened or -lengthened day still lands correctly. |
 | `time/duration.ts` | `isUsableDuration()` | Says whether a `Duration` has a known unit, a finite value of 0 or more, and a whole count of a calendar unit. |
 | `time/zoned-time.ts` | `ZonedTime, createZonedTime()` | The zone-bound façade a plugin author reaches through `Dataset.time`. Every method forwards to `zone.ts`; no extra arithmetic. |
+| `time/zoned-time-type.ts` | `ZonedTime` | The shape of the zone-bound façade, apart from its factory, so `snap.ts` names it without a cycle. |
 | `time/scale.ts` | `createTimeScale(), TimeScale, ViewPreset, pxPerMsForPreset(), pxPerMsForUnitWidth()` | Instants ⇄ pixels, plus the shipped zoom presets as frozen config objects. `ticks()` walks calendar boundaries; `MAX_TICKS` guards a misconfigured step from looping forever. |
 | `time/format.ts` | `formatDate(), dateFormatter(), formatDateTime(), formatInclusiveDate(), formatStartAndEnd(), joinStartAndEnd(), lastCoveredInstant(), dropRepeatedGranularity()` | The display-side formatting helpers — inclusive ends, locale-bound labels, a start-and-end pair joined one way. Kept small and pure so any consumer-facing text goes through one path. |
 | `time/presets.ts` | the shipped view presets, `ZOOM_PRESETS` | Deep-frozen preset ladder from finest hour to coarsest year, plus single-band ids. A preset is a value, never a shared mutable singleton. |
-| `time/snap.ts` | `snapInstant(), SnapUnit, stepsBetween()` | Snap resolution for gestures: where a drag's committed value lands. Pure — the gesture pipeline calls this, never arithmetic of its own. A preset's `'tick'` is resolved to a unit and increment before this file sees it. |
+| `time/snap.ts` | `snapInstant(), SnapUnit, StepSnap, SnapEdge, SnapSpan, isStepSnap(), stepsBetween()` | Snap resolution for gestures: where a drag's committed value lands, and the contract of a snap that counts its own steps. Pure — the gesture pipeline calls this, never arithmetic of its own. A preset's `'tick'` is resolved to a unit and increment before this file sees it. |
+| `time/snap-point.ts` | `snapPoint()` | Where a point with no Entry lands under any snap: the Cursor line and the start of an external drop. A step snap lands it through its own `land`. |
 | `time/index.ts` | barrel | Public entry points; the façade that keeps the deps confined. |
 
 ### `data/` — pure — live state, transactions, fields — no DOM

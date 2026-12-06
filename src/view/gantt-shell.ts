@@ -10,6 +10,8 @@ import {
   createVariantRegistry,
   gridContentWidth,
   totalColumnWidth,
+  createZonedTime,
+  isStepSnap,
   isTimeUnit,
   nestsRows,
   resolveRowSource,
@@ -35,6 +37,7 @@ import type {
   ScrollAxes,
   SnapSetting,
   TimeScaleFit,
+  ZonedTime,
   ViewportHandle,
   ViewPreset,
   EntryVariant,
@@ -413,8 +416,8 @@ export interface GanttShellOptions {
   allowDragOut?: boolean;
   /** Live. See `Gantt`'s `dragLabel` option. */
   dragLabel?: DragLabelResolver;
-  /** Live. What a drag snaps to on this Gantt, over the showing preset's own `snap`.
-   *  Omitted, the preset decides. */
+  /** Live. What a drag snaps to on this Gantt. A drag keeps the snap it had when it started. A new
+   *  value applies from the next drag. Alt still turns snapping off for one drag frame. */
   snap?: SnapSetting;
   /** Live. Wheel zoom/pan and keyboard pan. Default `{}`: every viewport gesture
    *  is on. `false` turns them all off. The imperative `zoomBy`/`panToDate` surface does not
@@ -693,6 +696,7 @@ export class GanttShell {
   /** This Gantt's own snap, or `undefined` while the showing preset decides. It changes no
    *  paint, so it is a plain field and not a frame setting. */
   #snap: SnapSetting | undefined;
+  #time: ZonedTime | undefined;
   #viewportGestures: ViewportGestures = {};
   #resolvedViewportGestures = resolveViewportGestures(undefined);
   /** #434: which pointer gesture fires `entryActivate` — see `PointerActivation`. `'click'`
@@ -1427,10 +1431,18 @@ export class GanttShell {
     };
   }
 
+  /** The Dataset's zone-bound time, built once per zone. A step snap reads it on every drag frame. */
+  #zonedTime(): ZonedTime {
+    const zone = this.#options.dataset.timeZone;
+    if (this.#time?.zone !== zone) this.#time = createZonedTime(zone);
+    return this.#time;
+  }
+
   /** What does the gesture pipeline borrow from this shell to preview and commit a move? */
   #gesturePipelineDeps(): GesturePipelineDeps {
     return {
       timeZone: () => this.#options.dataset.timeZone,
+      time: () => this.#zonedTime(),
       timeScale: () => this.#viewport.timeScale,
       preset: () => this.#viewport.preset,
       snap: () => this.snap,
@@ -2338,7 +2350,13 @@ export class GanttShell {
    *  `isTimeUnit` lets a caller check the unit before it reaches this setter. A custom `SnapRule`
    *  function is not checked here — the consumer's own rule decides. */
   set snap(next: SnapSetting | undefined) {
-    if (next !== undefined && next !== 'tick' && next !== 'none' && typeof next !== 'function') {
+    if (
+      next !== undefined &&
+      next !== 'tick' &&
+      next !== 'none' &&
+      typeof next !== 'function' &&
+      !isStepSnap(next)
+    ) {
       if (!isTimeUnit(next.unit)) {
         throw new UnsupportedUnitError(String(next.unit), 'gantt.snap');
       }

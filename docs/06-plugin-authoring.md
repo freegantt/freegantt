@@ -896,6 +896,34 @@ Append the note to the detail content. Keep padding off the content itself, or t
 
 `harness/` has a runnable version.
 
+## Write a step snap
+
+A `TickStep` snap rounds a date to a clock unit. A step snap counts its own steps instead. Use one for
+workdays, working hours or sprints. Set it with `gantt.snap = mySnap`.
+
+Core measures the pointer. Core also keeps a selection rigid, clamps a resize, and turns Alt into no snap.
+The step snap only counts steps and lands dates.
+
+```ts
+import type { StepSnap } from 'freegantt';
+
+const weekSnap: StepSnap = {
+  // Whole weeks from the grabbed date to the pointer. Never against the drag.
+  stepsTo: (grabbed, to, time) => Math.trunc(time.diffDays(to, grabbed.at) / 7),
+  // The date after `steps` weeks.
+  shift: (date, steps, time) => time.addDays(date.at, steps * 7),
+};
+```
+
+- `stepsTo` returns a whole number. Later is positive. Zero moves nothing.
+- `stepsTo` never returns a step against the drag. A date never moves the wrong way.
+- `shift` returns `date.at` for zero steps.
+- `follow` is optional. It moves both dates of one Entry together.
+- `land` is optional. It lands a point with no Entry: the Cursor line and an external drop.
+
+A keyboard nudge is one step. A drag keeps the snap it had when it started. A new `gantt.snap` applies
+from the next drag.
+
 ## Every registration seam
 
 All of these calls are legal only inside a plugin's own half. Each row

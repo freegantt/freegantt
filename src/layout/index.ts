@@ -187,7 +187,8 @@ export {
   previewOffsets,
   spanAfterEdit,
 } from './gesture-draft.js';
-export type { DraftInput, BarPreview, PreviewOffsetsInput } from './gesture-draft.js';
+export type { DraftInput, DraftTravel, BarPreview, PreviewOffsetsInput } from './gesture-draft.js';
 export { dragLabelContext } from './drag-label.js';
 export type { DragLabelContext, DragLabelResolver, DragLabelSubject } from './drag-label.js';
-export type { SnapUnit } from '../time/index.js';
+export type { SnapUnit, StepSnap, ZonedTime } from '../time/index.js';
+export { createZonedTime, isStepSnap } from '../time/index.js';

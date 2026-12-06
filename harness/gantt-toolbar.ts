@@ -168,11 +168,12 @@ export function mountGanttToolbar(options: GanttToolbarOptions): void {
 
   container.append(bar);
 
-  // A custom `SnapRule` function names no picker option — leave the select at whatever it already
+  // A custom `SnapRule` function or a `StepSnap` names no picker option — leave the select at whatever it already
   // shows rather than guessing (`refresh()` below only writes when this answers a value).
   function snapValue(setting: SnapSetting): string | undefined {
     if (typeof setting === 'function') return undefined;
     if (typeof setting === 'string') return setting;
+    if ('stepsTo' in setting) return undefined;
     if (setting.unit === 'hour' && setting.increment === 6) return 'sixHour';
     return setting.unit;
   }

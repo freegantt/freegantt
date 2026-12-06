@@ -15,13 +15,15 @@ import type {
 import { entryDouble, entryDoubles } from '../layout/entry-double.js';
 import { PLANNED_ROW_KIND } from '../layout/rows/row-source.js';
 import type { PlannedRow } from '../layout/rows/row-source.js';
-import { cursorLabelForX } from '../layout/index.js';
+import { createZonedTime, cursorLabelForX } from '../layout/index.js';
 import type {
   Bar,
   DragLabelContext,
   DragLabelResolver,
   RowDropZone,
   RowsForDrop,
+  SnapSetting,
+  StepSnap,
   TimeScale,
   ViewPreset,
 } from '../layout/index.js';
@@ -103,6 +105,7 @@ function makeDeps(overrides: Partial<GesturePipelineDeps> = {}): {
   const entries = new Map<EntryId, Entry>();
   const deps: GesturePipelineDeps = {
     timeZone: () => 'UTC',
+    time: () => createZonedTime('UTC'),
     timeScale: () => linearScale,
     preset: () => barePreset,
     snap: () => 'none',
@@ -2395,5 +2398,119 @@ describe('GesturePipeline dragLabel', () => {
 
     expect(resolver).toHaveBeenCalledTimes(1);
     expect(cursors.at(-1)).toBeUndefined();
+  });
+});
+
+describe('GesturePipeline step snap and the snap a drag keeps', () => {
+  const STEP_MS = 1000;
+  /** A toy step snap: one step is one second, counted toward the pointer. */
+  const secondSnap: StepSnap = {
+    stepsTo: (grabbed, to) => Math.trunc((Number(to) - Number(grabbed.at)) / STEP_MS),
+    shift: (date, steps) => (Number(date.at) + steps * STEP_MS) as Instant,
+  };
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const tickPreset = (minutes: number) =>
+    ({ tickUnit: 'minute', tickIncrement: minutes }) as unknown as ViewPreset;
+  const startOf = (emitted: [string, unknown][]): number => (emitted[0]![1] as { start: number }).start;
+
+  it('one keyboard nudge with a step snap is one step at any clock time', async () => {
+    const { deps, emitted } = withRoster([entry('a', 1234, 5678)], { snap: () => secondSnap });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    await session.nudge(1);
+
+    expect(startOf(emitted)).toBe(1234 + STEP_MS);
+  });
+
+  it('a keyboard nudge back is one step the other way', async () => {
+    const { deps, emitted } = withRoster([entry('a', 5000, 9000)], { snap: () => secondSnap });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    await session.nudge(-1);
+
+    expect(startOf(emitted)).toBe(5000 - STEP_MS);
+  });
+
+  it('Alt suspends a step snap for a drag', async () => {
+    const { deps, emitted } = withRoster([entry('a', 0, 9000)], { snap: () => secondSnap });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    await session.commit(2500, { suspendSnap: true });
+
+    expect(startOf(emitted)).toBe(2500);
+  });
+
+  it('a step snap snaps a drag to whole steps', async () => {
+    const { deps, emitted } = withRoster([entry('a', 0, 9000)], { snap: () => secondSnap });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    await session.commit(2500);
+
+    expect(startOf(emitted)).toBe(2000);
+  });
+
+  it('a non-integer stepsTo answer raises one error report for the whole drag', async () => {
+    const faulty: StepSnap = { ...secondSnap, stepsTo: () => 0.5 };
+    const { deps, emitted, reported } = withRoster([entry('a', 0, 9000)], { snap: () => faulty });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    session.preview(1000);
+    session.preview(2000);
+    await session.commit(3000);
+
+    expect(reported.map((report) => report.code)).toEqual(['step-snap-failed']);
+    expect(startOf(emitted)).toBe(0);
+  });
+
+  it('a drag keeps the snap it started with when gantt.snap changes before the drop', async () => {
+    let snap: SnapSetting = { unit: 'day', increment: 1 };
+    const { deps, emitted } = withRoster([entry('a', 0, DAY_MS)], { snap: () => snap });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    snap = secondSnap;
+    await session.commit(DAY_MS + 5000);
+
+    expect(startOf(emitted) % DAY_MS).toBe(0);
+    expect(startOf(emitted)).toBe(DAY_MS);
+  });
+
+  it("a drag that starts with a step snap keeps it when gantt.snap becomes 'none' mid-drag", async () => {
+    let snap: SnapSetting = secondSnap;
+    const { deps, emitted } = withRoster([entry('a', 0, 9000)], { snap: () => snap });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    snap = 'none';
+    await session.commit(2500);
+
+    expect(startOf(emitted)).toBe(2000);
+  });
+
+  it('the next drag reads the snap set during the previous drag', async () => {
+    let snap: SnapSetting = 'none';
+    const { deps, emitted } = withRoster([entry('a', 0, 9000)], { snap: () => snap });
+    const pipeline = new GesturePipeline(deps);
+    const first = pipeline.session(entryId('a'), { kind: 'move' })!;
+
+    snap = secondSnap;
+    const second = pipeline.session(entryId('a'), { kind: 'move' })!;
+    await second.commit(2500);
+    void first;
+
+    expect(startOf(emitted)).toBe(2000);
+  });
+
+  it("a 'tick' snap kept by a drag resolves against the preset showing at the drop", async () => {
+    let preset = tickPreset(5);
+    const FIVE_MIN_MS = 300_000;
+    const { deps, emitted } = withRoster([entry('a', 0, 12 * FIVE_MIN_MS)], {
+      snap: () => 'tick',
+      preset: () => preset,
+    });
+    const session = new GesturePipeline(deps).session(entryId('a'), { kind: 'move' })!;
+
+    preset = tickPreset(10);
+    await session.commit(420_000);
+
+    expect(startOf(emitted)).toBe(2 * FIVE_MIN_MS);
   });
 });

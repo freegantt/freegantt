@@ -1,5 +1,5 @@
 import type { Duration, Instant, TimeSpan } from '../model/index.js';
-import { snapInstant, stepBy } from '../time/index.js';
+import { snapPoint, stepBy } from '../time/index.js';
 import type { SnapUnit, TimeScale } from '../time/index.js';
 import { barPlacementIn } from './frame.js';
 import type { FrameLane } from './lane.js';
@@ -12,7 +12,7 @@ export function externalDropSpan(input: {
   snap: SnapUnit;
   duration: Duration;
 }): TimeSpan {
-  const start = snapInstant(input.zone, input.at, input.snap);
+  const start = snapPoint(input.zone, input.at, input.snap);
   return { start, end: stepBy(input.zone, start, input.duration.unit, input.duration.value) };
 }
 

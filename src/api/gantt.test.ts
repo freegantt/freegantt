@@ -42,6 +42,8 @@ import type {
   PluginContext,
   TimeUnit,
   SnapRule,
+  SnapSetting,
+  StepSnap,
 } from './index.js';
 import { sampleEntries } from '../../fixtures/sample-dataset.js';
 import { diffMs, instant } from '../time/index.js';
@@ -680,6 +682,31 @@ describe('Gantt.snap (D-S3-24, #195)', () => {
     gantt.snap = { unit: 'day', increment: 2 };
 
     expect(gantt.snap).toEqual({ unit: 'day', increment: 2 });
+
+    gantt.destroy();
+  });
+
+  it('accepts a step snap and returns the same object', () => {
+    const container = document.createElement('div');
+    const dataset = new Dataset({ entries: sampleEntries, timeZone: 'UTC' });
+    const gantt = new Gantt({ container, dataset });
+    const stepSnap: StepSnap = { stepsTo: () => 0, shift: (date) => date.at };
+
+    gantt.snap = stepSnap;
+
+    expect(gantt.snap).toBe(stepSnap);
+
+    gantt.destroy();
+  });
+
+  it('still throws UnsupportedUnitError for an object with an unknown unit', () => {
+    const container = document.createElement('div');
+    const dataset = new Dataset({ entries: sampleEntries, timeZone: 'UTC' });
+    const gantt = new Gantt({ container, dataset });
+
+    expect(() => {
+      gantt.snap = { unit: 'fortnight', increment: 1, stepsTo: 3 } as unknown as SnapSetting;
+    }).toThrow(UnsupportedUnitError);
 
     gantt.destroy();
   });

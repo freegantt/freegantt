@@ -35,6 +35,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
 - Harness: the dependencies page names the Entry under the pointer in its status bar.
 - `--fg-cursor-line-color` and `--fg-cursor-line-label-color` theme the Cursor line apart from the Date lines. Neither has a default of its own, so `--fg-cursor-line-color` follows `--fg-date-line-color`, and `--fg-cursor-line-label-color` follows `--fg-date-line-label-color`, until you set it. ([#728](https://github.com/freegantt/freegantt/issues/728))
+- New types `StepSnap`, `SnapEdge` and `SnapSpan`. A `StepSnap` counts its own steps, so `gantt.snap` can move dates by workdays or working hours. Its `stepsTo` and `shift` count and land dates. Its optional `follow` moves both dates of one Entry, and its optional `land` lands a point with no Entry. See [Write a step snap](docs/06-plugin-authoring.md).
+- New report code `step-snap-failed`: a `StepSnap` answered a drag with a step count that is not a whole number. That frame moves nothing, and the drag goes on.
+
+### Changed
+
+- A drag keeps the snap it had when it started, for every `gantt.snap` value. A change to `gantt.snap` during a drag applies from the next drag.
 
 ### Changed
 
@@ -83,6 +89,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: a test that pans the timeline in the middle of a bar move and expects the old drift. The old result was a bug.
 - Fix: expect the bar to stay under the pointer, and the drop to land at the Cursor line.
+
+**`SnapSetting` and `SnapUnit` have a new member: `StepSnap`.**
+
+- Who it reaches: code that reads `gantt.snap`, rules out strings and functions, then reads `.unit` or `.increment`.
+- Fix: test `'stepsTo' in setting` before you read `.unit`.
+- `snapInstant` takes the members of `SnapUnit` that name a boundary, so it no longer takes a `StepSnap`.
 
 **`GanttEventMap` has a new key: `entryDragOut`.**
 
