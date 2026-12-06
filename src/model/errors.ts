@@ -89,6 +89,7 @@ export type BuiltInThrownCode =
   | 'dependency-store-not-installed'
   | 'scheduling-not-installed'
   | 'invalid-working-calendar'
+  | 'unsupported-working-time-unit'
   | 'invalid-drag-event'
   | 'invalid-duration';
 
@@ -1178,6 +1179,24 @@ export class InvalidWorkingCalendarError extends FreeGanttError {
   constructor(reason: string, operation = 'workingCalendar()') {
     super('invalid-working-calendar' satisfies BuiltInThrownCode, `${operation}: ${reason}`);
     this.name = 'InvalidWorkingCalendarError';
+  }
+}
+
+/** `code: 'unsupported-working-time-unit'` — a working-time snap got a unit other than day, hour or
+ *  minute. A week or a month has no fixed count of working hours, so the snap refuses it. `operation`
+ *  names the caller. */
+export class UnsupportedWorkingTimeUnitError extends FreeGanttError {
+  readonly unit: string;
+  readonly operation: string;
+
+  constructor(unit: string, operation: string) {
+    super(
+      'unsupported-working-time-unit' satisfies BuiltInThrownCode,
+      `${operation}: a working-time snap counts days, hours or minutes, not "${unit}".`,
+    );
+    this.name = 'UnsupportedWorkingTimeUnitError';
+    this.unit = unit;
+    this.operation = operation;
   }
 }
 

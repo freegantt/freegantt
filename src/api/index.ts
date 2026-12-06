@@ -307,6 +307,18 @@ export type { TimeCover, DayOfWeek } from '../extensions/features/time-shading-c
 // by shape, so `timeShading([{ covers: calendar.offTime() }])` shades its days off.
 export { workingCalendar } from '../scheduling/index.js';
 export type { WorkingCalendar, WorkingCalendarOptions, OffTimeCover, Workday } from '../scheduling/index.js';
+// `calendar()` is the one way to make a working calendar: the same value, also a Dataset plugin, with
+// hours, dated hours and an opt-in working-time snap.
+export { calendar, CALENDAR_ID } from '../extensions/features/calendar.js';
+export type {
+  Calendar,
+  CalendarOptions,
+  DayLength,
+  DayOverride,
+  WorkingHours,
+  WorkingTimeSnapOptions,
+  WorkingTimeUnit,
+} from '../extensions/features/calendar.js';
 // TimeScaleModel/ScrollAxis are layout/'s own — both are public, consumer-constructed objects
 // (D9), so this re-exports straight from their owning layer rather than laundering them through
 // view/, which has no other interest in them (issue #91 §9-I).
@@ -333,6 +345,7 @@ export type { InvalidInstantReason } from '../model/index.js';
 export {
   FreeGanttError,
   UnsupportedUnitError,
+  UnsupportedWorkingTimeUnitError,
   InvalidSnapIncrementError,
   InvalidDragEventError,
   InvalidDurationError,

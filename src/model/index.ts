@@ -99,6 +99,7 @@ export type { InvalidInstantReason } from './errors.js';
 export {
   FreeGanttError,
   UnsupportedUnitError,
+  UnsupportedWorkingTimeUnitError,
   InvalidSnapIncrementError,
   InvalidDragEventError,
   InvalidDurationError,

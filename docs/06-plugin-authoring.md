@@ -921,6 +921,8 @@ const weekSnap: StepSnap = {
 - `follow` is optional. It moves both dates of one Entry together.
 - `land` is optional. It lands a point with no Entry: the Cursor line and an external drop.
 
+`calendar().workingTimeSnap()` is a step snap that ships with the library. See [Working calendars](13-dependencies-and-scheduling.md).
+
 A keyboard nudge is one step. A drag keeps the snap it had when it started. A new `gantt.snap` applies
 from the next drag.
 

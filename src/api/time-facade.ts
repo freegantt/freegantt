@@ -6,7 +6,9 @@
 // the barrel back would close a cycle (no-circular) — the same reason `extensions/popup.ts` imports
 // `api/plugin-context.ts` directly instead of the barrel that re-exports it.
 export {
+  addMs,
   complement,
+  diffMs,
   isCoarserThan,
   joinStartAndEnd,
   mergeSpans,
@@ -14,4 +16,4 @@ export {
   startOfLastCoveredDay,
   startOfNextDay,
 } from '../time/index.js';
-export type { ZonedTime } from '../time/index.js';
+export type { SnapEdge, SnapSpan, StepSnap, ZonedTime } from '../time/index.js';

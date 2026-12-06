@@ -12,6 +12,7 @@ import type { DayOverride, WorkingHours } from './working-hours.js';
 /** ISO day of week: 1 = Monday … 7 = Sunday. */
 export type Workday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
+/** @deprecated Since 0.3.1. Use `CalendarOptions`. Removed in 0.4. */
 export interface WorkingCalendarOptions {
   /** The weekdays people work. At least one. */
   workdays: readonly Workday[];
@@ -34,12 +35,26 @@ export interface WorkingCalendarOptions {
  * Overlapping hours throw `InvalidWorkingCalendarError`, a night shift that runs into the next
  * date's hours included.
  */
-export interface CalendarOptions extends WorkingCalendarOptions {
+export interface CalendarOptions {
+  /** The weekdays people work. At least one. ISO numbers: 1 is Monday, 7 is Sunday. */
+  workdays: readonly Workday[];
+  /** Whole days off, as `'YYYY-MM-DD'` dates in the Dataset zone. A holiday on a non-workday changes nothing. */
+  holidays?: readonly string[];
   /** The working hours of every workday. At least one. Omit it, and a workday works all 24 hours. */
   hours?: readonly WorkingHours[];
   /** Dates with their own hours: a part day, or work on a day that is normally off. */
   dayOverrides?: readonly DayOverride[];
+  /** What one day means when the calendar has hours. `'workday'` (default): one working day, whatever
+   *  its length. `{ hours: n }`: a day is n working hours. A calendar with no hours
+   *  ignores it. */
+  dayLength?: DayLength;
 }
+
+/** How long one day is when a calendar has hours: one working day of any length, or a count of hours
+ *  above 0 and at most 24. */
+export type DayLength = 'workday' | { readonly hours: number };
+
+const HOURS_PER_DAY = 24;
 
 /** The shape `timeShading()` reads as a `TimeCover`. `scheduling/` may not import `extensions/`,
  *  so the shape is stated here and a type test in `api/` proves the two match. */
@@ -119,12 +134,23 @@ function firstDayReaching(guess: number, reached: (day: number) => boolean): num
   return high;
 }
 
+function checkDayLength(dayLength: DayLength | undefined, operation: string): void {
+  if (dayLength === undefined || dayLength === 'workday') return;
+  const { hours } = dayLength;
+  if (!(hours > 0 && hours <= HOURS_PER_DAY))
+    throw new InvalidWorkingCalendarError(
+      `dayLength.hours is ${String(hours)}. Use a number above 0 and at most ${HOURS_PER_DAY}.`,
+      operation,
+    );
+}
+
 /**
  * Builds one calendar from its rules. `operation` names the factory, so a refusal reads
  * `calendar(): …` or `workingCalendar(): …`.
  */
 export function buildCalendar(options: CalendarOptions, operation: string): BuiltCalendar {
   const positions = readWorkdays(options.workdays, operation);
+  checkDayLength(options.dayLength, operation);
   const perWeek = positions.length;
   const isPatternDay = (day: number) => positions.includes(modulo(day, DAYS_PER_WEEK));
 
@@ -205,7 +231,9 @@ export function buildCalendar(options: CalendarOptions, operation: string): Buil
   return Object.freeze(hours ? { ...calendar, workingSpans } : calendar);
 }
 
-/** Call: `workingCalendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-12-25'] })`. Pass the result
+/** @deprecated Since 0.3.1. Use `calendar()`: the same options, and it also installs as a plugin. Removed in 0.4.
+ *
+ * Call: `workingCalendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-12-25'] })`. Pass the result
  *  to `timeShading([{ covers: calendar.offTime() }])`, or ask it the three workday questions. */
 export function workingCalendar(options: WorkingCalendarOptions): WorkingCalendar {
   const { workdays, holidays } = options;
