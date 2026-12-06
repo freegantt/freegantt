@@ -208,10 +208,10 @@ export interface GanttOptionsBase<TProps = unknown> {
    *  `rowHeight: (ctx) => (ctx.depth === 0 ? 48 : 40)`. Give a height above 0. Any other answer
    *  falls back to the default. Bars centre in their Row. */
   rowHeight?: RowHeight;
-  /** Live. Which Rows hold Lanes: `{ laneCount: (row) => 2, laneOf: (entry) => 0 }`. A Row with n Lanes
-   *  grows to `2 * --fg-lane-padding + n * --fg-lane-height + (n - 1) * --fg-lane-gap`, unless
-   *  `rowHeight` answers taller. An empty Lane still counts. The Row draws one empty `.fg-lane` guide
-   *  per Lane. Lane size comes from the tokens, and `height: 'fitLabels'` lets a Lane grow past them. */
+  /** Live. Which Rows hold Lanes: `{ laneCount: (row) => 2, laneOf: (entry) => 0 }`. Without `height`, a Row
+   *  with n Lanes is `2 * --fg-lane-padding + n * --fg-lane-height + (n - 1) * --fg-lane-gap` tall,
+   *  unless `rowHeight` answers taller. `height: 'fitLabels'` adds each Lane's measured label growth
+   *  to that Row. An empty Lane still counts. The Row draws one empty `.fg-lane` guide per Lane. */
   lanes?: LaneRule;
   /** Live. Draws and flags one header tick. `undefined` from the function keeps the library text.
    *  `content` replaces the tick's text. `flags` become `data-flag` tokens, for example `'off'` for a

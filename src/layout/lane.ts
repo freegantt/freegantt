@@ -1,5 +1,5 @@
 // layout/ — a Lane is a band inside one Row. A Row with n Lanes stacks n guides, and the Row grows to
-// hold them (ADR 0043). Geometry comes from `--fg-lane-*` tokens only, never from an option.
+// hold them (ADR 0043). The `--fg-lane-*` tokens set the floor. `LaneRule.height: 'fitLabels'` adds the measured label growth.
 
 import type { Entry, RowId } from '../model/index.js';
 import type { RowContext } from './row-height.js';
