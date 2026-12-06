@@ -660,7 +660,7 @@ describe('computeFrame', () => {
     // the Gantt's own `barLabels` — before it ever reaches `formatValue`; asserting it here proves
     // the merge a real variant produces, not a literal `BarLabels` object.
     const merged = mergeBarLabels({ field: 'hours' }, own.resolveFor(entry).barLabels);
-    expect(merged).toEqual({ field: 'hours', policy: 'outside' });
+    expect(merged).toEqual({ field: 'hours', policy: 'outside', wrap: false });
 
     const frame = computeFrame({
       entries: [entry],

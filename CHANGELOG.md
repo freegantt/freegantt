@@ -45,6 +45,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - New types `Calendar`, `CalendarOptions`, `DayLength`, `DayOverride`, `WorkingHours`, `WorkingTimeSnapOptions` and `WorkingTimeUnit`. New constant `CALENDAR_ID`. New error `UnsupportedWorkingTimeUnitError`, for a working-time snap unit that is not day, hour or minute.
 - Harness: the generic page installs an office `calendar()` with lunch breaks and a half day on 24 December. Its Snap picker gains _Working days_ and _Working hours_, and the page shades the off hours at the hour zoom. The page still starts with the 0.3.0 snap. ([#708](https://github.com/freegantt/freegantt/issues/708))
 - The new `LaneRule.height` option, `'fitLabels'`, lets a Lane grow past `--fg-lane-height`. Without it, every Lane keeps the token height. New type `LaneHeight`. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- The new `BarLabelSpec.wrap` option, `true`, lets an `'inside'` label in a Lane break onto up to `--fg-bar-label-max-lines` lines. The last line ends in an ellipsis. It defaults to `false`, and a Variant can set it. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- The new `--fg-bar-label-max-lines` token sets the most lines a wrapping label shows. It defaults to `2`.
+- A Bar with a wrapping label carries `data-label-wrap`. Its label takes `line-height: 1.2`.
 
 ### Changed
 

@@ -172,7 +172,7 @@ import { proposeConnect } from './connect-proposal.js';
 import type { ColumnGestureContext } from './column-gesture-context.js';
 import { DEFAULT_GRID_COLUMNS, resolveGanttFields } from './grid-columns.js';
 import type { ResolveColumnsBind } from './grid-columns.js';
-import { resolveBarLabelPolicy, resolveBarLabelText } from './bar-labels.js';
+import { barLabelWraps, resolveBarLabelPolicy, resolveBarLabelText } from './bar-labels.js';
 import type { ResolveBarLabelPorts } from './bar-labels.js';
 
 import { ColumnChrome } from './column-chrome.js';
@@ -1294,6 +1294,10 @@ export class GanttShell {
       // Gantt's own `barLabels`. A merge needs the row's own variant, and only an Entry names one.
       resolveBarLabelPolicy: (entry) =>
         resolveBarLabelPolicy(this.#frameSettings.barLabels, this.variantFor(entry).barLabels),
+      // A label wraps only where the Lane rule fits its Lanes to labels, so a Gantt without that rule paints as before.
+      resolveBarLabelWrap: (entry) =>
+        this.#frameSettings.lanes?.height === 'fitLabels' &&
+        barLabelWraps(this.#frameSettings.barLabels, this.variantFor(entry).barLabels),
       resolveBarUnstyled: (entry) => this.variantFor(entry).unstyled,
       readDateLineLabelPlacement: () => this.#frameSettings.dateLineLabelPlacement,
       // ADR 0018: a variant's own `paint` first, because it names the rows it covers. Then

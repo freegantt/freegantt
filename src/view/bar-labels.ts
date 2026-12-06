@@ -58,3 +58,9 @@ export function resolveBarLabelPolicy(
 ): BarLabelPolicy {
   return mergeBarLabels(ganttBarLabels, variantBarLabels).policy;
 }
+
+/** Call: `barLabelWraps(gantt.barLabels, variantFor(entry).barLabels)` — does this Entry's label
+ *  ask to wrap? Only `render/dom` knows if the Bar sits in a Lane, so it decides the rest. */
+export function barLabelWraps(ganttBarLabels: BarLabels, variantBarLabels: BarLabels | undefined): boolean {
+  return mergeBarLabels(ganttBarLabels, variantBarLabels).wrap;
+}
