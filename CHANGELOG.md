@@ -48,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - The new `BarLabelSpec.wrap` option, `true`, lets an `'inside'` label in a Lane break onto up to `--fg-bar-label-max-lines` lines. The last line ends in an ellipsis. It defaults to `false`, and a Variant can set it. ([#709](https://github.com/freegantt/freegantt/issues/709))
 - The new `--fg-bar-label-max-lines` token sets the most lines a wrapping label shows. It defaults to `2`.
 - A Bar with a wrapping label carries `data-label-wrap`. Its label takes `line-height: 1.2`.
+- Harness: on _Hierarchy & timeline_, the Dense board has a Lanes fit wrapped labels checkbox and an Inside, wrapped crew day label. The Framing crew Lanes grow to hold the wrapped worker names.
 
 ### Changed
 
