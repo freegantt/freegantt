@@ -663,7 +663,8 @@ ${DARK_COLOR_TOKENS}
    the ticks — no pixel math, render/dom stamps data-placement to pick this rule over the anchor
    above. */
 .fg-date-line-label[data-placement='belowHeader'] { top: 100%; }
-/* S3.8: hot-path Cursor line — same stroke token as Date lines, never a frame decoration. */
+/* S3.8: hot-path Cursor line — its stroke reads --fg-cursor-line-color and falls back to
+   --fg-date-line-color, never a frame decoration. */
 .fg-cursor-line { position: absolute; top: 0; z-index: ${INTERNAL_Z.abovePaneChrome}; border-left: 1px solid var(--fg-cursor-line-color, var(--fg-date-line-color)); pointer-events: none; }
 /* #319: the shared rule above gives every label top: 0, which collided with the header's own
    ticks the same way the Date line label's did before #225. The Cursor line label has no placement

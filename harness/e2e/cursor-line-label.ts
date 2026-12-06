@@ -1,5 +1,5 @@
-// `e2e/cursor-line-label.spec.ts`'s own fixture: tall Lanes, so the Cursor line label (which hangs
-// below the header) covers the top of the first Row's bar while a drag runs.
+// `e2e/cursor-line-label.spec.ts`'s own fixture: a plain chart that the spec themes with the
+// Cursor line colour tokens.
 
 import { Gantt, Dataset, MS } from 'freegantt';
 import type { EntryInput } from 'freegantt';
@@ -18,6 +18,5 @@ new Gantt({
   container: '#gantt',
   dataset,
   range: { start: ORIGIN, end: at(20) },
-  lanes: { laneCount: () => 1, laneOf: () => 0 },
   a11yLabel: 'Cursor line label',
 });

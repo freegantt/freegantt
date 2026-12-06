@@ -34,7 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - The generic harness page has a Move axis select. `'both'` changes row and time in one bar drag.
 - `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
 - Harness: the dependencies page names the Entry under the pointer in its status bar.
-- `--fg-cursor-line-color` and `--fg-cursor-line-label-color` theme the Cursor line apart from the Date lines. Neither has a default of its own, so each follows `--fg-date-line-color` and `--fg-date-line-label-color` until you set it. ([#728](https://github.com/freegantt/freegantt/issues/728))
+- `--fg-cursor-line-color` and `--fg-cursor-line-label-color` theme the Cursor line apart from the Date lines. Neither has a default of its own, so `--fg-cursor-line-color` follows `--fg-date-line-color`, and `--fg-cursor-line-label-color` follows `--fg-date-line-label-color`, until you set it. ([#728](https://github.com/freegantt/freegantt/issues/728))
 
 ### Changed
 

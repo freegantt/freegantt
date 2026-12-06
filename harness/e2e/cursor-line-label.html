@@ -2,15 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>FreeGantt harness — Cursor line over tall lanes</title>
+    <title>FreeGantt harness — Cursor line colour tokens</title>
     <style>
       body {
         font-family: system-ui, sans-serif;
         margin: 2rem;
       }
       .fg-gantt {
-        /* One 64px Lane per Row puts the first Row's bar right under the Cursor line label. */
-        --fg-lane-height: 64px;
         height: 320px;
         border: 1px solid #ccc;
       }
@@ -18,8 +16,8 @@
   </head>
   <body>
     <main>
-      <h1>FreeGantt — Cursor line over tall lanes</h1>
-      <p>Drag the first bar. The Cursor line label must stay above the bars it overlaps.</p>
+      <h1>FreeGantt — Cursor line colour tokens</h1>
+      <p>Fixture for the Cursor line colour tokens. The e2e spec sets them and reads the computed colours.</p>
       <div id="gantt" class="fg-gantt"></div>
     </main>
     <script type="module" src="./cursor-line-label.ts"></script>

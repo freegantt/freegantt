@@ -654,7 +654,7 @@ The tint over the one tick that holds today. The tick is the finest header band'
 _Avoid_: Today column (a Column is a Grid column), Today line (a stroke at one Instant, not a tint over a tick)
 
 **Cursor line**:
-A hot-path hairline at the Instant under the pointer during a pointer drag. Paint is `.fg-cursor-line` / `.fg-cursor-line-label`, singleton nodes moved by `applyState` via `InteractionState.cursorX` / `cursorLabel`. Reuses `--fg-date-line-color`. Never a `frame.decorations` Date line — those are authored markers; this one tracks the pointer and parks when the drag ends. The caption is `cursorLabelForX` in `layout/` (`instantForX` → `snapInstant` → `formatDate`). `gantt.dragLabel` replaces the caption with the app's text.
+A hot-path hairline at the Instant under the pointer during a pointer drag. Paint is `.fg-cursor-line` / `.fg-cursor-line-label`, singleton nodes moved by `applyState` via `InteractionState.cursorX` / `cursorLabel`. Themed by `--fg-cursor-line-color` (stroke and chip fill, falls back to `--fg-date-line-color`) and `--fg-cursor-line-label-color` (chip ink, falls back to `--fg-date-line-label-color`). Never a `frame.decorations` Date line — those are authored markers; this one tracks the pointer and parks when the drag ends. The caption is `cursorLabelForX` in `layout/` (`instantForX` → `snapInstant` → `formatDate`). `gantt.dragLabel` replaces the caption with the app's text.
 _Avoid_: Date line (authored, in the frame), Today line, cursor (the CSS `cursor` property on a bar)
 
 **Today line margin**:

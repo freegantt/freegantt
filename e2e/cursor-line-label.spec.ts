@@ -44,13 +44,35 @@ test('the Cursor line tokens fall back to the Date line tokens', async ({ page }
   expect(await cursorLineColors(page)).toEqual(dateLine);
 });
 
+// A Date line stroke and label must keep the Date line colours when only the Cursor tokens are set.
+async function dateLineColors(page: import('@playwright/test').Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('#gantt')!;
+    const line = document.createElement('div');
+    line.className = 'fg-date-line';
+    const label = document.createElement('div');
+    label.className = 'fg-date-line-label';
+    host.append(line, label);
+    const colors = [
+      getComputedStyle(line).borderLeftColor,
+      getComputedStyle(label).backgroundColor,
+      getComputedStyle(label).color,
+    ];
+    line.remove();
+    label.remove();
+    return colors;
+  });
+}
+
 test('the Cursor line tokens theme the cursor apart from the Date lines', async ({ page }) => {
   await page.goto('/e2e/cursor-line-label.html');
   await expect(page.locator('#gantt .fg-bar').first()).toBeVisible();
+  const dateLineBefore = await dateLineColors(page);
   await page.evaluate(() => {
     const host = document.querySelector<HTMLElement>('#gantt')!;
     host.style.setProperty('--fg-cursor-line-color', 'rgb(1, 2, 3)');
     host.style.setProperty('--fg-cursor-line-label-color', 'rgb(4, 5, 6)');
   });
   expect(await cursorLineColors(page)).toEqual(['rgb(1, 2, 3)', 'rgb(1, 2, 3)', 'rgb(4, 5, 6)']);
+  expect(await dateLineColors(page)).toEqual(dateLineBefore);
 });
