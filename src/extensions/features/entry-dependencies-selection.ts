@@ -9,7 +9,7 @@ import type { PluginContext } from '../../api/gantt.js';
 const CONNECTOR_PREFIX = 'dependency:';
 
 /** The connector id of one Dependency. */
-export function connectorIdOf(dependencyId: string): string {
+export function connectorIdOfDependencyId(dependencyId: string): string {
   return `${CONNECTOR_PREFIX}${dependencyId}`;
 }
 
@@ -57,7 +57,7 @@ export function connectorSelection(ctx: PluginContext, ports: ConnectorSelection
 
   function moveFocus(from: string, step: Step): void {
     const mounted = ports.dependencyIds().flatMap((id) => {
-      const line = ctx.view.dom.connectorFor(connectorIdOf(id));
+      const line = ctx.view.dom.connectorFor(connectorIdOfDependencyId(id));
       return line === undefined ? [] : [{ id, line }];
     });
     const index = mounted.findIndex((candidate) => candidate.id === from);

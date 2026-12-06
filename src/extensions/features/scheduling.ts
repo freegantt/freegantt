@@ -31,14 +31,15 @@ import type {
   StoreRowUpdated,
   StoreRowWrite,
 } from '../../model/index.js';
+import { edgesOf } from '../../api/dependency-source.js';
+import type { Dependency } from '../../api/dependency-source.js';
 import {
   ENTRY_DEPENDENCIES_ID,
-  edgesOf,
   readDependencies,
   successorsOfAddedDependencies,
   writesDependencies,
 } from './entry-dependencies.js';
-import type { Dependency, DependencyStoreView } from './entry-dependencies.js';
+import type { DependencyStoreView } from './entry-dependencies.js';
 import { CRITICAL_FIELD, FLOAT_FIELD, floatFields, floatWrites } from './scheduling-float.js';
 import type { HeldFloat } from './scheduling-float.js';
 

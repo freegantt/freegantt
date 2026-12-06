@@ -21,28 +21,12 @@ import type {
   PluginStoreView,
   StoreRowUpdated,
 } from '../../model/index.js';
-import { connectorIdOf, connectorSelection } from './entry-dependencies-selection.js';
+import { ENTRY_DEPENDENCIES_ID, edgesOf } from '../../api/dependency-source.js';
+import type { BarEdge, Dependency, DependencyLag, DependencyType } from '../../api/dependency-source.js';
+import { connectorIdOfDependencyId, connectorSelection } from './entry-dependencies-selection.js';
 
-/** The plugin id other plugins name in `requires`. */
-export const ENTRY_DEPENDENCIES_ID = 'freegantt.entryDependencies';
-
-/** Which edge of the predecessor drives which edge of the successor. */
-export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF';
-
-/** Days between the two edges. A negative lag lets the successor overlap its predecessor. */
-export interface DependencyLag {
-  readonly value: number;
-  readonly unit: 'day';
-}
-
-/** A Dependency as the store holds it and `all()` reads it. */
-export interface Dependency {
-  readonly id: string;
-  readonly fromId: EntryId;
-  readonly toId: EntryId;
-  readonly type: DependencyType;
-  readonly lag: DependencyLag;
-}
+export { ENTRY_DEPENDENCIES_ID };
+export type { Dependency, DependencyLag, DependencyType } from '../../api/dependency-source.js';
 
 /** A Dependency as a consumer writes it. The ids are loose strings. The lag unit must be `day`. */
 export interface DependencyInput {
@@ -105,22 +89,6 @@ interface DependencyRow {
 
 /** The rows `entryDependencies()` stores. A plugin that requires it reads them through `readDependencies`. */
 export type DependencyStoreView = PluginStoreView<DependencyRow>;
-
-type BarEdge = 'start' | 'end';
-
-/** Each type joins one edge of the predecessor to one edge of the successor. */
-export function edgesOf(type: DependencyType): readonly [from: BarEdge, to: BarEdge] {
-  switch (type) {
-    case 'FS':
-      return ['end', 'start'];
-    case 'SS':
-      return ['start', 'start'];
-    case 'FF':
-      return ['end', 'end'];
-    case 'SF':
-      return ['start', 'end'];
-  }
-}
 
 /** Which type joins these two edges? The inverse of `edgesOf`. */
 function typeOfEdges(from: BarEdge, to: BarEdge): DependencyType {
@@ -324,7 +292,7 @@ export function entryDependencies(options: EntryDependenciesOptions = {}): Entry
         all().map((dependency) => {
           const [fromEdge, toEdge] = edgesOf(dependency.type);
           return {
-            id: connectorIdOf(dependency.id),
+            id: connectorIdOfDependencyId(dependency.id),
             from: { entryId: dependency.fromId, edge: fromEdge },
             to: { entryId: dependency.toId, edge: toEdge },
             flags: selection.isSelected(dependency.id) ? { selected: true } : {},
