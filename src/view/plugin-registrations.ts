@@ -98,7 +98,8 @@ export class PluginRegistrations implements PluginRegistrar {
 
   /** The list `decorationProviders()` hands out, held between registration changes (#188). Every
    *  frame reads that list, and frames fire on scroll, so the hot path must allocate nothing
-   *  (`plans/01` §8). `registerDecoration` is the only writer, and it drops this on both edges. */
+   *  (`plans/01` §8). `registerDecoration` drops it on both edges and `refreshDecorations` drops it on
+   *  request. A scroll reuses the held array, so the runner keeps its last answer. */
   #activeDecorations: readonly RegisteredDecorationProvider[] | undefined;
 
   constructor(ports: PluginRegistrationPorts, variants: VariantRegistry) {
