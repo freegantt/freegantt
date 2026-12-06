@@ -38,6 +38,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - `navigationChange` fires only when its payload changes. The payload is `presetId`, `fit`, `canZoomIn`, `canZoomOut` and `visibleSpan`, compared by value. A vertical scroll or a content height change no longer fires it. A horizontal pan, a zoom and a pane resize that changes the time window still fire it. ([#721](https://github.com/freegantt/freegantt/issues/721))
 - Harness: the performance page counts rendered rows on `navigationChange` and on a capture-phase `scroll` listener.
+- `scheduling()` reads Dependencies from the installed Dependency source, so it no longer names `entryDependencies()` in `requires`. `[scheduling(), entryDependencies()]` still installs, in any order. With no source, the Dataset still throws `MissingPluginError`.
+- A Dependency source outside the Dataset that fires `change` with no Dataset commit now refreshes the scheduling findings.
 
 ### Upgrading from 0.3.0
 
@@ -50,6 +52,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - That listener covers a vertical scroll only. The library no longer signals a content height change through this event.
 
 #### Low impact
+
+**`scheduling().requires` is now absent.**
+
+- Who it reaches: code that reads `scheduling().requires`. The plugin sets `requiresDependencySource: true` instead.
+- Fix: read `requiresDependencySource`.
 
 **`EntryDependencies` has a new member: `dependencySource`.**
 

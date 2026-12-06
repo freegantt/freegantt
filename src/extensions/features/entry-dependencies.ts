@@ -98,9 +98,6 @@ interface DependencyRow {
   readonly predecessors: readonly PredecessorRow[];
 }
 
-/** The rows `entryDependencies()` stores. A plugin that requires it reads them through `readDependencies`. */
-export type DependencyStoreView = PluginStoreView<DependencyRow>;
-
 /** Which type joins these two edges? The inverse of `edgesOf`. */
 function typeOfEdges(from: BarEdge, to: BarEdge): DependencyType {
   if (from === 'end') return to === 'start' ? 'FS' : 'FF';
@@ -121,9 +118,8 @@ function toDependency(toId: EntryId, row: PredecessorRow): Dependency {
   return { id: row.id, fromId: row.fromId, toId, type: row.type, lag: row.lag };
 }
 
-/** Every Dependency in a store view, grouped by successor. A missing store holds none. */
-export function readDependencies(store: DependencyStoreView | undefined): readonly Dependency[] {
-  if (!store) return [];
+/** Every Dependency in a store view, grouped by successor. */
+function readDependencies(store: PluginStoreView<DependencyRow>): readonly Dependency[] {
   return [...store.all].flatMap(([toId, row]) => row.predecessors.map((p) => toDependency(toId, p)));
 }
 
@@ -133,7 +129,7 @@ const DEPENDENCY_STORE_NAME: PluginStoreName = `plugin:${ENTRY_DEPENDENCIES_ID}`
  * The successors that gained a Dependency, or hold a changed one, in these store row changes. A row that
  * only loses Dependencies adds none: a removed Dependency moves nobody. Rows of other stores are ignored.
  */
-export function successorsOfAddedDependencies(rows: readonly StoreRowUpdated[]): Set<EntryId> {
+function successorsOfAddedDependencies(rows: readonly StoreRowUpdated[]): Set<EntryId> {
   const successors = new Set<EntryId>();
   for (const { store, id, from, to } of rows) {
     if (store !== DEPENDENCY_STORE_NAME) continue;
@@ -151,7 +147,7 @@ export function successorsOfAddedDependencies(rows: readonly StoreRowUpdated[]):
 }
 
 /** Does any of these store row changes write the Dependency store? */
-export function writesDependencies(rows: readonly StoreRowUpdated[]): boolean {
+function writesDependencies(rows: readonly StoreRowUpdated[]): boolean {
   return rows.some(isDependencyRow);
 }
 

@@ -189,4 +189,10 @@ mutatedFileRedTest(
   'entry-lock-uses-public-seams: entry-lock.ts -> view/ boundary violation',
 );
 
+checkRedTestFile(
+  'src/extensions/features/scheduling-red-test.ts',
+  "// Deliberate boundary violation: scheduling reads Dependencies through the port, never the plugin.\nimport { entryDependencies } from './entry-dependencies.js';\n\nexport const redTest = entryDependencies;\n",
+  'scheduling-reads-dependencies-through-the-port: scheduling -> entry-dependencies import',
+);
+
 console.log('guard-red-test: all boundary and removable-leaf rules correctly blocked their violations.');
