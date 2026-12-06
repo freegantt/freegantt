@@ -56,7 +56,15 @@ const dataset = new Dataset<SeededCrewProps>({
     ? seededCrewInputs({ crewCount: entryCount, barsPerRow })
     : seededEntryInputs({ count: entryCount }),
   timeZone: 'UTC',
-  fields: [{ key: 'showDaysOnRow', type: 'boolean' }, { key: 'worker' }, { key: 'filled', type: 'boolean' }],
+  ...(denseLanes
+    ? {
+        fields: [
+          { key: 'showDaysOnRow', type: 'boolean' },
+          { key: 'worker' },
+          { key: 'filled', type: 'boolean' },
+        ],
+      }
+    : {}),
 });
 const buildMs = performance.now() - buildStart;
 
