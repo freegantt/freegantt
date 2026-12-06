@@ -5,8 +5,8 @@
 import type { Entry, EntryId, RowId } from '../model/index.js';
 import type { PlannedRow } from './rows/row-source.js';
 import type { RowContext, RowHeightResolver } from './row-height.js';
-import { laneBandsOf, laneCountOf, laneRowHeight } from './lane.js';
-import type { FrameLane, LaneLayout } from './lane.js';
+import { barLaneBandIn, laneBandsOf, laneCountOf, laneRowHeight, uniformLaneStack } from './lane.js';
+import type { BarLaneBand, FrameLane, LaneLayout } from './lane.js';
 import { HeaderTickPaintCache } from './header-tick.js';
 import { PrefixSumHeightIndex } from './row-height-index.js';
 import type { RowHeightIndex } from './row-height-index.js';
@@ -107,7 +107,7 @@ export class FrameMemory {
       bind.rowDetailHeights !== undefined && bind.rowDetailHeights.size > 0
         ? bind.rowDetailHeights
         : undefined;
-    const firstChangedDetail = this.#firstRowWithChangedDetail(this.#details, details);
+    const firstChangedDetail = this.#firstRowWhereMapsDiffer(this.#details, details, Object.is);
     this.#details = details;
 
     const countChanged = this.#cachedRowCount !== bind.plan.length;
@@ -142,11 +142,12 @@ export class FrameMemory {
     this.#datasetRevision = bind.datasetRevision;
   }
 
-  /** The index of the first planned Row whose Row detail height differs between two maps. `undefined`
-   *  when no Row in the plan changed, because a detail of a Row the plan lacks takes no room. */
-  #firstRowWithChangedDetail(
-    before: ReadonlyMap<RowId, number> | undefined,
-    after: ReadonlyMap<RowId, number> | undefined,
+  /** The index of the first planned Row whose value differs between two maps. `undefined` when no Row
+   *  in the plan changed, because a value of a Row the plan lacks takes no room. */
+  #firstRowWhereMapsDiffer<T>(
+    before: ReadonlyMap<RowId, T> | undefined,
+    after: ReadonlyMap<RowId, T> | undefined,
+    same: (a: T, b: T) => boolean,
   ): number | undefined {
     if (before === after) return undefined;
     let first: number | undefined;
@@ -154,8 +155,10 @@ export class FrameMemory {
       const row = this.#rowById.get(id);
       if (row !== undefined && (first === undefined || row.index < first)) first = row.index;
     };
-    for (const [id, height] of after ?? []) if (before?.get(id) !== height) note(id);
-    for (const [id, height] of before ?? []) if (after?.get(id) !== height) note(id);
+    const differs = (a: T | undefined, b: T | undefined): boolean =>
+      a === undefined || b === undefined ? a !== b : !same(a, b);
+    for (const [id, value] of after ?? []) if (differs(before?.get(id), value)) note(id);
+    for (const [id, value] of before ?? []) if (differs(after?.get(id), value)) note(id);
     return first;
   }
 
@@ -180,7 +183,15 @@ export class FrameMemory {
   lanesOfRow(index: number, top: number, height: number): readonly FrameLane[] {
     const count = this.laneCountOfRow(index);
     if (this.#lanes === undefined || count === 0) return NO_LANES;
-    return laneBandsOf(top, height, count, this.#lanes.geometry);
+    return laneBandsOf(top, height, uniformLaneStack(count, this.#lanes.geometry));
+  }
+
+  /** Call: `memory.laneBandOfEntry(entry, rowLanes)` — the Lane the Entry's Bar sits in and the band
+   *  that Lane draws. The last Lane takes a Bar whose Lane the Row does not hold. `undefined` when the
+   *  Row holds no Lanes or no rule places the Entry, so the Bar centres in its Row. */
+  laneBandOfEntry(entry: Entry | undefined, rowLanes: readonly FrameLane[]): BarLaneBand | undefined {
+    if (this.#lanes === undefined || entry === undefined) return undefined;
+    return barLaneBandIn(rowLanes, Math.floor(this.#lanes.rule.laneOf(entry)));
   }
 
   /** Call: `memory.heightOfRow(index)` — the height function's answer for the row, else the Lane
@@ -191,7 +202,9 @@ export class FrameMemory {
     if (planned === undefined) return this.#rowHeight;
     const lanes = this.laneCountOfRow(index);
     const laneHeight =
-      this.#lanes === undefined || lanes === 0 ? undefined : laneRowHeight(lanes, this.#lanes.geometry);
+      this.#lanes === undefined || lanes === 0
+        ? undefined
+        : laneRowHeight(uniformLaneStack(lanes, this.#lanes.geometry), this.#lanes.geometry);
     const resolve = this.#rowHeightOf;
     // A Lane Row never clips its stack: a default height taller than the stack wins, a shorter one does not.
     if (resolve === undefined) return Math.max(laneHeight ?? 0, this.#rowHeight);

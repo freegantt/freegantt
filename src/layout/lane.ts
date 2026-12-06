@@ -37,27 +37,57 @@ export function laneCountOf(layout: LaneLayout, row: RowContext): number {
   return Number.isFinite(count) && count > 0 ? count : 0;
 }
 
-function stackHeight(count: number, geometry: LaneGeometry): number {
-  return count * geometry.heightPx + (count - 1) * geometry.gapPx;
+/** The Lanes of one Row, measured from the top of the stack. A stack answers for any Lane of the
+ *  Row, so a caller never learns whether the Lanes share one height. */
+export interface LaneStack {
+  readonly count: number;
+  /** The height of one Lane. */
+  heightOf(lane: number): number;
+  /** The distance from the top of the stack to the top of one Lane. */
+  offsetOf(lane: number): number;
+  /** The height of the whole stack, gaps included and padding excluded. */
+  readonly height: number;
 }
 
-/** The Row height that holds `count` Lanes with the padding above and below. */
-export function laneRowHeight(count: number, geometry: LaneGeometry): number {
-  return 2 * geometry.paddingPx + stackHeight(count, geometry);
+/** The stack of `count` Lanes that all take the `--fg-lane-height` token. */
+export function uniformLaneStack(count: number, geometry: LaneGeometry): LaneStack {
+  const step = geometry.heightPx + geometry.gapPx;
+  return {
+    count,
+    heightOf: () => geometry.heightPx,
+    offsetOf: (lane) => lane * step,
+    height: count * geometry.heightPx + (count - 1) * geometry.gapPx,
+  };
+}
+
+/** The Row height that holds the stack with the padding above and below. */
+export function laneRowHeight(stack: LaneStack, geometry: LaneGeometry): number {
+  return 2 * geometry.paddingPx + stack.height;
 }
 
 /** The Lanes of a Row at `rowTop`. A Row taller than its stack centres the stack. */
-export function laneBandsOf(
-  rowTop: number,
-  rowHeight: number,
-  count: number,
-  geometry: LaneGeometry,
-): readonly FrameLane[] {
-  const first = rowTop + Math.max(0, (rowHeight - stackHeight(count, geometry)) / 2);
-  return Array.from({ length: count }, (_, lane) => ({
-    top: first + lane * (geometry.heightPx + geometry.gapPx),
-    height: geometry.heightPx,
+export function laneBandsOf(rowTop: number, rowHeight: number, stack: LaneStack): readonly FrameLane[] {
+  const first = rowTop + Math.max(0, (rowHeight - stack.height) / 2);
+  return Array.from({ length: stack.count }, (_, lane) => ({
+    top: first + stack.offsetOf(lane),
+    height: stack.heightOf(lane),
   }));
+}
+
+/** The Lane a Bar sits in, with the band that Lane draws. */
+export interface BarLaneBand extends FrameLane {
+  readonly lane: number;
+}
+
+/** The band a Bar of Lane `lane` takes in a Row. The last Lane takes a Bar whose Lane the Row does not
+ *  hold. `undefined` for a Row with no Lanes or a Lane that is no number, so the Bar centres. */
+export function barLaneBandIn(
+  rowLanes: readonly FrameLane[],
+  lane: number | undefined,
+): BarLaneBand | undefined {
+  if (rowLanes.length === 0 || lane === undefined || !Number.isFinite(lane)) return undefined;
+  const held = Math.min(Math.max(lane, 0), rowLanes.length - 1);
+  return { lane: held, ...rowLanes[held]! };
 }
 
 /** The Lane nearest content `y` — a Row with Lanes splits its whole height between them. A tie in a

@@ -115,7 +115,7 @@ where they do something beyond re-export.
 | `layout/row-drop-target.ts` | `dropPlaceFor(), RowsForDrop, DropPlace, DropPlaceAnswer` | Turns a resolved `RowDropZone` into where the drop lands in the tree — a parent, a rank among its current children, the Insertion line's depth and y — or a refusal for a group header row. |
 | `layout/column.ts` | `FrameColumn, ResolvedColumn, FieldCompare` | Pure data types for the grid-column paint shape and its locale-bound formatter. |
 | `layout/column-renderers.ts` | `meter(), image()` | Shipped Grid-column renderers as DOM-free description trees. `meter()` paints a percent as a track; `image()` paints a stored URL as an img. The look lives in the always-on sheet — a Column renderer cannot carry a css string the way a variant can. |
-| `layout/lane.ts` | `laneRowHeight()`, `laneBandsOf()` | Lane geometry: the Row height that holds n Lanes, and where each Lane sits. |
+| `layout/lane.ts` | `laneRowHeight()`, `laneBandsOf()`, `uniformLaneStack()` | Lane geometry: the Lane stack, the Row height that holds it, and where each Lane sits. |
 | `layout/header-tick.ts` | `HeaderTickPaintCache` | Calls the consumer's `headerTickRenderer` once per tick and caches the paint, so the frame loop allocates nothing. |
 | `layout/date-line.ts` | `resolveDateLines()` | Resolves the today-line and authored date lines into positioned `DateLine` decorations. |
 | `layout/today-highlight.ts` | `resolveTodayHighlight()` | Turns the `todayHighlight` option into its normal form: `false` or `{ layer }`. |

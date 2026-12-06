@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { laneAtY, laneBandsOf, laneCountOf, laneRowHeight } from './lane.js';
+import { laneAtY, laneBandsOf, laneCountOf, laneRowHeight, uniformLaneStack } from './lane.js';
 import type { LaneGeometry, LaneLayout } from './lane.js';
 import type { Entry } from '../model/index.js';
 
@@ -12,19 +12,28 @@ const layoutOf = (count: number): LaneLayout => ({
 
 describe('lane geometry', () => {
   it('gives a row with one Lane 50 px and a row with two Lanes 86 px', () => {
-    expect(laneRowHeight(1, geometry)).toBe(50);
-    expect(laneRowHeight(2, geometry)).toBe(86);
+    expect(laneRowHeight(uniformLaneStack(1, geometry), geometry)).toBe(50);
+    expect(laneRowHeight(uniformLaneStack(2, geometry), geometry)).toBe(86);
   });
 
   it('stacks Lanes from the padding when the row is exactly as tall as its Lanes', () => {
-    expect(laneBandsOf(100, 86, 2, geometry)).toEqual([
+    expect(laneBandsOf(100, 86, uniformLaneStack(2, geometry))).toEqual([
       { top: 110, height: 30 },
       { top: 146, height: 30 },
     ]);
   });
 
   it('centres the stack in a row taller than its Lanes', () => {
-    expect(laneBandsOf(0, 100, 1, geometry)).toEqual([{ top: 35, height: 30 }]);
+    expect(laneBandsOf(0, 100, uniformLaneStack(1, geometry))).toEqual([{ top: 35, height: 30 }]);
+  });
+
+  it('a uniform stack keeps the token formula', () => {
+    const stack = uniformLaneStack(3, geometry);
+    expect(stack.count).toBe(3);
+    expect(stack.height).toBe(3 * 30 + 2 * 6);
+    expect([0, 1, 2].map((lane) => stack.heightOf(lane))).toEqual([30, 30, 30]);
+    expect([0, 1, 2].map((lane) => stack.offsetOf(lane))).toEqual([0, 36, 72]);
+    expect(laneRowHeight(stack, geometry)).toBe(2 * 10 + stack.height);
   });
 
   it.each([
@@ -38,7 +47,7 @@ describe('lane geometry', () => {
 });
 
 describe('laneAtY', () => {
-  const bands = laneBandsOf(0, 86, 2, geometry);
+  const bands = laneBandsOf(0, 86, uniformLaneStack(2, geometry));
 
   it('picks the band that holds y', () => {
     expect(laneAtY(bands, 20)).toBe(0);

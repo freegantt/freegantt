@@ -274,6 +274,21 @@ describe('FrameMemory lanes (ADR 0043)', () => {
     expect([0, 1, 2].map((i) => memory.heightOfRow(i))).toEqual([50, 86, 32]);
   });
 
+  it('laneBandOfEntry gives the last Lane for a Lane past the count', () => {
+    const memory = new FrameMemory();
+    memory.sync({
+      plan: planOf(entries),
+      rowHeight: 32,
+      lanes: { rule: { laneCount: () => 2, laneOf: () => 7 }, geometry },
+      entries,
+      registry,
+      datasetRevision: 0,
+    });
+    const rowLanes = memory.lanesOfRow(0, 0, 86);
+    expect(memory.laneBandOfEntry(entries[0], rowLanes)).toEqual({ lane: 1, top: 46, height: 30 });
+    expect(memory.laneBandOfEntry(entries[0], [])).toBeUndefined();
+  });
+
   it('keeps a Lane Row as tall as its Lanes when the default Row height is smaller', () => {
     const memory = new FrameMemory();
     memory.sync({
