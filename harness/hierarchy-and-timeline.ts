@@ -35,6 +35,7 @@ import type {
 } from 'freegantt';
 import { hierarchyEntryInputs, hierarchyFieldOptions } from '../fixtures/hierarchy-dataset.js';
 import type { HierarchyEntryProps } from '../fixtures/hierarchy-dataset.js';
+import { emptyDayHoverCue } from './plugins/empty-day-hover-cue.js';
 import { phaseHierarchy } from './plugins/phase-hierarchy.js';
 import type { PhaseProps } from './plugins/phase-hierarchy.js';
 import { mountGanttToolbar } from './gantt-toolbar.js';
@@ -227,7 +228,14 @@ const gantt = new Gantt<HierarchyProps>({
   rowSource: freshRowSource(rowsModeSelect.value),
   range: 'fitDataset',
   preset: 'weekAndMonth',
-  plugins: [inlineEditing()],
+  plugins: [
+    inlineEditing(),
+    // The segments row adds a bar on a click, so only that row offers the cue.
+    emptyDayHoverCue({
+      className: 'demo-hover-cue',
+      offersAdd: (rowId) => dataset.entries.get(rowId)?.read('showDaysOnRow') === true,
+    }),
+  ],
   variants: [crewDayVariant('insideOrNone')],
   dateLines: [STATUS_CHECK_LINE],
 });

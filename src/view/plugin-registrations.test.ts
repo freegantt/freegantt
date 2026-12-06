@@ -264,3 +264,18 @@ describe('refreshConnectors', () => {
     expect(counts.frames).toBe(framesBefore + 1);
   });
 });
+
+describe('refreshDecorations', () => {
+  it('hands the layout a new provider list and asks for a frame', () => {
+    const { registrations, counts } = harness();
+    registrations.registerDecoration('overBars', () => []);
+    const before = registrations.decorationProviders();
+    const framesBefore = counts.frames;
+
+    registrations.refreshDecorations();
+
+    expect(registrations.decorationProviders()).not.toBe(before);
+    expect(registrations.decorationProviders()).toHaveLength(1);
+    expect(counts.frames).toBe(framesBefore + 1);
+  });
+});

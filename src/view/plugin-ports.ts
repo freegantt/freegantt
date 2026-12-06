@@ -375,6 +375,12 @@ export interface PluginContextParts<TGantt = unknown, TDataset = unknown> {
      *  kind: 'rangeBand', start: day, end: ctx.time.addDays(day, 1) })))`. The returned `Disposer`
      *  removes the provider sooner (#155). */
     registerDecoration(layer: DecorationLayer, provider: DecorationProvider): Disposer;
+    /** Asks every decoration provider again and repaints the decorations. Call it when state that
+     *  only the screen shows changes, such as the day under the mouse. Several calls before the
+     *  next frame give one repaint. It writes nothing to the Dataset, makes no undo step and fires
+     *  no change event. After the Gantt is destroyed, the call does nothing.
+     *  Call: `ctx.view.refreshDecorations()`. */
+    refreshDecorations(): void;
     /** Registers a connector provider. It names the two bar edges a line joins. Core finds the
      *  bars, routes the path and clips it to the window. Legal only while `setup` runs. Disposing
      *  this plugin removes the provider. Call: `ctx.view.registerConnector(() => related.map((r) => ({
@@ -590,6 +596,7 @@ export function buildPluginPorts(
         registerWhileOpen(() => shell.registrations.registerDecoration(layer, provider)),
       registerConnector: (provider) =>
         registerWhileOpen(() => shell.registrations.registerConnector(provider)),
+      refreshDecorations: () => shell.registrations.refreshDecorations(),
       refreshConnectors: () => shell.registrations.refreshConnectors(),
       onConnect: (handler) => registerWhileOpen(() => shell.registrations.registerConnectHandler(handler)),
       variantFor: (entry) => shell.variantFor(entry),

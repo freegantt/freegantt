@@ -57,6 +57,7 @@ export interface PluginRegistrationPorts {
 export interface PluginRegistrar {
   registerRenderer<P extends RendererPoint>(point: P, renderer: RendererFor<P>, pluginId: PluginId): Disposer;
   registerDecoration(layer: DecorationLayer, provider: DecorationProvider): Disposer;
+  refreshDecorations(): void;
   registerConnector(provider: ConnectorProvider): Disposer;
   refreshConnectors(): void;
   registerConnectHandler(handler: ConnectHandler): Disposer;
@@ -97,7 +98,8 @@ export class PluginRegistrations implements PluginRegistrar {
 
   /** The list `decorationProviders()` hands out, held between registration changes (#188). Every
    *  frame reads that list, and frames fire on scroll, so the hot path must allocate nothing
-   *  (`plans/01` §8). `registerDecoration` is the only writer, and it drops this on both edges. */
+   *  (`plans/01` §8). `registerDecoration` drops it on both edges and `refreshDecorations` drops it on
+   *  request. A scroll reuses the held array, so the runner keeps its last answer. */
   #activeDecorations: readonly RegisteredDecorationProvider[] | undefined;
 
   constructor(ports: PluginRegistrationPorts, variants: VariantRegistry) {
@@ -129,6 +131,14 @@ export class PluginRegistrations implements PluginRegistrar {
         this.#ports.requestFrame();
       },
     );
+  }
+
+  /** Screen-only provider state changed, so every provider answers again. Dropping the held list
+   *  gives the layout a new list, and the decoration runner reads a new list as a stale answer.
+   *  Frame requests merge, so calls before one frame draw once. */
+  refreshDecorations(): void {
+    this.#activeDecorations = undefined;
+    this.#ports.requestFrame();
   }
 
   /** A connector changes what paints, so the repaint runs on both edges, and the held list goes

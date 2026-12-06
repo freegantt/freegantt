@@ -14,6 +14,13 @@
         border: 1px solid var(--rule-strong);
         border-radius: var(--radius-surface);
       }
+      /* A dashed one-day cell where a click adds a bar. */
+      .demo-hover-cue {
+        border: 2px dashed var(--fg-bar-fill);
+        border-radius: 4px;
+        background: transparent;
+        pointer-events: none;
+      }
       /* The Today tokens are plain custom properties on the Gantt's own container. */
       .today-panel {
         grid-column: 1 / -1;
