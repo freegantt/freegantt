@@ -262,6 +262,17 @@ describe('LaneFit', () => {
     expect(observerOf().observed.length).toBe(observedBefore + 1);
   });
 
+  it('keeps the growth of an Entry when only a plugin-store row changes', () => {
+    const h = harness();
+    const label = paint(h, 'e1');
+    h.fit.track([frameBar('e1')]);
+    observerOf().report(label, 2 * LINE);
+    h.fit.forgetEntries(
+      changeSet({ updated: [{ store: 'locks', id: entryId('e1'), from: false, to: true }] as never }),
+    );
+    expect(growthOf(h, 'r1')).toEqual([LINE]);
+  });
+
   it('keeps every measurement when the rule changes, and reads each Entry lane again', () => {
     const h = harness();
     const label = paint(h, 'e1');

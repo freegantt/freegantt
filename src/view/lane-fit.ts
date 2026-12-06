@@ -9,8 +9,10 @@ import {
   BAR_LABEL_CLASS,
   LABEL_WRAP_ATTRIBUTE,
 } from '../render/dom/dom-contract.js';
+import { fieldRowsOf } from '../data/change-set.js';
 import { laneGrowthOf } from '../layout/index.js';
 import type { FrameBar } from '../layout/index.js';
+import { barIdFromDataset } from '../model/ids.js';
 import type { BarId, ChangeSet, EntryId, RowId } from '../model/index.js';
 
 /** The painted label of a Bar that wraps. A Bar without the attribute paints one line. */
@@ -101,7 +103,7 @@ export class LaneFit {
   forgetEntries(changeSet: ChangeSet): void {
     const touched = new Set<EntryId>([
       ...changeSet.removed.map(({ entity }) => entity.id),
-      ...changeSet.updated.map(({ id }) => id),
+      ...fieldRowsOf(changeSet).map(({ id }) => id),
     ]);
     for (const [barId, measure] of this.#measures) {
       if (touched.has(measure.entryId)) this.#measures.delete(barId);
@@ -136,8 +138,8 @@ export class LaneFit {
   #paintedLabels(): Map<Element, BarId> {
     const labels = new Map<Element, BarId>();
     for (const label of Array.from(this.#ports.pane.querySelectorAll(WRAPPING_LABEL_SELECTOR))) {
-      const id = label.parentElement?.getAttribute(BAR_ID_ATTRIBUTE) as BarId | null | undefined;
-      if (id !== null && id !== undefined && this.#painted.has(id)) labels.set(label, id);
+      const id = barIdFromDataset(label.parentElement?.getAttribute(BAR_ID_ATTRIBUTE) ?? undefined);
+      if (id !== undefined && this.#painted.has(id)) labels.set(label, id);
     }
     return labels;
   }
