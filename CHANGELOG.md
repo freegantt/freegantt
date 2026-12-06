@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 ### Fixed
 
 - A dragged bar stays under the pointer when the timeline pans, and the drop lands at the Cursor line. A bar move and a resize count the pan as travel, and a pan with a still pointer moves the preview. On a shared x axis, a shorter Gantt stops counting at its own extent. ([#717](https://github.com/freegantt/freegantt/issues/717))
+- `ctx.view.refreshConnectors()` requests no frame after `gantt.destroy()`. Before, a plugin that kept its context could schedule a render on a destroyed Gantt.
 
 ### Upgrading from 0.3.0
 
