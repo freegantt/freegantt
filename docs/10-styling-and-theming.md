@@ -81,6 +81,7 @@ not a consumer's to set" below for the four channels.
 | `--fg-cell-padding-block` | `4px` | `.fg-col-header`, `.fg-row-label`, `.fg-row-cell` |
 | `--fg-indent-width` | `12px` | `.fg-row-label` indent calc, `.fg-row-twisty` width — one hierarchy-depth step |
 | `--fg-bar-label-gap` | `8px` | `pixel-property.ts`, read once at `mount()` — `.fg-bar-label` inline padding, and the gap between a bar's right edge and an outside label |
+| `--fg-bar-label-max-lines` | `2` | `.fg-bar[data-label-wrap] .fg-bar-label` — the most lines a wrapping label shows. The last line ends in an ellipsis. Under `lanes.height: 'fitLabels'`, the Lane grows to hold them |
 | `--fg-z-overlay` | `3` | `.fg-overlay` CSS rule directly (not `pixel-property.ts` — a stacking position, not a layout number). Set above every internal layer (the grid header, the timeline header, a dragged column header, the date cursor line) so a mounted `.fg-popup` — a tooltip or a `contextMenu()` — always paints, and hit-tests, above them. Raise it further when this Gantt sits inside a consumer's own stacking context |
 | `--fg-full-width-row-layer-top` | `0px` | `.fg-full-width-row-layer-clip` top edge. The Gantt writes it: the header height, so the clip starts under the header. Do not set it. |
 
@@ -339,7 +340,7 @@ rename.
 | `.fg-tick-line` | Vertical grid line in the timeline body. One per finest-band tick. |
 | `.fg-row-band` | Timeline copy of a grid row's zebra, hover, and selection paint. |
 | `.fg-bar` | One Bar. Every look wears this class, diamonds included. `data-unstyled` means the variant's `paint` owns the whole box, so the library draws no fill, border, radius or padding. |
-| `.fg-bar-label` | The bar's own text child. Hidden (`data-label='hidden'`) until its bar is wide enough, under `barLabels: 'insideOrNone'`, or until the next Bar in the lane leaves room, under `'outsideOrNone'`. |
+| `.fg-bar-label` | The bar's own text child. Hidden (`data-label='hidden'`) until its bar is wide enough, under `barLabels: 'insideOrNone'`, or until the next Bar in the lane leaves room, under `'outsideOrNone'`. A Bar with `data-label-wrap` (`barLabels.wrap: true`, `'inside'`, in a Lane) breaks the label onto up to `--fg-bar-label-max-lines` lines. It takes `line-height: 1.2`. Keep a number or a length there: `lanes.height: 'fitLabels'` reads the computed line height to size the Lane. |
 | `.fg-bar-handle` | Shared resize-handle pair, moved onto the resizable bar. |
 | `.fg-connector-copy` | The copy of the selected connector above the bars. It takes no pointer events. |
 | `.fg-connector-arrow` | The arrowhead shape inside the connector layer. `connectorArrow: 'none'` removes it. |

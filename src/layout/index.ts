@@ -151,8 +151,8 @@ export type {
   ScrollAxisBinding,
   ScrollAxisBindingHandle,
 } from './viewport/scroll-axis.js';
-export { laneAtY, laneBandsOf, laneCountOf, laneRowHeight } from './lane.js';
-export type { FrameLane, LaneGeometry, LaneLayout, LaneRule } from './lane.js';
+export { laneAtY, laneBandsOf, laneCountOf, laneGrowthOf, laneRowHeight } from './lane.js';
+export type { FrameLane, LaneGeometry, LaneHeight, LaneLayout, LaneRule } from './lane.js';
 export type { RowContext, RowHeight, RowHeightContext, RowHeightResolver } from './row-height.js';
 export type { HeaderTickContext, HeaderTickPaint, HeaderTickRenderer } from './header-tick.js';
 export { PrefixSumHeightIndex } from './row-height-index.js';

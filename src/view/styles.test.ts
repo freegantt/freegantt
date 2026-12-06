@@ -194,6 +194,16 @@ describe('ensureBaseStyles', () => {
     expect(css).toMatch(/\.fg-date-line-label\[data-placement='belowHeader'\]\s*\{[^}]*top:\s*100%/);
   });
 
+  it('the wrap rule clamps to --fg-bar-label-max-lines and sets a line height', () => {
+    clearStyles();
+    ensureBaseStyles(document);
+    const css = document.head.querySelector('style[data-freegantt-styles]')?.textContent ?? '';
+    const rule = css.match(/\.fg-bar\[data-label-wrap\] \.fg-bar-label \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('-webkit-line-clamp: var(--fg-bar-label-max-lines, 2)');
+    expect(rule).toContain('line-height: 1.2');
+    expect(css).toContain('--fg-bar-label-max-lines: 2;');
+  });
+
   it('setting --fg-bar-fill on the container before construction overrides the shipped default', () => {
     clearStyles();
     const container = makeContainer();

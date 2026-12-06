@@ -17,6 +17,7 @@ import {
   timeShading,
 } from 'freegantt';
 import type {
+  BarLabelSpec,
   DatasetEventMap,
   DateLineInput,
   Duration,
@@ -131,7 +132,12 @@ const STATUS_CHECK_LINE: DateLineInput = { placeAt: '2026-03-10', label: 'Status
 // answers it. Its label uses `insideOrNone` (#435): each day tile sits edge to edge with the next,
 // so a label too wide for its own tile paints no label at all, never one that spills into the
 // neighbour.
-type CrewDayLabelPolicy = 'insideOrNone' | 'outsideOrNone';
+type CrewDayLabelPolicy = 'insideOrNone' | 'outsideOrNone' | 'insideWrapped';
+
+const crewDayLabels = (policy: CrewDayLabelPolicy): BarLabelSpec =>
+  policy === 'insideWrapped'
+    ? { field: 'worker', policy: 'inside', wrap: true }
+    : { field: 'worker', policy };
 
 /** The library draws the bar: fill, border and radius. `paint` only picks the class. */
 function crewDayVariant(policy: CrewDayLabelPolicy): EntryVariant<HierarchyProps> {
@@ -144,7 +150,7 @@ function crewDayVariant(policy: CrewDayLabelPolicy): EntryVariant<HierarchyProps
         'crew-day-open': entry.read('filled') !== true,
       },
     }),
-    barLabels: { field: 'worker', policy },
+    barLabels: crewDayLabels(policy),
     css: `
     .crew-day-filled { background: var(--fg-bar-fill); }
     .crew-day-open { background: repeating-linear-gradient(45deg, var(--rule) 0, var(--rule) 6px, var(--surface-sunk) 6px, var(--surface-sunk) 12px); }
@@ -162,7 +168,7 @@ function crewChipVariant(policy: CrewDayLabelPolicy): EntryVariant<HierarchyProp
     paint: ({ entry }) => ({
       class: { 'crew-chip': true, 'crew-chip-open': entry.read('filled') !== true },
     }),
-    barLabels: { field: 'worker', policy },
+    barLabels: crewDayLabels(policy),
     css: `
     .crew-chip { background: var(--fg-bar-fill); border-radius: 999px; }
     .crew-chip-open { background: transparent; border: 2px dashed var(--fg-bar-fill); }
@@ -194,6 +200,7 @@ const crewDaysBtn = document.querySelector<HTMLButtonElement>('#crew-days-btn')!
 const localeSelect = document.querySelector<HTMLSelectElement>('#locale-select')!;
 const rangeModeSelect = document.querySelector<HTMLSelectElement>('#range-mode')!;
 const dateLinesCheckbox = document.querySelector<HTMLInputElement>('#date-lines-checkbox')!;
+const laneFitCheckbox = document.querySelector<HTMLInputElement>('#lane-fit-checkbox')!;
 const lanesCheckbox = document.querySelector<HTMLInputElement>('#lanes-checkbox')!;
 const tallRowsCheckbox = document.querySelector<HTMLInputElement>('#tall-rows-checkbox')!;
 const headerPresetSelect = document.querySelector<HTMLSelectElement>('#header-preset')!;
@@ -417,14 +424,17 @@ const TICK_LINES: Readonly<Record<string, TickLines>> = {
 };
 
 function applyCrewDayVariant(): void {
-  const policy: CrewDayLabelPolicy =
-    labelPolicySelect.value === 'outsideOrNone' ? 'outsideOrNone' : 'insideOrNone';
+  const policy = labelPolicySelect.value as CrewDayLabelPolicy;
   gantt.variants = [unstyledDaysCheckbox.checked ? crewChipVariant(policy) : crewDayVariant(policy)];
 }
 
-lanesCheckbox.addEventListener('change', () => {
-  gantt.lanes = lanesCheckbox.checked ? framingCrewLanes : undefined;
-});
+function applyCrewLanes(): void {
+  if (laneFitCheckbox.checked) gantt.lanes = { ...framingCrewLanes, height: 'fitLabels' };
+  else gantt.lanes = lanesCheckbox.checked ? framingCrewLanes : undefined;
+}
+
+lanesCheckbox.addEventListener('change', applyCrewLanes);
+laneFitCheckbox.addEventListener('change', applyCrewLanes);
 
 tallRowsCheckbox.addEventListener('change', () => {
   gantt.rowHeight = tallRowsCheckbox.checked ? tallParentRows : defaultRowHeight;

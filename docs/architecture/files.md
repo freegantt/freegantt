@@ -115,7 +115,7 @@ where they do something beyond re-export.
 | `layout/row-drop-target.ts` | `dropPlaceFor(), RowsForDrop, DropPlace, DropPlaceAnswer` | Turns a resolved `RowDropZone` into where the drop lands in the tree — a parent, a rank among its current children, the Insertion line's depth and y — or a refusal for a group header row. |
 | `layout/column.ts` | `FrameColumn, ResolvedColumn, FieldCompare` | Pure data types for the grid-column paint shape and its locale-bound formatter. |
 | `layout/column-renderers.ts` | `meter(), image()` | Shipped Grid-column renderers as DOM-free description trees. `meter()` paints a percent as a track; `image()` paints a stored URL as an img. The look lives in the always-on sheet — a Column renderer cannot carry a css string the way a variant can. |
-| `layout/lane.ts` | `laneRowHeight()`, `laneBandsOf()` | Lane geometry: the Row height that holds n Lanes, and where each Lane sits. |
+| `layout/lane.ts` | `laneRowHeight()`, `laneBandsOf()`, `uniformLaneStack()` | Lane geometry: the Lane stack, the Row height that holds it, and where each Lane sits. |
 | `layout/header-tick.ts` | `HeaderTickPaintCache` | Calls the consumer's `headerTickRenderer` once per tick and caches the paint, so the frame loop allocates nothing. |
 | `layout/date-line.ts` | `resolveDateLines()` | Resolves the today-line and authored date lines into positioned `DateLine` decorations. |
 | `layout/today-highlight.ts` | `resolveTodayHighlight()` | Turns the `todayHighlight` option into its normal form: `false` or `{ layer }`. |
@@ -193,6 +193,7 @@ where they do something beyond re-export.
 | `view/gantt-dom.ts` | `GanttDom, ContainerDom, DomTarget` | This Gantt's rendered DOM as a read surface: is this node mine, what is it, where is the element for this entry. |
 | `view/gantt-hit.ts` | `GanttHit, GanttHitPorts, hitAt, isEmptyTimeline` | What lies under one client point: the pane, the Row, the Instant, the Lane, and the Bar or Connector. `Gantt.hitTest` and `timelineActivate` both read it. |
 | `view/mount-layer.ts` | `MountLayer` | Where a plugin mounts and how it stays put. Overlay escapes the pane box; row layer travels with the rows. |
+| `view/lane-fit.ts` | `LaneFit, LaneFitPorts` | Measures the painted wrapping labels with one observer and answers how much each Lane grows. Exists only while `lanes.height` is `'fitLabels'`. |
 | `view/row-details.ts` | `RowDetails` | Mounts, measures and places the content a plugin presents under a Row. Costs nothing while no Row detail is open. |
 | `view/row-layout-watch.ts` | `RowLayoutWatch` | Tells a plugin after a frame moved a row top or height. A scroll never does. |
 | `view/column-chrome.ts` | `ColumnChrome` | Grid-column resolve, live resize/reorder preview, and the one commit sequence pointer drag and `gantt.gridColumns = …` share. |

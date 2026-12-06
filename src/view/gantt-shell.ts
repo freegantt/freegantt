@@ -28,6 +28,7 @@ import type {
   RowHeight,
   RowDropZone,
   RowsForDrop,
+  LaneLayout,
   LaneRule,
   DragLabelResolver,
   HeaderTickRenderer,
@@ -65,7 +66,9 @@ import type {
 import type { EntryRulePorts } from '../layout/entry-rule.js';
 
 import { RowLayoutWatch } from './row-layout-watch.js';
+import { LaneFit } from './lane-fit.js';
 import { RowDetails } from './row-details.js';
+import type { LaneFitPorts } from './lane-fit.js';
 import type { RowDetailsPorts } from './row-details.js';
 import { createDomBackend } from '../render/dom/index.js';
 import { readPixelProperty } from '../render/dom/pixel-property.js';
@@ -172,7 +175,7 @@ import { proposeConnect } from './connect-proposal.js';
 import type { ColumnGestureContext } from './column-gesture-context.js';
 import { DEFAULT_GRID_COLUMNS, resolveGanttFields } from './grid-columns.js';
 import type { ResolveColumnsBind } from './grid-columns.js';
-import { resolveBarLabelPolicy, resolveBarLabelText } from './bar-labels.js';
+import { barLabelWraps, resolveBarLabelPolicy, resolveBarLabelText } from './bar-labels.js';
 import type { ResolveBarLabelPorts } from './bar-labels.js';
 
 import { ColumnChrome } from './column-chrome.js';
@@ -864,6 +867,10 @@ export class GanttShell {
   );
   /** The content plugins present under a Row (`ctx.view.presentRowDetail`). Built with the panes. */
   #rowDetails!: RowDetails;
+  /** What the painted wrapping labels measured. Exists only while the Lane rule fits Lanes to labels. */
+  #laneFit: LaneFit | undefined;
+  /** The Lane rule `#laneFit` last grouped its measures by, so a new rule object regroups them once. */
+  #laneFitLayout: LaneLayout | undefined;
   /** Review N1/A3: this Gantt's own rendered DOM, as questions a plugin asks through `ctx.view.dom`.
    *  Constructed beside the overlay, and for the same reason. */
   #dom: ContainerDom;
@@ -893,6 +900,7 @@ export class GanttShell {
     this.#teardown.add(() => this.#rowLayoutWatch.destroy());
     this.#rowDetails = new RowDetails(this.#rowDetailsPorts());
     this.#teardown.add(() => this.#rowDetails.destroy());
+    this.#teardown.add(() => this.#laneFit?.destroy());
     this.#overlay = new DomMountLayer(
       this.#panes.overlay,
       () => this.#paneLayout.overlayBounds(),
@@ -1055,6 +1063,7 @@ export class GanttShell {
     // dataset-change-subscription.ts).
     this.#datasetChanges = subscribeToDatasetChanges(options.dataset, (changeSet) => {
       this.#layout.invalidateForChange(changeSet);
+      this.#laneFit?.forgetEntries(changeSet);
       this.#entrySelection.forgetEntriesTheDatasetDropped(changeSet);
       // #496 L2: a load is a new baseline, not an edit. Collapse state returns to where this Gantt
       // started — the same way the selection above already clears, since every old id sits in
@@ -1294,6 +1303,10 @@ export class GanttShell {
       // Gantt's own `barLabels`. A merge needs the row's own variant, and only an Entry names one.
       resolveBarLabelPolicy: (entry) =>
         resolveBarLabelPolicy(this.#frameSettings.barLabels, this.variantFor(entry).barLabels),
+      // A label wraps only where the Lane rule fits its Lanes to labels, so a Gantt without that rule paints as before.
+      resolveBarLabelWrap: (entry) =>
+        this.#frameSettings.lanes?.height === 'fitLabels' &&
+        barLabelWraps(this.#frameSettings.barLabels, this.variantFor(entry).barLabels),
       resolveBarUnstyled: (entry) => this.variantFor(entry).unstyled,
       readDateLineLabelPlacement: () => this.#frameSettings.dateLineLabelPlacement,
       // ADR 0018: a variant's own `paint` first, because it names the rows it covers. Then
@@ -3653,12 +3666,48 @@ export class GanttShell {
    *  detail the plugin presented since then counts, so the Rows below it answer at their new place. */
   #planRows(): void {
     this.#rowDetails.measurePending();
+    this.#syncLaneFit();
     this.#layout.ensureRowPlan(this.#rowPlanInput(), {
       rowHeight: this.#frameSettings.rowHeight,
       ...this.#frameSettings.rowHeightFunction(),
       rowDetailHeights: this.#rowDetails.heights,
+      ...this.#laneGrowthInput(),
       registry: this.#registrations.variants,
     });
+  }
+
+  /** Keeps `#laneFit` in step with the Lane rule. It exists while the rule fits labels. A new rule object regroups its measures. */
+  #syncLaneFit(): void {
+    const layout = this.#frameSettings.rowHeightFunction().lanes;
+    if (layout?.rule.height !== 'fitLabels') {
+      this.#laneFit?.destroy();
+      this.#laneFit = undefined;
+      this.#laneFitLayout = undefined;
+      return;
+    }
+    this.#laneFit ??= new LaneFit(this.#laneFitPorts());
+    if (this.#laneFitLayout !== undefined && this.#laneFitLayout !== layout) this.#laneFit.regroup();
+    this.#laneFitLayout = layout;
+  }
+
+  /** The measured Lane growth as `LayoutInput` spells it. Absent when no label is fitted. */
+  #laneGrowthInput(): Pick<LayoutInput, 'laneGrowth'> {
+    return this.#laneFit === undefined ? {} : { laneGrowth: this.#laneFit.growth };
+  }
+
+  /** What `LaneFit` borrows from this Gantt to find its labels, relayout and place each Entry. */
+  #laneFitPorts(): LaneFitPorts {
+    return {
+      pane: this.#panes.timeline,
+      relayout: () => this.#frames.flush(),
+      requestPaint: () => this.#frames.request(),
+      isPreviewed: (barId) =>
+        this.#interactionState.preview?.some((preview) => preview.barId === barId) ?? false,
+      laneOf: (entryId) => {
+        const entry = this.#options.dataset.entries.get(entryId);
+        return entry === undefined ? undefined : this.#frameSettings.lanes?.laneOf(entry);
+      },
+    };
   }
 
   /** What `RowDetails` borrows from this Gantt to mount, measure and place content under a Row. */
@@ -3734,6 +3783,7 @@ export class GanttShell {
       datasetRevision: this.#options.dataset.datasetRevision,
       entryRulePorts: this.#entryRulePorts,
       rowDetailHeights: this.#rowDetails.heights,
+      ...this.#laneGrowthInput(),
       // #421 C5: fresh every frame, never cached on the Bar — `barLabels: 'repaint'`
       // (`frame-settings.ts`'s own `INVALIDATION` table) is what this resolver honours.
       barLabelFor: (entry) => this.#labelFor(entry),
@@ -3770,6 +3820,7 @@ export class GanttShell {
       this.#reportBarRendererShadowed(this.#frameSettings.barRenderer, this.#options.dataset.entries.all);
     }
     this.#rowDetails.measurePending();
+    this.#syncLaneFit();
     const barPreviews = this.#barPreviewsForFrame();
     this.#paintedBarPreviews = barPreviews;
     const frame = this.#layout.computeFrame(this.#layoutInput(this.#revision++, barPreviews));
@@ -3779,6 +3830,7 @@ export class GanttShell {
     this.#paneLayout.gridPattern = nestsRows(this.#frameSettings.rowSource) ? 'treegrid' : 'grid';
     this.#paneLayout.setGridSize(frame.rowCount, frame.columns.length);
     this.#backend.sync(frame);
+    this.#laneFit?.track(frame.bars);
     this.#rowDetails.placeAll();
     this.#rowLayoutWatch.settle({
       planRevision: this.#layout.rowPlanRevision,

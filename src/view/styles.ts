@@ -279,6 +279,7 @@ const METRIC_TOKENS = `
   --fg-col-header-align: center;
   --fg-indent-width: 12px;
   --fg-bar-label-gap: ${DEFAULT_BAR_LABEL_GAP_PX}px;
+  --fg-bar-label-max-lines: 2;
   --fg-ghost-opacity: ${DEFAULT_GHOST_OPACITY};
   --fg-pending-opacity: ${DEFAULT_PENDING_OPACITY};
   --fg-z-overlay: ${DEFAULT_OVERLAY_Z_INDEX};
@@ -542,6 +543,9 @@ ${DARK_COLOR_TOKENS}
    one. Same obligation .fg-header-bands already keeps for ticks.
    The hot path pays nothing: applyBarPreview flips this attribute and the clip follows the flip. */
 .fg-bar[data-label='inside'] { overflow: hidden; }
+/* A wrapping label breaks onto label lines and ends in an ellipsis past --fg-bar-label-max-lines.
+   The line height is a number so the library can read one label line in px. */
+.fg-bar[data-label-wrap] .fg-bar-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--fg-bar-label-max-lines, 2); }
 /* data-label='hidden' (#435 follow-up: render/dom/index.ts's own BarLabelToken) — barLabels:
    'insideOrNone' on a bar too narrow for its label. Named for what the DOM shows, not for the
    'none' policy value that produces it — this child exists and is measured, only unpainted (pass-2

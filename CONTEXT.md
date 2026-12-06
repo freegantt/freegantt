@@ -356,8 +356,12 @@ The internal list `resolveRows` produces before placement — `PlannedRow` value
 _Avoid_: PlannedRow as a glossary term (internal only), Row model (Row is what the frame carries after placement)
 
 **Lane**:
-A horizontal band inside one Row (ADR 0043). The consumer states how many Lanes a Row holds (`gantt.lanes.laneCount(row)`, a header Row too) and which Lane a Bar sits in (`gantt.lanes.laneOf(entry)`). A Lane with no Bar still counts, so an empty Lane keeps its band. Lane height, gap and padding come from `--fg-lane-*` tokens. The library never moves a Bar between Lanes.
+A horizontal band inside one Row (ADR 0043). The consumer states how many Lanes a Row holds (`gantt.lanes.laneCount(row)`, a header Row too) and which Lane a Bar sits in (`gantt.lanes.laneOf(entry)`). A Lane with no Bar still counts, so an empty Lane keeps its band. Lane height, gap and padding come from `--fg-lane-*` tokens. The library never moves a Bar between Lanes. `height: 'fitLabels'` on the rule makes a Lane grow to hold its tallest wrapped label. It is not `RowHeightContext.laneHeight` (the whole Lane stack) and not `--fg-lane-height` (one Lane, and the floor).
 _Avoid_: Track, line, Lane packing, slot
+
+**Label line**:
+One line of text of a wrapped Bar label. Never a Lane or a Row. `--fg-bar-label-max-lines` sets how many Label lines a wrapping label shows, and `height: 'fitLabels'` grows the Lane by the Label lines past the first.
+_Avoid_: Lane, Row, track
 
 **Row**:
 A horizontal track of a Gantt — the unit of vertical layout, and what the grid pane and the timeline pane both position against. Rows are derived on every layout pass and never persisted. A Row is not an Entry: one Row may carry the Bars of many Entries, and a row source may produce Rows that correspond to no Entry at all. `Row.kind: 'header'` is a grouping header that stands for no Entry (`entryIds` is empty). A parent Entry and a leaf Entry both produce a row of `Row.kind: 'entry'`. Collapse holds `RowId`s; for the entries source a `RowId` equals the `EntryId`. A grouping header uses a derived `RowId` from the group key. Its name cell is `headerLabel`; other cells are empty. A Row with no Lanes draws every Bar at the same vertical band, centred in the row. A Row with Lanes splits that space into Lanes (see _Lane_).

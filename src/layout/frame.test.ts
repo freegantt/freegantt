@@ -660,7 +660,7 @@ describe('computeFrame', () => {
     // the Gantt's own `barLabels` — before it ever reaches `formatValue`; asserting it here proves
     // the merge a real variant produces, not a literal `BarLabels` object.
     const merged = mergeBarLabels({ field: 'hours' }, own.resolveFor(entry).barLabels);
-    expect(merged).toEqual({ field: 'hours', policy: 'outside' });
+    expect(merged).toEqual({ field: 'hours', policy: 'outside', wrap: false });
 
     const frame = computeFrame({
       entries: [entry],
@@ -889,6 +889,28 @@ describe('computeFrame — timeline grid lines (J2)', () => {
     expect(bar.lane).toBe(1);
     expect(bar.y).toBe(row.lanes![1]!.top);
     expect(bar.height).toBe(30);
+  });
+
+  it('a Bar in a grown Lane takes the Lane’s band', () => {
+    const geometry = { heightPx: 30, gapPx: 6, paddingPx: 10 };
+    const first = computeFrame(
+      inputWith({ lanes: { rule: { laneCount: () => 2, laneOf: () => 1, height: 'fitLabels' }, geometry } }),
+    ).rows[0]!;
+    const frame = computeFrame(
+      inputWith({
+        lanes: { rule: { laneCount: () => 2, laneOf: () => 1, height: 'fitLabels' }, geometry },
+        laneGrowth: new Map([[first.id, [0, 14]]]),
+      }),
+    );
+    const row = frame.rows[0]!;
+    expect(row.height).toBe(100);
+    expect(row.lanes).toEqual([
+      { top: row.top + 10, height: 30 },
+      { top: row.top + 46, height: 44 },
+    ]);
+    const bar = frame.bars.find((candidate) => candidate.rowId === row.id)!;
+    expect(bar.y).toBe(row.top + 46);
+    expect(bar.height).toBe(44);
   });
 
   it('puts a bar whose lane the row does not hold in the last lane, and centres a bar in a row with none', () => {

@@ -90,6 +90,7 @@ export type BarLabels = BarLabelPolicy | BarLabelSpec;
 export interface BarLabelSpec {
     field?: FieldKey;
     policy?: BarLabelPolicy;
+    wrap?: boolean;
 }
 
 // @public
@@ -2193,7 +2194,11 @@ export interface KeyEventLike {
 export type KeyHandler = (event: KeyEventLike) => void | false;
 
 // @public
+export type LaneHeight = 'fitLabels';
+
+// @public
 export interface LaneRule {
+    height?: LaneHeight;
     laneCount(row: RowContext): number;
     laneOf(entry: Entry): number;
 }

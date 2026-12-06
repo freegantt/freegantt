@@ -44,6 +44,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - `calendar().workingTimeSnap({ unit?, increment? })` is a `StepSnap` that moves dates by whole days, hours or minutes of working time. It is opt-in: set it with `gantt.snap`. A start lands where work starts, an end lands where work stops, and a drop on off time lands at the next work start.
 - New types `Calendar`, `CalendarOptions`, `DayLength`, `DayOverride`, `WorkingHours`, `WorkingTimeSnapOptions` and `WorkingTimeUnit`. New constant `CALENDAR_ID`. New error `UnsupportedWorkingTimeUnitError`, for a working-time snap unit that is not day, hour or minute.
 - Harness: the generic page installs an office `calendar()` with lunch breaks and a half day on 24 December. Its Snap picker gains _Working days_ and _Working hours_, and the page shades the off hours at the hour zoom. The page still starts with the 0.3.0 snap. ([#708](https://github.com/freegantt/freegantt/issues/708))
+- The new `LaneRule.height` option, `'fitLabels'`, lets a Lane grow past `--fg-lane-height`. Without it, every Lane keeps the token height. New type `LaneHeight`. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- The new `BarLabelSpec.wrap` option, `true`, lets an `'inside'` label in a Lane break onto up to `--fg-bar-label-max-lines` lines. The last line ends in an ellipsis. It defaults to `false`, and a Variant can set it. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- Harness: the _Performance_ page takes `?lanes=fitLabels&barsPerRow=N` to draw crew Rows with Lanes that grow to hold wrapped labels. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- The new `--fg-bar-label-max-lines` token sets the most lines a wrapping label shows. It defaults to `2`.
+- A Bar with a wrapping label carries `data-label-wrap`. Its label takes `line-height: 1.2`.
+- Harness: on _Hierarchy & timeline_, the Dense board has a Lanes fit wrapped labels checkbox and an Inside, wrapped crew day label. The Framing crew Lanes grow to hold the wrapped worker names.
 
 ### Changed
 
@@ -54,6 +60,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Harness: the performance page counts rendered rows on `navigationChange` and on a capture-phase `scroll` listener.
 - `scheduling()` reads Dependencies from the installed Dependency source, so it no longer names `entryDependencies()` in `requires`. `[scheduling(), entryDependencies()]` still installs, in any order. With no source, the Dataset still throws `MissingPluginError`.
 - A Dependency source outside the Dataset that fires `change` with no Dataset commit now refreshes the scheduling findings.
+- A frame writes nothing to a Bar whose place, size, label and flags stay the same. Before, each frame wrote every painted Bar again. A Lane fit that grows Lanes during a scroll then lays out only the Bars it moves. ([#709](https://github.com/freegantt/freegantt/issues/709))
 
 ### Fixed
 

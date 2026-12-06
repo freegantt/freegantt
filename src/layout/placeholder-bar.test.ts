@@ -55,7 +55,7 @@ describe('placeholderBarBox', () => {
     const box = placeholderBarBox({ ...base, minBarWidthPx: 12 });
     expect(box.x).toBe(scale.xForInstant(span.start));
     expect(box.width).toBe(24);
-    expect(box).toMatchObject(barPlacementIn([], undefined, 100, 36, 20));
+    expect(box).toMatchObject(barPlacementIn(undefined, 100, 36, 20));
   });
 
   it('sits in the Lane band a bar of that Lane sits in', () => {

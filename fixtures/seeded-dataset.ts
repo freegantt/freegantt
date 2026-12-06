@@ -57,3 +57,56 @@ export function seededEntryInputs(options: SeededEntryOptions): EntryInput[] {
   }
   return entries;
 }
+
+/** What one seeded crew day carries: the worker it names and whether it is filled. */
+export type SeededCrewProps = { showDaysOnRow?: boolean; worker?: string; filled?: boolean };
+
+export interface SeededCrewOptions {
+  /** How many crew parents. Each one is one Row that draws its days as Bars. */
+  crewCount: number;
+  /** How many one-day child Entries each crew parent holds. */
+  barsPerRow: number;
+  /** First day of every crew, as a bare UTC calendar date. Default `'2026-01-01'`. */
+  startDate?: string;
+  /** Seeded LCG seed. Default `1`. Same seed, same crews, forever. */
+  seed?: number;
+}
+
+// Long names, so a label wraps inside a one-day Bar.
+const CREW_WORKERS = [
+  'Alexandra Montgomery',
+  'Bartholomew Whitfield',
+  'Cornelia Featherstonehaugh',
+  'Dmitri Kowalczyk',
+  'Esperanza Villanueva',
+  'Fitzgerald Okonkwo',
+];
+const OPEN_DAY_ODDS = 0.35;
+
+/** Crew parents that each draw `barsPerRow` one-day children as Bars on their own Row. A child is
+ *  open (not filled) about a third of the time, so the crew fills two Lanes. */
+export function seededCrewInputs(options: SeededCrewOptions): EntryInput<SeededCrewProps>[] {
+  const { crewCount, barsPerRow, startDate = '2026-01-01', seed = 1 } = options;
+  const random = makeRandom(seed);
+  const originMs = Date.parse(`${startDate}T00:00:00.000Z`);
+
+  const entries: EntryInput<SeededCrewProps>[] = [];
+  for (let crew = 0; crew < crewCount; crew += 1) {
+    const parentId = `crew-${crew}`;
+    entries.push({ id: parentId, name: `Crew ${crew}`, props: { showDaysOnRow: true } });
+    for (let day = 0; day < barsPerRow; day += 1) {
+      const start = new Date(originMs + day * MS_PER_DAY);
+      const end = new Date(originMs + (day + 1) * MS_PER_DAY);
+      const worker = CREW_WORKERS[Math.floor(random() * CREW_WORKERS.length)]!;
+      entries.push({
+        id: `${parentId}-day-${day}`,
+        name: worker,
+        parentId,
+        start,
+        end,
+        props: { worker, filled: random() >= OPEN_DAY_ODDS },
+      });
+    }
+  }
+  return entries;
+}

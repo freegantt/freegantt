@@ -27,7 +27,7 @@ import { FrameMemory } from './frame-memory.js';
 import type { FrameColumn, ResolvedColumn, FieldCompare } from './column.js';
 import type { PlannedRow, RowSource } from './rows/row-source.js';
 import type { RowHeightResolver } from './row-height.js';
-import type { FrameLane, LaneLayout } from './lane.js';
+import type { BarLaneBand, FrameLane, LaneLayout } from './lane.js';
 import type { HeaderTickPaint, HeaderTickRenderer } from './header-tick.js';
 import { DEFAULT_ROW_SOURCE, isPlannedHeaderRow, nestsRows } from './rows/row-source.js';
 import { resolveRows } from './rows/resolve-rows.js';
@@ -416,6 +416,8 @@ export interface LayoutInput {
   lanes?: LaneLayout;
   /** The measured height of each Row detail, by Row. Absent or empty: no Row holds one. */
   rowDetailHeights?: ReadonlyMap<RowId, number>;
+  /** The px each Lane of a Row grows by, by Row. Read only when `lanes.rule.height` is `'fitLabels'`. */
+  laneGrowth?: ReadonlyMap<RowId, readonly number[]>;
   revision: number;
   /** Feeds every header band's `resolveDateFormat` call and `a11yLabel`.
    * `undefined` = the runtime default. */
@@ -495,26 +497,18 @@ function lockedMark(locked: boolean): { locked?: true } {
   return locked ? { locked: true } : {};
 }
 
-/** The Lane an Entry's Bar sits in, or `undefined` when no rule places it. */
-function laneOfEntry(lanes: LaneLayout | undefined, entry: Entry | undefined): number | undefined {
-  return lanes === undefined || entry === undefined ? undefined : Math.floor(lanes.rule.laneOf(entry));
-}
-
 /** Where a Bar sits vertically. In a Row with Lanes it takes its Lane's top and height, and the
  *  last Lane takes a Bar whose Lane the Row does not hold. In a Row with none it centres. */
 export function barPlacementIn(
-  rowLanes: readonly FrameLane[],
-  lane: number | undefined,
+  laneBand: BarLaneBand | undefined,
   rowTop: number,
   rowHeight: number,
   barHeightPx: number,
 ): { lane?: number; y: number; height: number } {
-  if (rowLanes.length === 0 || lane === undefined || !Number.isFinite(lane)) {
+  if (laneBand === undefined) {
     return { y: barBandAt(rowTop, rowHeight, barHeightPx).top, height: barHeightPx };
   }
-  const held = Math.min(Math.max(lane, 0), rowLanes.length - 1);
-  const band = rowLanes[held]!;
-  return { lane: held, y: band.top, height: band.height };
+  return { lane: laneBand.lane, y: laneBand.top, height: laneBand.height };
 }
 
 /** The `lanes` member of a frame row: present for a row that holds Lanes, absent otherwise. */
@@ -606,6 +600,7 @@ function memoryFor(input: LayoutInput, plan: readonly PlannedRow[], memory?: Fra
     ...(input.rowHeightOf !== undefined ? { rowHeightOf: input.rowHeightOf } : {}),
     ...(input.lanes !== undefined ? { lanes: input.lanes } : {}),
     ...(input.rowDetailHeights !== undefined ? { rowDetailHeights: input.rowDetailHeights } : {}),
+    ...(input.laneGrowth !== undefined ? { laneGrowth: input.laneGrowth } : {}),
     entries: input.entries,
     registry: input.variants,
     datasetRevision: input.datasetRevision,
@@ -778,7 +773,7 @@ function placeVisibleRowsAndBars(
         variant: producedBar.variant,
         label,
         x,
-        ...barPlacementIn(rowLanes, laneOfEntry(input.lanes, entry), top, height, settings.barHeightPx),
+        ...barPlacementIn(mem.laneBandOfEntry(entry, rowLanes), top, height, settings.barHeightPx),
         width,
         flags: {},
         span,
@@ -962,8 +957,10 @@ export function placeConnectors(
     previews: input.barPreviews ?? [],
     barBand: (bar, rowIndex, rowTop, rowHeight) => {
       const placed = barPlacementIn(
-        memory.lanesOfRow(rowIndex, rowTop, rowHeight),
-        laneOfEntry(input.lanes, memory.entryById.get(bar.entryId)),
+        memory.laneBandOfEntry(
+          memory.entryById.get(bar.entryId),
+          memory.lanesOfRow(rowIndex, rowTop, rowHeight),
+        ),
         rowTop,
         rowHeight,
         settings.barHeightPx,
