@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MS } from '../time/index.js';
 import { Dataset } from './dataset.js';
 import { definePlugin } from './define-plugin.js';
 import type { CalendarSource } from './calendar-source.js';
@@ -31,20 +32,48 @@ describe('a plugin that declares calendarSource', () => {
     expect(seen[0]?.calendarOf(entry)).toBe(office);
   });
 
-  it('installs the same in either list order', () => {
-    const orders = [
-      [scheduling(), entryDependencies(), office],
-      [office, entryDependencies(), scheduling()],
-    ];
+  it('hands scheduling() the same calendar source in either list order', () => {
+    const jan = (day: number): number => Date.UTC(2026, 0, day);
 
-    for (const plugins of orders) {
-      const dataset = new Dataset({ timeZone: 'UTC', entries, plugins });
-      expect(dataset.plugins.map((plugin) => plugin.id).sort()).toEqual([
-        'freegantt.calendar',
-        'freegantt.entryDependencies',
-        'freegantt.scheduling',
+    const runWith = (order: 'schedulingFirst' | 'calendarFirst') => {
+      const seen: (CalendarSource | undefined)[] = [];
+      const watcher = definePlugin({
+        id: 'acme.watcher',
+        data(ctx) {
+          seen.push(ctx.calendarSource);
+        },
+      });
+      const dependencies = entryDependencies();
+      const plugins =
+        order === 'schedulingFirst'
+          ? [watcher, scheduling(), dependencies, office]
+          : [office, dependencies, scheduling(), watcher];
+      const dataset = new Dataset({
+        timeZone: 'UTC',
+        entries: [
+          { id: 'a', name: 'a', start: jan(1), end: jan(2) },
+          { id: 'b', name: 'b', start: jan(2), end: jan(3) },
+        ],
+        plugins,
+      });
+      dependencies.replaceAll([
+        { id: 'd1', fromId: 'a', toId: 'b', type: 'FS', lag: { value: 1, unit: 'day' } },
       ]);
-    }
+      dataset.entries.update('a', { start: jan(8), end: jan(9) });
+      return {
+        calendar: seen[0]?.calendarOf(dataset.entries.get('a') as Entry),
+        start: dataset.entries.get('b')?.start,
+      };
+    };
+
+    const first = runWith('schedulingFirst');
+    const second = runWith('calendarFirst');
+
+    expect(first.calendar).toBe(office);
+    expect(second.calendar).toBe(office);
+    // Friday 9 January plus a one day lag lands on Monday 12 January, when work starts at 08:00.
+    expect(first.start).toBe(jan(12) + 8 * MS.HOUR);
+    expect(second.start).toBe(first.start);
   });
 
   it('throws DuplicateSourceError naming the key and both plugins when two declare it', () => {

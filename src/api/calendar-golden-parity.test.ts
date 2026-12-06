@@ -7,12 +7,16 @@ import type { GoldenScenario } from '../scheduling/golden/scenario.js';
 import { schedule } from '../scheduling/schedule.js';
 import type { ScheduleCalendar } from '../scheduling/schedule-request.js';
 import { calendar } from '../extensions/features/calendar.js';
+import { workingCalendar } from '../scheduling/working-calendar.js';
+import type { CalendarOptions, WorkingCalendar } from '../scheduling/working-calendar.js';
 
-/** The calendars of a scenario, built with `calendar()` instead of `workingCalendar()`. */
-function pluginCalendarsOf(scenario: GoldenScenario): ScheduleCalendar | undefined {
+type MakeCalendar = (options: CalendarOptions) => WorkingCalendar;
+
+/** The calendars of a scenario, each built with `make`. */
+function calendarsOf(scenario: GoldenScenario, make: MakeCalendar): ScheduleCalendar | undefined {
   const named = scenario.calendars;
   if (!named) return undefined;
-  const built = new Map(Object.entries(named.named).map(([name, options]) => [name, calendar(options)]));
+  const built = new Map(Object.entries(named.named).map(([name, options]) => [name, make(options)]));
   const base = named.calendar === undefined ? undefined : built.get(named.calendar);
   return {
     time: createZonedTime('UTC'),
@@ -26,17 +30,40 @@ function pluginCalendarsOf(scenario: GoldenScenario): ScheduleCalendar | undefin
   };
 }
 
-describe('every golden scenario with a calendar', () => {
-  it.each(
-    goldenScenarios
-      .filter((scenario) => scenario.calendars)
-      .map((scenario) => [scenario.name, scenario] as const),
-  )('%s gives the same answer with calendar() as with workingCalendar()', (_name, scenario) => {
-    const request = toRequest(scenario);
-    const calendarFromPlugin = pluginCalendarsOf(scenario);
+/** `workingCalendar()` takes workdays and holidays only. */
+const takesOnlyDaysAndHolidays = (options: CalendarOptions): boolean =>
+  options.hours === undefined && options.dayOverrides === undefined && options.dayLength === undefined;
 
-    expect(schedule({ ...request, ...(calendarFromPlugin ? { calendar: calendarFromPlugin } : {}) })).toEqual(
-      schedule(request),
-    );
-  });
+const withCalendars = goldenScenarios.filter((scenario) => scenario.calendars);
+const dayScenarios = withCalendars.filter((scenario) =>
+  Object.values(scenario.calendars?.named ?? {}).every(takesOnlyDaysAndHolidays),
+);
+const hourScenarios = withCalendars.filter((scenario) => !dayScenarios.includes(scenario));
+
+const scheduleWith = (scenario: GoldenScenario, make: MakeCalendar) => {
+  const request = toRequest(scenario);
+  const calendars = calendarsOf(scenario, make);
+  return schedule({ ...request, ...(calendars ? { calendar: calendars } : {}) });
+};
+
+describe('every golden scenario with workdays and holidays only', () => {
+  it.each(dayScenarios.map((scenario) => [scenario.name, scenario] as const))(
+    '%s gives the same answer with calendar() as with workingCalendar()',
+    (_name, scenario) => {
+      expect(scheduleWith(scenario, calendar)).toEqual(
+        scheduleWith(scenario, ({ workdays, holidays }) =>
+          workingCalendar(holidays === undefined ? { workdays } : { workdays, holidays }),
+        ),
+      );
+    },
+  );
+});
+
+describe('every golden scenario with working hours', () => {
+  it.each(hourScenarios.map((scenario) => [scenario.name, scenario] as const))(
+    '%s gives the same answer with calendar() as with the calendar the golden runner builds',
+    (_name, scenario) => {
+      expect(scheduleWith(scenario, calendar)).toEqual(schedule(toRequest(scenario)));
+    },
+  );
 });
