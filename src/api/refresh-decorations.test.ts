@@ -1,7 +1,7 @@
 // api/ — `ctx.view.refreshDecorations()` through a real Gantt: the call a plugin makes when state
 // that only its decoration provider reads has changed, such as a hovered day.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Dataset } from './dataset.js';
 import { Gantt } from './gantt.js';
 import type { ChromePlugin, PluginContext } from './index.js';
@@ -92,5 +92,18 @@ describe('ctx.view.refreshDecorations', () => {
     await nextFrame();
 
     expect(providerCalls()).toBe(before);
+  });
+});
+
+describe('ctx.view refresh after destroy', () => {
+  it('requests no frame after the Gantt is destroyed', () => {
+    const { gantt, view } = mount();
+    gantt.destroy();
+    const requestFrame = vi.spyOn(globalThis, 'requestAnimationFrame');
+
+    view.refreshDecorations();
+
+    expect(requestFrame).not.toHaveBeenCalled();
+    requestFrame.mockRestore();
   });
 });
