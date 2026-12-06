@@ -72,6 +72,8 @@ function makeContext(
     setHoveredRow: () => {},
     contentXAtPaneOffset: (offsetX) => offsetX,
     contentYAtClientY: (clientY) => clientY,
+    instantAtContentX: (contentX) => contentX as Instant,
+    contentXAtInstant: (at) => at,
     onTimelinePanned: () => () => {},
     rowEdgeScroll: { follow: () => {}, stop: () => {} },
     selection: {

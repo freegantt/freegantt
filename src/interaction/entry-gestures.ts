@@ -15,7 +15,7 @@
 // a Bar, handle or port. It never asks after a Shift, Ctrl or Meta press, or a right or middle
 // press. It never asks after a touch long-press or a `pointercancel`.
 
-import type { Entry, EntryId, BarId } from '../model/index.js';
+import type { Entry, EntryId, BarId, Instant } from '../model/index.js';
 import { entryIdOfBar } from '../model/index.js';
 import {
   createPointerGesture,
@@ -177,8 +177,9 @@ export function attachEntryGestures(
     sessionRefused = session === undefined;
   }
 
-  /** Content x under the pointer at pointerdown. Time travel counts from here. */
-  let grabContentX = 0;
+  /** The instant under the pointer at pointerdown. Time travel counts from here. An instant keeps
+   *  its meaning when a zoom changes the content px per instant. */
+  let grabInstant: Instant | undefined;
 
   /** The last pointer reading of an armed drag, so a pan or a scroll step can preview again with no
    *  pointer move. `undefined` while no drag previews. */
@@ -188,17 +189,19 @@ export function attachEntryGestures(
     return ctx.contentXAtPaneOffset(clientX - pane.getBoundingClientRect().left);
   }
 
-  /** How far the grabbed spot moved along the time axis, in content px. The pointer's own travel
-   *  would miss a pan: the timeline slides under a still pointer, and the bar must slide with it. */
-  function contentTravelAt(clientX: number): number {
-    return contentXAt(clientX) - grabContentX;
+  /** How far the grabbed spot moved along the time axis, in content px of the current scale. The
+   *  pointer's own travel would miss a pan: the timeline slides under a still pointer, and the bar
+   *  must slide with it. */
+  function contentTravelTo(contentX: number): number {
+    if (grabInstant === undefined) return 0;
+    return contentX - ctx.contentXAtInstant(grabInstant);
   }
 
   function previewAtLastPointer(): void {
     if (lastPointer === undefined) return;
     const { clientX, clientY, axis } = lastPointer;
     const cursorX = contentXAt(clientX);
-    session?.preview(dragShiftsTime(axis) ? cursorX - grabContentX : 0, {
+    session?.preview(dragShiftsTime(axis) ? contentTravelTo(cursorX) : 0, {
       suspendSnap: true,
       cursorX,
       ...(dragReorders(axis) ? { contentY: ctx.contentYAtClientY(clientY) } : undefined),
@@ -210,6 +213,7 @@ export function attachEntryGestures(
   function endGrab(): void {
     ctx.rowEdgeScroll.stop();
     lastPointer = undefined;
+    grabInstant = undefined;
     session = undefined;
     armedGesture = undefined;
     sessionRefused = false;
@@ -242,7 +246,7 @@ export function attachEntryGestures(
         // unit) so the grabbed spot on the bar never drifts from the cursor mid-drag. Snapping still
         // applies to what actually gets written — see commit() below — this only affects what paints
         // while the gesture is in flight. Cursor line x and row-drop y are both content space: pane-local
-        // offset plus the bound scroll, never element.scrollLeft/scrollTop (I12).
+        // offset plus this Gantt's clamped scroll position, never element.scrollLeft/scrollTop (I12).
         // The rect only serves `offsetX`: content-y goes straight through `clientY` now, since both
         // panes share one row geometry and the door reads the pane top itself.
         // A touch long-press arms with no travel, so its axis is not known yet. The session waits
@@ -275,7 +279,7 @@ export function attachEntryGestures(
         // always previews raw. The row drop itself reads the same content-y move() already resolved,
         // so a drag that ends over row 3 commits into row 3 even where the pointer never fires
         // another move first.
-        void session?.commit(dragShiftsTime(axis) ? contentTravelAt(e.clientX) : 0, {
+        void session?.commit(dragShiftsTime(axis) ? contentTravelTo(contentXAt(e.clientX)) : 0, {
           ...(e.altKey ? { suspendSnap: true } : undefined),
           ...(dragReorders(axis) ? { contentY: ctx.contentYAtClientY(e.clientY) } : undefined),
         });
@@ -353,7 +357,7 @@ export function attachEntryGestures(
       grabbedEdge = undefined;
       grabbedBarId = undefined;
     }
-    if (grabbedId !== undefined) grabContentX = contentXAt(e.clientX);
+    if (grabbedId !== undefined) grabInstant = ctx.instantAtContentX(contentXAt(e.clientX));
     if (bar === undefined) startTimelineClick(e);
     drag.down(e);
   }

@@ -1607,6 +1607,8 @@ export class GanttShell {
       setHoveredRow: (rowId) => this.#pointerHover.setRow(rowId),
       contentXAtPaneOffset: (offsetX) => offsetX + this.#viewport.visible.x,
       contentYAtClientY: (clientY) => this.#contentYAtClientY(clientY),
+      instantAtContentX: (contentX) => this.#viewport.timeScale.instantForX(contentX),
+      contentXAtInstant: (at) => this.#viewport.timeScale.xForInstant(at),
       onTimelinePanned: (listener) => this.#listenToTimelinePan(listener),
       rowEdgeScroll: this.#rowEdgeScroll,
       session: (grabbed, gesture) => this.#gesturePipeline.session(grabbed, gesture),
@@ -1642,7 +1644,8 @@ export class GanttShell {
   }
 
   /** A pan shows in `visible.x`, this Gantt's clamped position. A shared axis can move with no
-   *  change here, when another Gantt is wider. A scroll in y or a zoom with the same x stays silent. */
+   *  change here, when another Gantt has the larger maximum. A scroll in y or a zoom with the same x
+   *  stays silent. */
   #tellTimelinePanned(): void {
     const x = this.#viewport.visible.x;
     if (x === this.#lastPannedX) return;

@@ -5,7 +5,7 @@
 // The sole declaration (C5): `interaction/` may import `view/` (the legal edge, plans/01 §1), so this
 // type lives here once instead of being mirrored on both sides of that edge.
 
-import type { Entry, EntryId, BarId, RowId, ClientPoint } from '../model/index.js';
+import type { Entry, EntryId, BarId, RowId, ClientPoint, Instant } from '../model/index.js';
 import type { GestureCapability } from './capability.js';
 import type { RowEdgeScroll } from './row-edge-scroll.js';
 
@@ -142,12 +142,16 @@ export interface EntryGestureContext {
    *  reports no row of its own: over there a bar names the row, and the shell reads it off the frame
    *  rather than asking the pointer twice. */
   setHoveredRow(rowId: RowId | undefined): void;
-  /** S3.8: pane-local `offsetX` (`clientX - pane left`) plus the bound x `ScrollAxis`'s position —
+  /** S3.8: pane-local `offsetX` (`clientX - pane left`) plus this Gantt's clamped x scroll position —
    *  content x for the Cursor line. `interaction/` never reads element scroll (I12). */
   contentXAtPaneOffset(offsetX: number): number;
-  /** Content-y under a pointer at `clientY`, read through the bound y `ScrollAxis`. Both panes
+  /** Content-y under a pointer at `clientY`, plus this Gantt's clamped y scroll position. Both panes
    *  share one row geometry, so it needs no pane. */
   contentYAtClientY(clientY: number): number;
+  /** The instant at `contentX` on the current time scale. */
+  instantAtContentX(contentX: number): Instant;
+  /** The content x of `at` on the current time scale. A zoom moves it. */
+  contentXAtInstant(at: Instant): number;
   /** Calls `listener` each time the timeline pans, by wheel, scrollbar or API. A drag listens so the
    *  bar stays under a still pointer. Returns the function that stops the listening. */
   onTimelinePanned(listener: () => void): () => void;

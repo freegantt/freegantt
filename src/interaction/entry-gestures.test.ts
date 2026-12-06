@@ -126,6 +126,8 @@ function makeContext(overrides: ContextOverrides = {}): {
     setHoveredRow: () => {},
     contentXAtPaneOffset: (offsetX) => offsetX,
     contentYAtClientY: (clientY) => clientY,
+    instantAtContentX: (contentX) => contentX as Instant,
+    contentXAtInstant: (at) => at,
     onTimelinePanned: (listener) => {
       panListeners.add(listener);
       return () => panListeners.delete(listener);
@@ -2019,18 +2021,23 @@ describe('attachEntryGestures — drag out', () => {
 });
 
 describe('attachEntryGestures — a pan during a drag (#717)', () => {
-  /** A fake timeline that scrolls: content x is the pane offset plus `scroll.x`. Every preview and
+  /** A fake timeline that scrolls: content x is the pane offset plus `scroll.x`. A zoom changes
+   *  `scale.pxPerInstant`, and an instant sits at `pxPerInstant` content px each. Every preview and
    *  commit logs its travel and its Cursor line x. */
   function mountPanning(overrides: ContextOverrides = {}): {
     pane: HTMLElement;
     scroll: { x: number };
+    scale: { pxPerInstant: number };
     seen: { dxPx: number; cursorX: number | undefined }[];
     panTimeline: () => void;
   } {
     const scroll = { x: 0 };
+    const scale = { pxPerInstant: 1 };
     const seen: { dxPx: number; cursorX: number | undefined }[] = [];
     const { ctx, panTimeline } = makeContext({
       contentXAtPaneOffset: (offsetX) => offsetX + scroll.x,
+      instantAtContentX: (contentX) => (contentX / scale.pxPerInstant) as Instant,
+      contentXAtInstant: (at) => Number(at) * scale.pxPerInstant,
       draftFor: (_gesture, _entries, dxPx, options) => {
         seen.push({ dxPx, cursorX: options?.cursorX });
         return new Map();
@@ -2040,7 +2047,7 @@ describe('attachEntryGestures — a pan during a drag (#717)', () => {
     const pane = document.createElement('div');
     mockPointerCapture(pane);
     attachEntryGestures(pane, document.createElement('div'), document.createElement('div'), ctx);
-    return { pane, scroll, seen, panTimeline };
+    return { pane, scroll, scale, seen, panTimeline };
   }
 
   it('a move counts the pan as travel, at the same pointer x', () => {
@@ -2082,6 +2089,20 @@ describe('attachEntryGestures — a pan during a drag (#717)', () => {
     pane.dispatchEvent(move(20));
 
     expect(seen.at(-1)).toEqual({ dxPx: 20, cursorX: 320 });
+  });
+
+  it('a zoom during a drag keeps the travel of the grabbed instant', () => {
+    const { pane, scroll, scale, seen } = mountPanning();
+    pane.dispatchEvent(down(2));
+    pane.dispatchEvent(move(22));
+    // A zoom to twice the density holds the instant under the pointer, so the timeline pans too.
+    scale.pxPerInstant = 2;
+    scroll.x = 22;
+    pane.dispatchEvent(move(22));
+    expect(seen.at(-1)).toEqual({ dxPx: 40, cursorX: 44 });
+
+    pane.dispatchEvent(up(22));
+    expect(seen.at(-1)?.dxPx).toBe(40);
   });
 
   it('a row-axis move still sends no time travel after a pan', () => {
