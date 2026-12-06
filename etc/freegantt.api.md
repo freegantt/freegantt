@@ -180,6 +180,11 @@ export interface CalendarOptions {
 }
 
 // @public
+export interface CalendarSource {
+    calendarOf(entry: Entry): WorkingCalendar | undefined;
+}
+
+// @public
 export interface Capabilities {
     activate?: CapabilityRule;
     connect?: CapabilityRule;
@@ -228,6 +233,8 @@ export type ChromePlugin<TProps = unknown> = ChromePluginOf<PluginContext<TProps
 export interface ChromePluginOf<TViewContext = unknown> extends PluginIdentity {
     // (undocumented)
     aggregators?: never;
+    // (undocumented)
+    calendarSource?: never;
     // (undocumented)
     data?: never;
     // (undocumented)
@@ -522,6 +529,7 @@ export type DataPlugin<TProps = unknown> = DataPluginOf<PluginContext<TProps>, D
 // @public
 export interface DataPluginOf<TViewContext = unknown, TDataset = unknown> extends PluginIdentity {
     aggregators?: Readonly<Record<string, Aggregator>>;
+    calendarSource?: CalendarSource;
     data?(ctx: DatasetPluginContextOf<TDataset>): Disposer | void;
     dependencySource?: DependencySource;
     fields?: readonly (Field & {
@@ -628,6 +636,7 @@ export type DatasetPluginContext<TProps = unknown> = DatasetPluginContextOf<Data
 
 // @public
 export interface DatasetPluginContextOf<TDataset> {
+    calendarSource?: CalendarSource;
     // (undocumented)
     dataset: TDataset;
     dependencySource?: DependencySource;
@@ -3607,7 +3616,7 @@ export interface ZonedTime {
 
 // Warnings were encountered during analysis:
 //
-// dist/api/plugin.d.ts:71:9 - (ae-forgotten-export) The symbol "PropsOf" needs to be exported by the entry point index.d.ts
+// dist/api/plugin.d.ts:73:9 - (ae-forgotten-export) The symbol "PropsOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

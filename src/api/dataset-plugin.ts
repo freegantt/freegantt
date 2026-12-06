@@ -26,6 +26,7 @@ import type {
   RemoveRuleWrapper,
 } from '../model/index.js';
 import type { DisposableStore } from '../extensions/disposables.js';
+import type { CalendarSource } from './calendar-source.js';
 import type { DependencySource } from './dependency-source.js';
 
 // Re-exported so a plugin author names the store types from the same module as the contract that
@@ -170,4 +171,6 @@ export interface DatasetPluginContextOf<TDataset> {
   disposables: DisposableStore;
   /** The installed Dependency source, or absent when no plugin declares `dependencySource`. */
   dependencySource?: DependencySource;
+  /** The installed calendar source, or absent when no plugin declares `calendarSource`. */
+  calendarSource?: CalendarSource;
 }

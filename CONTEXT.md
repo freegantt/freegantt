@@ -94,6 +94,10 @@ _Avoid_: Link (the drawn line is a **Connector**), Relationship
 The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateSourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
 _Avoid_: "source" alone (the Row source and the hierarchy source are other things), Dependency store (the store is one implementation, not the port)
 
+**Calendar source**:
+The one door through which a plugin reads the working calendar of an Entry: a `CalendarSource` object with `calendarOf(entry)`, which answers a `WorkingCalendar` or `undefined`. A plugin declares it with `calendarSource: source`. Core hands it to every `data()` half as `ctx.calendarSource`. A Dataset takes one; a second throws `DuplicateSourceError`. `calendar()` is the built-in one and answers itself for every Entry. An app can supply its own to give each Entry its own calendar.
+_Avoid_: "source" alone, Dependency source (a different port).
+
 **`entryDependencies()`**:
 The first-party plugin that owns the `Dependency` store, the handler for the **Connect gesture**, and the **Connectors** that draw each Dependency. It runs standalone — installed with no scheduling plugin, it gives arrows with no auto-move. It is the built-in **Dependency source**. The default scheduling plugin reads Dependencies through that port and never names `entryDependencies()`; `entryDependencies()` never names the scheduling plugin (issue #111; `plans/s5-extensibility-and-editing/s5.10-dataset-plugins.md`).
 _Avoid_: `dependencies()` (collides with npm's "dependencies" at the call site), Link (see Dependency)

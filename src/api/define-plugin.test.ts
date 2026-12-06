@@ -204,6 +204,20 @@ describe('the wrong install site (ADR 0019)', () => {
     ).not.toThrow();
   });
 
+  it('does not typecheck a chrome plugin that declares a calendar source', () => {
+    const container = document.createElement('div');
+    const source = { calendarOf: () => undefined };
+    expect(
+      () =>
+        new Gantt({
+          dataset: newDataset(),
+          container,
+          // @ts-expect-error a calendar source lives on the Dataset, so a chrome-only list refuses it.
+          plugins: [{ id: 'demo.calendars', calendarSource: source, view() {} }],
+        }),
+    ).not.toThrow();
+  });
+
   it('refuses a chrome id that a Dataset plugin already holds', () => {
     const dataset = newDataset([costing([])]);
     const clash = definePlugin({ id: 'demo.costing', view() {} });

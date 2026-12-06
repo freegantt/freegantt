@@ -31,9 +31,10 @@ import { DisposableStore } from '../extensions/disposables.js';
 import { RegistrationGate } from '../extensions/plugin-runtime.js';
 import type { DatasetEditHook, DatasetPluginContextOf } from './dataset-plugin.js';
 import type { PluginOf } from './plugin.js';
+import type { CalendarSource } from './calendar-source.js';
 import { ENTRY_DEPENDENCIES_ID } from './dependency-source.js';
 import type { DependencySource } from './dependency-source.js';
-import type { HierarchySourceWrapper, PluginId } from '../model/index.js';
+import type { HierarchySourceWrapper, PluginId, SourceFlag } from '../model/index.js';
 import { createZonedTime, resolveDefaultTimeZone } from '../time/index.js';
 import type { ZonedTime } from '../time/index.js';
 import { storedParentSource } from '../data/hierarchy-source.js';
@@ -154,16 +155,25 @@ function hierarchySourceWrappersOf(
   return wrappers;
 }
 
-/** The one plugin that declares `dependencySource`, or `undefined` when none does.
- *
- *  Runs before any `data()`, so its two throws reach the caller as themselves and never as a
- *  `PluginSetupError`. Two sources are one too many. A reader with no source is a missing
- *  prerequisite: it names `entryDependencies()`, the built-in source. */
+/** The source that the one plugin declaring `flag` supplies, or `undefined` when none does.
+ *  Two plugins that declare the same flag are one too many. Runs before any `data()`, so the throw
+ *  reaches the caller as itself and never as a `PluginSetupError`. */
+function sourceOf<TSource extends object>(
+  plugins: readonly PluginOf<unknown, unknown>[],
+  flag: SourceFlag,
+  declared: (plugin: PluginOf<unknown, unknown>) => TSource | undefined,
+): TSource | undefined {
+  const declaring = plugins.filter((plugin) => declared(plugin) !== undefined);
+  const [first, second] = declaring;
+  if (first && second) throw new DuplicateSourceError(flag, [first.id, second.id]);
+  return first && declared(first);
+}
+
+/** The Dependency source. A reader with no source is a missing prerequisite: it names
+ *  `entryDependencies()`, the built-in source. */
 function dependencySourceOf(plugins: readonly PluginOf<unknown, unknown>[]): DependencySource | undefined {
-  const sources = plugins.filter((plugin) => 'dependencySource' in plugin && plugin.dependencySource);
-  const [first, second] = sources;
-  if (first && second) throw new DuplicateSourceError('dependencySource', [first.id, second.id]);
-  if (first) return 'dependencySource' in first ? first.dependencySource : undefined;
+  const source = sourceOf(plugins, 'dependencySource', (plugin) => plugin.dependencySource);
+  if (source) return source;
   const reader = plugins.find(
     (plugin) => 'requiresDependencySource' in plugin && plugin.requiresDependencySource === true,
   );
@@ -197,6 +207,8 @@ export class Dataset<TProps = unknown> {
   readonly #plugins: readonly PluginOf<unknown, unknown>[];
   /** Read once, before any `data()` runs, and handed to each as `ctx.dependencySource`. */
   readonly #dependencySource: DependencySource | undefined;
+  /** Read once, before any `data()` runs, and handed to each as `ctx.calendarSource`. */
+  readonly #calendarSource: CalendarSource | undefined;
   readonly #disposePlugins: () => void;
 
   constructor(options: DatasetOptions<TProps>) {
@@ -210,6 +222,7 @@ export class Dataset<TProps = unknown> {
     // check exists only to win that race.
     assertNoDuplicateIds(this.#plugins);
     this.#dependencySource = dependencySourceOf(this.#plugins);
+    this.#calendarSource = sourceOf(this.#plugins, 'calendarSource', (plugin) => plugin.calendarSource);
     // Declares this Dataset's whole shape — every Field, fieldType, Aggregator and hierarchy source
     // any plugin brings — so the Dataset below builds completely, Rollup included, before a single
     // plugin's `data()` runs (ADR 0031). `data/` never runs plugin code itself.
@@ -299,6 +312,7 @@ export class Dataset<TProps = unknown> {
         },
         disposables,
         ...(this.#dependencySource === undefined ? {} : { dependencySource: this.#dependencySource }),
+        ...(this.#calendarSource === undefined ? {} : { calendarSource: this.#calendarSource }),
       };
       return { context, disposables, registrationGate: gate };
     });

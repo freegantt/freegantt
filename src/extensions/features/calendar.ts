@@ -10,6 +10,7 @@ import type {
   WorkingCalendar,
   WorkingTimeUnit,
 } from '../../api/schedule-facade.js';
+import type { CalendarSource } from '../../api/calendar-source.js';
 import type { StepSnap } from '../../api/time-facade.js';
 import { InvalidSnapIncrementError, UnsupportedWorkingTimeUnitError } from '../../model/index.js';
 import { workingTimeSnapOf } from './calendar-snap.js';
@@ -61,5 +62,8 @@ export function calendar(options: CalendarOptions): Calendar {
     return workingTimeSnapOf(rules, unit, increment);
   };
 
-  return Object.freeze({ ...rules, id: CALENDAR_ID, workingTimeSnap });
+  // Every Entry follows this calendar. A plugin that answers per Entry declares its own source.
+  const calendarSource: CalendarSource = { calendarOf: () => handle };
+  const handle: Calendar = Object.freeze({ ...rules, id: CALENDAR_ID, workingTimeSnap, calendarSource });
+  return handle;
 }
