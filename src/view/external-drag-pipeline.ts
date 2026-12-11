@@ -109,6 +109,9 @@ export class ExternalDragPipeline {
 
   session(spec: ExternalDragSpec): ExternalDragSession {
     const deps = this.#deps;
+    // A drag keeps the snap it started with. A later write to `gantt.snap` waits for the next drag.
+    // `snap: false` lands the drop at the pointer.
+    const snapAtGrab = spec.snap === false ? 'none' : deps.snap();
     // The first zone is `belowLastRow`, never `sourceRow`: a first `sourceRow` would hold the top of
     // row 0 as a dead zone for a drag that has no source row.
     let zone: RowDropZone = { kind: 'belowLastRow' };
@@ -133,7 +136,7 @@ export class ExternalDragPipeline {
         const note = EXTERNAL_DROP_REFUSAL_TEXT[answer.refused];
         return { kind: 'refused', paint: { rowDrop: { refusedRowId: answer.rowId, note } } };
       }
-      const snap = resolveSnapUnit(deps.snap(), deps.preset(), suspendSnap);
+      const snap = resolveSnapUnit(snapAtGrab, deps.preset(), suspendSnap);
       const span = externalDropSpan({
         zone: deps.timeZone(),
         at: hit.instant,

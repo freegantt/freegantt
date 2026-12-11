@@ -9,6 +9,8 @@
 
 /** One rendered Bar — the bar layer's own node. Carries `data-bar-id`. */
 export const BAR_CLASS = 'fg-bar';
+/** The label text inside a Bar the library paints. */
+export const BAR_LABEL_CLASS = 'fg-bar-label';
 /** One Row of the grid pane. Carries `data-row-id`, and `data-entry-id` for an entry row. */
 export const ROW_CLASS = 'fg-row';
 /** The first cell of a Row — the name cell. Carries `data-field`. */
@@ -39,6 +41,9 @@ export const CONNECT_PREVIEW_CLASS = 'fg-connect-preview';
 
 /** The outline that marks the bar a connect drop would join. */
 export const CONNECT_TARGET_CLASS = 'fg-connect-target';
+
+/** Boolean attribute on a Bar whose label wraps onto more than one line. */
+export const LABEL_WRAP_ATTRIBUTE = 'data-label-wrap';
 
 /** `dataset` keys, spelled the way `HTMLElement.dataset` reads them (camelCase). */
 export const TESTID_KEY = 'testid';

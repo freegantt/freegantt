@@ -91,6 +91,22 @@ describe('connectors in the frame', () => {
     expect(connector?.path.at(-1)).toEqual({ cmd: 'L', x: 2000, y: 35 });
   });
 
+  it('a connector end sits at the middle of its Bar in a tall Lane', () => {
+    const geometry = { heightPx: 10, gapPx: 4, paddingPx: 2 };
+    const lanes = {
+      rule: {
+        laneCount: () => 2,
+        laneOf: (entry: Entry) => (entry.id === entryId('a') ? 1 : 0),
+        height: 'fitLabels' as const,
+      },
+      geometry,
+    };
+    const laneGrowth = new Map([[rowId('a'), [0, 10]]]);
+    const [connector] = frameOf([() => [finishToStart]], { lanes, laneGrowth, rowHeight: 20 }).connectors;
+    expect(connector?.path[0]).toEqual({ cmd: 'M', x: 1000, y: 26 });
+    expect(connector?.path.at(-1)).toEqual({ cmd: 'L', x: 2000, y: 45 });
+  });
+
   it('runs along the row boundary when the target lies behind the source', () => {
     const backwards: ConnectorInput = {
       ...finishToStart,

@@ -10,8 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - `ctx.view.refreshDecorations()` asks every decoration provider again and repaints the decorations. Call it when state that only the screen shows changes, such as the day under the mouse. Several calls before the next frame give one repaint. ([#726](https://github.com/freegantt/freegantt/issues/726))
 - Harness: on _Hierarchy and timeline_, move the mouse over an empty day of the segments row. A dashed cell follows it. No cue shows on a bar, on touch, or on another row.
+- Harness: on _Hierarchy and timeline_, turn on "Outline where a bar was" and drag a crew day. A dashed outline stays where the bar sat, in the same Lane.
+- The `start` and `end` of an `entrySpan` belong to your provider, not to the Entry. A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits. The band is its Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band. `start` and `end` belong to the provider, not to the Entry. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus. The new type `EntrySpan` is the resolved shape. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
-- `DuplicateDependencySourceError` (`'duplicate-dependency-source'`) when two plugins declare `dependencySource`.
+- A plugin can say which working calendar each Entry follows. Declare `calendarSource` with an object that implements `CalendarSource`, whose `calendarOf(entry)` answers a calendar or `undefined`. Every `data()` reads it as `ctx.calendarSource`. `calendar()` declares one that answers itself for every Entry.
+- `scheduling()` counts working time when the calendar states hours. A start in off time moves to the next work start, and an end moves back to the last work stop. A calendar with no hours counts as in 0.3.0.
+- `scheduling()` reads the installed calendar source. `ConflictingCalendarError` (`'conflicting-calendar'`) names the clash with the deprecated calendar options.
+- `DuplicateSourceError` (`'duplicate-source'`) when two plugins declare the same source key. It names the key and both plugin ids.
 - `entryDependencies()` is the built-in Dependency source. Its handle has a new member, `dependencySource`. It answers `all()`, `connectorIdOf(dependency)`, `on('change')`, `changedIn(rows)` and `successorsGainedIn(rows)`. An app that uses `entryDependencies()` provides nothing.
 - A custom Dependency source can leave out `changedIn` and `successorsGainedIn`. A plugin then reacts to its `change` event after the edit, in a separate undo step.
 - Harness: the _Custom Dependency source_ page keeps Dependencies in the app's own array. A button adds one, the source fires its change, and `scheduling()` moves the successor.
@@ -36,18 +41,54 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - The generic harness page has a Move axis select. `'both'` changes row and time in one bar drag.
 - `hoverChange` event and `gantt.hoveredEntryId`: the Entry whose bar a mouse or pen is over. A touch never fires it.
 - Harness: the dependencies page names the Entry under the pointer in its status bar.
+- `--fg-cursor-line-color` and `--fg-cursor-line-label-color` theme the Cursor line apart from the Date lines. Neither has a default of its own, so `--fg-cursor-line-color` follows `--fg-date-line-color`, and `--fg-cursor-line-label-color` follows `--fg-date-line-label-color`, until you set it. ([#728](https://github.com/freegantt/freegantt/issues/728))
+- New types `StepSnap`, `SnapEdge` and `SnapSpan`. A `StepSnap` counts its own steps, so `gantt.snap` can move dates by workdays or working hours. Its `stepsTo` and `shift` count and land dates. Its optional `follow` moves both dates of one Entry, and its optional `land` lands a point with no Entry. See [Write a step snap](docs/06-plugin-authoring.md).
+- `beginExternalDrag` takes `snap`. The default `true` lands the drop by `gantt.snap`. `snap: false` lands it where the pointer is.
+- New report code `step-snap-failed`: a `StepSnap` answered a drag with a step count that is not a whole number. That frame moves nothing, and the drag goes on.
+- New `calendar()` makes a working calendar. It takes `workdays`, `holidays`, and now `hours` and `dayOverrides`. It is a working calendar value and a Dataset plugin in one object, so one calendar serves shading, the snap and many Datasets. Hours are opt-in: a calendar with no `hours` and no `dayOverrides` works whole days, as in 0.3.0. See [Working calendars](docs/13-dependencies-and-scheduling.md).
+- `hours` lists the working hours of every workday. `dayOverrides` gives one date its own hours, a part day or work on a day off. `dayLength` is `'workday'` (default) or `{ hours: n }`, with `n` above 0 and at most 24. Overlapping hours throw `InvalidWorkingCalendarError`.
+- `calendar().workingSpans(window, time)` answers the working time in a window. `calendar().offHours()` is a cover for `timeShading()` that shades the off time on workdays.
+- `calendar().workingTimeSnap({ unit?, increment? })` is a `StepSnap` that moves dates by whole days, hours or minutes of working time. It is opt-in: set it with `gantt.snap`. A start lands where work starts, an end lands where work stops, and a drop on off time lands at the next work start.
+- New types `Calendar`, `CalendarOptions`, `DayLength`, `DayOverride`, `WorkingHours`, `WorkingTimeSnapOptions` and `WorkingTimeUnit`. New constant `CALENDAR_ID`. New error `UnsupportedWorkingTimeUnitError`, for a working-time snap unit that is not day, hour or minute.
+- `scheduling()` counts working time when the installed calendar states `hours` or `dayOverrides`. `dayLength` chooses what one day means for a day lag, a moved Entry and `float`: `'workday'` (default, a part day counts as its share) or `{ hours: n }` (n working hours, as Primavera P6 counts). A calendar has a read-only `dayLength` when it states hours. A calendar with no hours schedules as in 0.3.0 under either value. See [Scheduling with hours](docs/13-dependencies-and-scheduling.md).
+- Harness: the scheduling page installs a `calendar()` with 08:00 to 17:00 hours and two holidays, and shades the off hours at the hour zoom. A successor now starts at 08:00 or later, never at midnight. ([#708](https://github.com/freegantt/freegantt/issues/708))
+- Harness: the generic page installs an office `calendar()` with lunch breaks and a half day on 24 December. Its Snap picker gains _Working days_ and _Working hours_, and the page shades the off hours at the hour zoom. The page still starts with the 0.3.0 snap. ([#708](https://github.com/freegantt/freegantt/issues/708))
+- The new `LaneRule.height` option, `'fitLabels'`, lets a Lane grow past `--fg-lane-height`. Without it, every Lane keeps the token height. New type `LaneHeight`. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- The new `BarLabelSpec.wrap` option, `true`, lets an `'inside'` label in a Lane break onto up to `--fg-bar-label-max-lines` lines. The last line ends in an ellipsis. It defaults to `false`, and a Variant can set it. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- Harness: the _Performance_ page takes `?lanes=fitLabels&barsPerRow=N` to draw crew Rows with Lanes that grow to hold wrapped labels. ([#709](https://github.com/freegantt/freegantt/issues/709))
+- The new `--fg-bar-label-max-lines` token sets the most lines a wrapping label shows. It defaults to `2`.
+- A Bar with a wrapping label carries `data-label-wrap`. Its label takes `line-height: 1.2`.
+- Harness: on _Hierarchy & timeline_, the Dense board has a Lanes fit wrapped labels checkbox and an Inside, wrapped crew day label. The Framing crew Lanes grow to hold the wrapped worker names.
 
 ### Changed
 
+- `InvalidWorkingCalendarError` takes an optional second argument, `operation`, that starts its message. It defaults to `'workingCalendar()'`.
+- A drag keeps the snap it had when it started, for every `gantt.snap` value. A change to `gantt.snap` during a drag applies from the next drag.
+- An external drag reads `gantt.snap` once, when it starts.
 - `navigationChange` fires only when its payload changes. The payload is `presetId`, `fit`, `canZoomIn`, `canZoomOut` and `visibleSpan`, compared by value. A vertical scroll or a content height change no longer fires it. A horizontal pan, a zoom and a pane resize that changes the time window still fire it. ([#721](https://github.com/freegantt/freegantt/issues/721))
 - Harness: the performance page counts rendered rows on `navigationChange` and on a capture-phase `scroll` listener.
 - `scheduling()` reads Dependencies from the installed Dependency source, so it no longer names `entryDependencies()` in `requires`. `[scheduling(), entryDependencies()]` still installs, in any order. With no source, the Dataset still throws `MissingPluginError`.
 - A Dependency source outside the Dataset that fires `change` with no Dataset commit now refreshes the scheduling findings.
+- A frame writes nothing to a Bar whose place, size, label and flags stay the same. Before, each frame wrote every painted Bar again. A Lane fit that grows Lanes during a scroll then lays out only the Bars it moves. ([#709](https://github.com/freegantt/freegantt/issues/709))
 
 ### Fixed
 
+- A decoration provider runs again after a commit. Before, an edit that kept the same rows in view left a `rowSpan` or a band at its old place until the next scroll. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A dragged bar stays under the pointer when the timeline pans, and the drop lands at the Cursor line. A bar move and a resize count the pan as travel, and a pan with a still pointer moves the preview. On a shared x axis, a shorter Gantt stops counting at its own extent. ([#717](https://github.com/freegantt/freegantt/issues/717))
 - `ctx.view.refreshConnectors()` requests no frame after `gantt.destroy()`. Before, a plugin that kept its context could schedule a render on a destroyed Gantt.
+
+### Deprecated
+
+**`workingCalendar()` and `WorkingCalendarOptions`.** They work as in 0.3.0 and go away in 0.4.
+
+- Migrate: replace `workingCalendar({ workdays, holidays })` with `calendar({ workdays, holidays })`. The options and the answers are the same.
+- Pass the result to `scheduling({ calendar })` and `timeShading()` as before, or install it on the Dataset.
+
+**`scheduling({ calendar, calendars, calendarField })`.** They work as in 0.3.0 and go away in 0.4.
+
+- Migrate: install `calendar()` on the Dataset. `scheduling()` reads it.
+- For a calendar per Entry, install a plugin that declares `calendarSource`, and answer in `calendarOf(entry)`.
+- Pass any of these options while a calendar source is installed, and the Dataset throws `PluginSetupError`, with `ConflictingCalendarError` as its cause.
 
 ### Upgrading from 0.3.0
 
@@ -60,6 +101,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - That listener covers a vertical scroll only. The library no longer signals a content height change through this event.
 
 #### Low impact
+
+**`DecorationInput` and `ResolvedDecoration` have a new member: `entrySpan`.**
+
+- Who it reaches: code that switches on `kind` and checks that every member has a case.
+- Fix: add a case for `entrySpan`, or let the default branch take it.
 
 **`scheduling().requires` is now absent.**
 
@@ -76,7 +122,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Who it reaches: code with a mapped type such as `Required<DatasetPluginContext>`, or a type that lists every key of it.
 - Fix: handle the new key, or ignore it.
 
-**`BuiltInThrownCode` has a new member: `'duplicate-dependency-source'`.**
+**`DatasetPluginContext` has a second new optional member: `calendarSource`.**
+
+- Who it reaches: code with a mapped type such as `Required<DatasetPluginContext>`, or a type that lists every key of it.
+- Fix: handle the new key, or ignore it.
+
+**`Calendar` has a new member: `calendarSource`.**
+
+- Who it reaches: code that builds an object typed as `Calendar` by hand, such as a test double.
+- Fix: add the member, or build the double from `calendar()`.
+
+**`BuiltInThrownCode` has a new member: `'conflicting-calendar'`.**
+
+- Who it reaches: code that switches on `error.code` and checks that every member has a case.
+- Fix: add a case for the new code, or let the default branch take it.
+
+**`BuiltInThrownCode` has a new member: `'duplicate-source'`.**
 
 - Who it reaches: code that switches on `error.code` and checks that every member has a case.
 - Fix: add a case for the new code, or let the default branch take it.
@@ -85,6 +146,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 - Who it reaches: a test that pans the timeline in the middle of a bar move and expects the old drift. The old result was a bug.
 - Fix: expect the bar to stay under the pointer, and the drop to land at the Cursor line.
+
+**`WorkingCalendar` has a new optional member: `workingSpans`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
+- Fix: add the key, or ignore it. A hand-written calendar needs no change.
+
+**`WorkingCalendar` has a second new optional member: `dayLength`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof WorkingCalendar`, that lists every member.
+- Fix: add the key, or ignore it. A hand-written calendar needs no change.
+
+**`DataPluginOf` has a new optional member: `calendarSource`.**
+
+- Who it reaches: code that uses a mapped type, or `keyof DataPluginOf`, that lists every member.
+- Fix: add the key, or ignore it. A plugin that does not declare one needs no change.
+
+**`SnapSetting` and `SnapUnit` have a new member: `StepSnap`.**
+
+- Who it reaches: code that reads `gantt.snap`, rules out strings and functions, then reads `.unit` or `.increment`.
+- Fix: test `'stepsTo' in setting` before you read `.unit`.
+- `snapInstant` takes the members of `SnapUnit` that name a boundary, so it no longer takes a `StepSnap`.
+
+**`BuiltInThrownCode` has a new member: `'unsupported-working-time-unit'`.**
+
+- Who it reaches: code that switches on `error.code` and checks that every member has a case.
+- Fix: add a case, or let the default branch take it.
 
 **`GanttEventMap` has a new key: `entryDragOut`.**
 

@@ -127,6 +127,7 @@ export type {
   HeaderTickContext,
   HeaderTickPaint,
   HeaderTickRenderer,
+  LaneHeight,
   LaneRule,
   RowHeight,
   RowContext,
@@ -291,6 +292,8 @@ export type {
 } from '../extensions/features/entry-dependencies.js';
 // The Dependency source port: the one door through which a plugin reads Dependencies.
 export type { DependencyChange, DependencyChangeHandler, DependencySource } from './dependency-source.js';
+// The Calendar source port: the one door through which a plugin reads the working calendar of an Entry.
+export type { CalendarSource } from './calendar-source.js';
 // `scheduling()`: the first-party plugin that keeps Dependencies true. It reads the installed Dependency source.
 // Without a source, `scheduling()` throws `MissingPluginError`.
 export { scheduling, SCHEDULING_ID } from '../extensions/features/scheduling.js';
@@ -305,8 +308,20 @@ export { daysOfWeek, hours, dates, spans, notCovered } from '../extensions/featu
 export type { TimeCover, DayOfWeek } from '../extensions/features/time-shading-covers.js';
 // The working calendar: a pure value the scheduling plugin owns. `calendar.offTime()` is a `TimeCover`
 // by shape, so `timeShading([{ covers: calendar.offTime() }])` shades its days off.
-export { workingCalendar, InvalidWorkingCalendarError } from '../scheduling/index.js';
+export { workingCalendar } from '../scheduling/index.js';
 export type { WorkingCalendar, WorkingCalendarOptions, OffTimeCover, Workday } from '../scheduling/index.js';
+// `calendar()` is the one way to make a working calendar: the same value, also a Dataset plugin, with
+// hours, dated hours and an opt-in working-time snap.
+export { calendar, CALENDAR_ID } from '../extensions/features/calendar.js';
+export type {
+  Calendar,
+  CalendarOptions,
+  DayLength,
+  DayOverride,
+  WorkingHours,
+  WorkingTimeSnapOptions,
+  WorkingTimeUnit,
+} from '../extensions/features/calendar.js';
 // TimeScaleModel/ScrollAxis are layout/'s own — both are public, consumer-constructed objects
 // (D9), so this re-exports straight from their owning layer rather than laundering them through
 // view/, which has no other interest in them (issue #91 §9-I).
@@ -330,9 +345,12 @@ export type { BuiltInThrownCode, ThrownCode } from '../model/index.js';
 // `InvalidInstantError.reason`'s closed set (#242) — exported so a consumer can branch on it by type,
 // not just read it off a caught error.
 export type { InvalidInstantReason } from '../model/index.js';
+export type { SourceFlag } from '../model/index.js';
 export {
   FreeGanttError,
   UnsupportedUnitError,
+  UnsupportedWorkingTimeUnitError,
+  ConflictingCalendarError,
   InvalidSnapIncrementError,
   InvalidDragEventError,
   InvalidDurationError,
@@ -374,7 +392,7 @@ export {
   DuplicatePluginIdError,
   PluginNotInstalledError,
   MissingPluginError,
-  DuplicateDependencySourceError,
+  DuplicateSourceError,
   PluginRequirementCycleError,
   RegistrationClosedError,
   PluginSetupError,
@@ -382,6 +400,7 @@ export {
   RendererAlreadyRegisteredError,
   CustomRowSourceNotFilterableOrSortableError,
   UnsupportedLagUnitError,
+  InvalidWorkingCalendarError,
   DuplicateDependencyIdError,
   DependencyStoreNotInstalledError,
   SchedulingNotInstalledError,
@@ -506,6 +525,7 @@ export type {
   RangeBand,
   RowStripe,
   RowSpan,
+  EntrySpan,
 } from '../layout/index.js';
 // ADR 0018: `EntryVariant.bars`'s own vocabulary — a plugin author naming `BarProducer`
 // explicitly, the same reason `BarRenderer`/`DecorationProvider` above are exported rather than left
@@ -594,6 +614,9 @@ export type {
   SnapSetting,
   SnapUnit,
   SnapRule,
+  StepSnap,
+  SnapEdge,
+  SnapSpan,
   Tick,
   TickStep,
   DateFormat,

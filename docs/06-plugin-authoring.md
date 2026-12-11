@@ -655,7 +655,7 @@ A source that leaves them out still works. `scheduling()` waits for the `change`
 ### `requiresDependencySource` and the order
 
 A reader of the source declares `requiresDependencySource: true`. `scheduling()` does so. Core sets the source up just before each such reader. The list order of the plugins does not matter. Core never refuses a list order.
-With no source in the list, the reader's Dataset throws `MissingPluginError`. Two plugins that declare `dependencySource` throw `DuplicateDependencySourceError`.
+With no source in the list, the reader's Dataset throws `MissingPluginError`. Two plugins that declare `dependencySource` throw `DuplicateSourceError`.
 
 ### `ctx.dependencySource`
 
@@ -825,6 +825,38 @@ function marksFirstWeek() {
 export { marksFirstWeek };
 ```
 
+## Paint a span in one Entry's band
+
+The `start` and `end` of an `entrySpan` belong to your provider, not to the Entry.
+A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits.
+The band is the Entry's Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band.
+Return one `entrySpan` for each Entry. The Gantt paints one box in every Row that lists the Entry. An Entry on two Rows gets two boxes. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus.
+A Bar drag moves the Bar only. The span stays at the committed band until the commit. `harness/plugins/moved-from.ts` outlines where a moved bar sat.
+
+```ts
+import { definePlugin } from 'freegantt';
+import type { EntryId, Instant } from 'freegantt';
+
+function outlinesWhereItWas(was: ReadonlyMap<EntryId, { start: Instant; end: Instant }>) {
+  return definePlugin({
+    id: 'demo.outlinesWhereItWas',
+    view(ctx) {
+      ctx.view.registerDecoration('underBars', () =>
+        [...was].map(([entryId, before]) => ({
+          kind: 'entrySpan' as const,
+          entryId,
+          start: before.start,
+          end: before.end,
+          class: 'demo-was',
+        })),
+      );
+    },
+  });
+}
+
+export { outlinesWhereItWas };
+```
+
 ## Mount content in a layer
 
 A plugin mounts HTML in one of three layers through `ctx.view`. Each layer answers one question: what does the content follow?
@@ -899,6 +931,36 @@ function timelineNote(text: string): HTMLElement {
 Append the note to the detail content. Keep padding off the content itself, or the line starts inside that padding. See [Styling and theming](./10-styling-and-theming.md) for the tokens.
 
 `harness/` has a runnable version.
+
+## Write a step snap
+
+A `TickStep` snap rounds a date to a clock unit. A step snap counts its own steps instead. Use one for
+workdays, working hours or sprints. Set it with `gantt.snap = mySnap`.
+
+Core measures the pointer. Core also keeps a selection rigid, clamps a resize, and turns Alt into no snap.
+The step snap only counts steps and lands dates.
+
+```ts
+import type { StepSnap } from 'freegantt';
+
+const weekSnap: StepSnap = {
+  // Whole weeks from the grabbed date to the pointer. Never against the drag.
+  stepsTo: (grabbed, to, time) => Math.trunc(time.diffDays(to, grabbed.at) / 7),
+  // The date after `steps` weeks.
+  shift: (date, steps, time) => time.addDays(date.at, steps * 7),
+};
+```
+
+- `stepsTo` returns a whole number. Later is positive. Zero moves nothing.
+- `stepsTo` never returns a step against the drag. A date never moves the wrong way.
+- `shift` returns `date.at` for zero steps.
+- `follow` is optional. It moves both dates of one Entry together.
+- `land` is optional. It lands a point with no Entry: the Cursor line and an external drop.
+
+`calendar().workingTimeSnap()` is a step snap that ships with the library. See [Working calendars](13-dependencies-and-scheduling.md).
+
+A keyboard nudge is one step. A drag keeps the snap it had when it started. A new `gantt.snap` applies
+from the next drag.
 
 ## Every registration seam
 
@@ -1099,7 +1161,8 @@ that one `requires` graph.
 | --- | --- | --- | --- |
 | `DuplicatePluginIdError` | `'duplicate-plugin-id'` | Two plugins in one install share an `id` | `src/extensions/plugin-runtime.test.ts`, "a duplicate id throws DuplicatePluginIdError" |
 | `MissingPluginError` | `'missing-plugin'` | A plugin's `requires` names an `id` not present in the install list | `src/extensions/plugin-order.test.ts` |
-| `DuplicateDependencySourceError` | `'duplicate-dependency-source'` | Two plugins in one list declare `dependencySource` | `src/api/dependency-source.test.ts` |
+| `DuplicateSourceError` | `'duplicate-source'` | Two plugins in one list declare `dependencySource` or `calendarSource` | `src/api/dependency-source.test.ts` |
+| `ConflictingCalendarError` | `'conflicting-calendar'` | `scheduling()` got a calendar option while a plugin declares `calendarSource` | `src/extensions/features/scheduling.test.ts` |
 | `PluginRequirementCycleError` | `'plugin-requirement-cycle'` | Two or more plugins require each other in a cycle | `src/extensions/plugin-order.test.ts` |
 | `RegistrationClosedError` | `'registration-closed'` | A gated method is called after that plugin's half has returned | `src/view/plugin-ports.test.ts` |
 | `PluginSetupError` | `'plugin-setup-failed'` | A plugin's half throws, or a plugin with a `data` half reaches a `Gantt` | `src/api/define-plugin.test.ts`, "the message says where to install it" |

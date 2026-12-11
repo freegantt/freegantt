@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { PrefixSumHeightIndex } from './row-height-index.js';
 
@@ -78,5 +79,72 @@ describe('PrefixSumHeightIndex', () => {
     index.invalidateFrom(2); // less aggressive than the pending invalidation at 0 — must not widen the cache
     heights[0] = 1;
     expect(index.topAt(2)).toBe(11);
+  });
+  it('invalidateRows re-reads only the named steps', () => {
+    const heights = [10, 10, 10, 10];
+    const reads: number[] = [];
+    const index = new PrefixSumHeightIndex(heights.length, (i) => {
+      reads.push(i);
+      return heights[i]!;
+    });
+    expect(index.totalHeight).toBe(40);
+    reads.length = 0;
+
+    heights[1] = 30;
+    index.invalidateRows([1]);
+
+    expect(index.totalHeight).toBe(60);
+    expect(reads).toEqual([1]);
+  });
+
+  it('invalidateFrom re-reads every step from the row down', () => {
+    const heights = [10, 10, 10, 10];
+    const reads: number[] = [];
+    const index = new PrefixSumHeightIndex(heights.length, (i) => {
+      reads.push(i);
+      return heights[i]!;
+    });
+    expect(index.totalHeight).toBe(40);
+    reads.length = 0;
+
+    index.invalidateFrom(1);
+
+    expect(index.totalHeight).toBe(40);
+    expect(reads).toEqual([1, 2, 3]);
+  });
+
+  it('invalidateRows ignores a row the index does not hold', () => {
+    const index = new PrefixSumHeightIndex(2, () => 10);
+    expect(index.totalHeight).toBe(20);
+    index.invalidateRows([-1, 2, 1.5]);
+    expect(index.totalHeight).toBe(20);
+  });
+
+  it('invalidateRows and invalidateFrom give the same tops', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 1, max: 100 }), { minLength: 1, maxLength: 30 }),
+        fc.uniqueArray(fc.nat({ max: 29 }), { maxLength: 10 }),
+        fc.integer({ min: 1, max: 100 }),
+        (initial, changed, next) => {
+          const rowsHeights = [...initial];
+          const fromHeights = [...initial];
+          const byRows = new PrefixSumHeightIndex(initial.length, (i) => rowsHeights[i]!);
+          const byFrom = new PrefixSumHeightIndex(initial.length, (i) => fromHeights[i]!);
+          expect(byRows.totalHeight).toBe(byFrom.totalHeight);
+
+          const named = changed.filter((i) => i < initial.length);
+          for (const i of named) {
+            rowsHeights[i] = next;
+            fromHeights[i] = next;
+          }
+          byRows.invalidateRows(named);
+          if (named.length > 0) byFrom.invalidateFrom(Math.min(...named));
+
+          for (let i = 0; i <= initial.length; i++) expect(byRows.topAt(i)).toBe(byFrom.topAt(i));
+          expect(byRows.totalHeight).toBe(byFrom.totalHeight);
+        },
+      ),
+    );
   });
 });

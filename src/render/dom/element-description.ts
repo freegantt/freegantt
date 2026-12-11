@@ -157,6 +157,16 @@ function syncChildren(
   }
 }
 
+/** Did the last description put this exact text on `node`, and does the node still hold it? */
+function appliedSameText(node: HTMLElement, previous: ElementDescription | undefined, text: string): boolean {
+  return (
+    previous !== undefined &&
+    previous.html === undefined &&
+    previous.text === text &&
+    node.textContent === text
+  );
+}
+
 /** Patches `node` to match `description`, diffing against what was last applied to it — never
  *  rebuilds `node` itself (I8). `text`/`html`/`children` are one text channel each: `html` skips
  *  `children` (matches `buildElement`'s own opt-in rule, I13); `text` is set as `textContent`,
@@ -170,7 +180,8 @@ export function applyElementDescription(node: HTMLElement, description: ElementD
   if (description.html !== undefined) {
     node.innerHTML = description.html;
   } else if (description.text !== undefined) {
-    node.textContent = description.text;
+    // An equal write still replaces the text node, and the browser then lays the text out again.
+    if (!appliedSameText(node, previous, description.text)) node.textContent = description.text;
   } else {
     syncChildren(node, description.children ?? []);
   }

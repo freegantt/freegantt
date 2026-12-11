@@ -3138,6 +3138,105 @@ describe('render/dom backend', () => {
     timeline.remove();
   });
 
+  it('paints an entrySpan at its own top and height, hidden from assistive tech, with no hit target, on the layer the provider chose', () => {
+    const backend = paintingBackend();
+    const { grid, timeline } = mountSurfaces();
+    backend.mount({ grid, timeline });
+
+    const frame = computeFrame({
+      entries: sampleEntries.slice(0, 1),
+      scale,
+      preset,
+      visible: { x: 0, y: 0, width: 0, height: 200 },
+      rowHeight: 32,
+      revision: 0,
+      datasetRevision: 0,
+      variants: variantRegistry,
+    });
+    const row = frame.rows[0]!;
+    const entrySpan = {
+      kind: 'entrySpan' as const,
+      entryId: sampleEntries[0]!.id,
+      rowId: row.id,
+      x: 40,
+      width: 25,
+      top: row.top + 6,
+      height: 20,
+      class: 'was',
+      text: 'was 3 Sep',
+    };
+
+    backend.sync({ ...frame, underBars: [entrySpan], overBars: [] });
+
+    const bars = timeline.querySelector('.fg-bars')!;
+    const span = timeline.querySelector<HTMLElement>('.fg-entry-span')!;
+    expect(span.classList.contains('was')).toBe(true);
+    expect(span.getAttribute('aria-hidden')).toBe('true');
+    expect(span.hasAttribute('tabindex')).toBe(false);
+    expect(span.hasAttribute('data-entry-id')).toBe(false);
+    expect(span.style.transform).toBe(`translate(40px, ${row.top + 6}px)`);
+    expect(span.style.width).toBe('25px');
+    expect(span.style.height).toBe('20px');
+    expect(span.textContent).toBe('was 3 Sep');
+    expect(bars.compareDocumentPosition(span) & Node.DOCUMENT_POSITION_PRECEDING).toBeGreaterThan(0);
+
+    backend.sync({ ...frame, underBars: [], overBars: [entrySpan] });
+    const over = timeline.querySelector<HTMLElement>('.fg-entry-span')!;
+    expect(bars.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
+
+    backend.destroy();
+    grid.remove();
+    timeline.remove();
+  });
+
+  it('a reused node turns from a row span into an entry span with the entry-span Part and no stale text', () => {
+    const backend = paintingBackend();
+    const { grid, timeline } = mountSurfaces();
+    backend.mount({ grid, timeline });
+
+    const frame = computeFrame({
+      entries: sampleEntries.slice(0, 1),
+      scale,
+      preset,
+      visible: { x: 0, y: 0, width: 0, height: 200 },
+      rowHeight: 32,
+      revision: 0,
+      datasetRevision: 0,
+      variants: variantRegistry,
+    });
+    const row = frame.rows[0]!;
+
+    backend.sync({
+      ...frame,
+      underBars: [{ kind: 'rowSpan', rowId: row.id, x: 40, width: 25, text: 'was 3 Sep' }],
+      overBars: [],
+    });
+    backend.sync({
+      ...frame,
+      underBars: [
+        {
+          kind: 'entrySpan',
+          entryId: sampleEntries[0]!.id,
+          rowId: row.id,
+          x: 10,
+          width: 5,
+          top: 3,
+          height: 9,
+        },
+      ],
+      overBars: [],
+    });
+
+    const span = timeline.querySelector<HTMLElement>('.fg-entry-span')!;
+    expect(span.classList.contains('fg-row-span')).toBe(false);
+    expect(span.textContent).toBe('');
+    expect(span.style.transform).toBe('translate(10px, 3px)');
+
+    backend.destroy();
+    grid.remove();
+    timeline.remove();
+  });
+
   it('paints no rowSpan for a row outside the window', () => {
     const backend = paintingBackend();
     const { grid, timeline } = mountSurfaces();
@@ -3261,5 +3360,138 @@ describe('render/dom backend', () => {
     backend.destroy();
     grid.remove();
     timeline.remove();
+  });
+
+  describe('a wrapping label and the Lane guides', () => {
+    const geometry = { heightPx: 30, gapPx: 6, paddingPx: 10 };
+    const fitRule = { laneCount: () => 2, laneOf: () => 1, height: 'fitLabels' as const };
+
+    function laneFrame(options: { growth?: readonly number[]; rowHeight?: number; lanes?: boolean } = {}) {
+      const base = {
+        entries: sampleEntries.slice(0, 1),
+        scale,
+        preset,
+        visible: { x: 0, y: 0, width: 100, height: 0 },
+        rowHeight: options.rowHeight ?? 32,
+        revision: 0,
+        datasetRevision: 0,
+        variants: variantRegistry,
+        barLabelFor: (entry: Entry) => entry.name,
+        ...(options.lanes === false ? {} : { lanes: { rule: fitRule, geometry } }),
+      };
+      if (options.growth === undefined) return computeFrame(base);
+      const rowId = computeFrame(base).rows[0]!.id;
+      return computeFrame({ ...base, laneGrowth: new Map([[rowId, options.growth]]) });
+    }
+
+    function paint(frame: ReturnType<typeof laneFrame>, wraps: boolean, rendererOwns = false) {
+      const backend = createDomBackend({
+        entryById: entryLookup,
+        resolveBarRenderer: () => (rendererOwns ? { renderer: () => ({ text: 'owned' }) } : undefined),
+        resolveGridCellRenderer: () => undefined,
+        resolveHeaderRenderer: () => undefined,
+        resolveBarLabelWrap: () => wraps,
+      });
+      const { grid, timeline } = mountSurfaces();
+      backend.mount({ grid, timeline });
+      backend.sync(frame);
+      return {
+        backend,
+        timeline,
+        bar: timeline.querySelector<HTMLElement>('.fg-bar')!,
+        guides: Array.from(timeline.querySelectorAll<HTMLElement>('.fg-lane')),
+        done: () => {
+          backend.destroy();
+          grid.remove();
+          timeline.remove();
+        },
+      };
+    }
+
+    it('a wrapping label marks its Bar data-label-wrap', () => {
+      const { bar, done } = paint(laneFrame(), true);
+      expect(bar.hasAttribute('data-label-wrap')).toBe(true);
+      expect(bar.dataset['label']).toBe('inside');
+      done();
+    });
+
+    it('a label that does not ask to wrap leaves the Bar without data-label-wrap', () => {
+      const { bar, done } = paint(laneFrame(), false);
+      expect(bar.hasAttribute('data-label-wrap')).toBe(false);
+      done();
+    });
+
+    it('a wrapping label outside a Lane paints one line', () => {
+      const { bar, done } = paint(laneFrame({ lanes: false }), true);
+      expect(bar.hasAttribute('data-label-wrap')).toBe(false);
+      done();
+    });
+
+    it('a renderer that owns its content gets no data-label-wrap', () => {
+      const { bar, done } = paint(laneFrame(), true, true);
+      expect(bar.hasAttribute('data-label-wrap')).toBe(false);
+      done();
+    });
+
+    it('a resize preview keeps data-label-wrap', () => {
+      const frame = laneFrame();
+      const { backend, bar, done } = paint(frame, true);
+      const barFrame = frame.bars[0]!;
+      backend.applyState({
+        preview: [{ entryId: barFrame.entryId, barId: barFrame.id, dx: 0, dy: 0, dWidth: 40, extra: false }],
+      });
+      expect(bar.hasAttribute('data-label-wrap')).toBe(true);
+      backend.applyState({ preview: [] });
+      expect(bar.hasAttribute('data-label-wrap')).toBe(true);
+      done();
+    });
+
+    // A Lane fit repaints the frame it measured. Each Bar it does not move must cost no write.
+    it('a repaint that grows no Lane writes nothing to the Bar', () => {
+      const { backend, bar, done } = paint(laneFrame(), true);
+      const writes = new MutationObserver(() => {});
+      writes.observe(bar, { attributes: true, childList: true, characterData: true, subtree: true });
+      backend.sync(laneFrame());
+      expect(writes.takeRecords()).toEqual([]);
+      writes.disconnect();
+      done();
+    });
+
+    it('a grown Lane resizes its Bar and keeps the text node of the label', () => {
+      const { backend, bar, done } = paint(laneFrame(), true);
+      const text = bar.querySelector('.fg-bar-label')!.firstChild;
+      const heightBefore = bar.style.height;
+      backend.sync(laneFrame({ growth: [0, 14] }));
+      expect(bar.style.height).not.toBe(heightBefore);
+      expect(bar.querySelector('.fg-bar-label')!.firstChild).toBe(text);
+      done();
+    });
+
+    it('each fitted Lane guide takes its own Lane’s top and height', () => {
+      const frame = laneFrame({ growth: [0, 14] });
+      const row = frame.rows[0]!;
+      const { guides, done } = paint(frame, true);
+      expect(guides.map((guide) => guide.style.transform)).toEqual(
+        row.lanes!.map((lane) => `translateY(${lane.top - row.top}px)`),
+      );
+      expect(guides.map((guide) => guide.style.height)).toEqual(['30px', '44px']);
+      done();
+    });
+
+    it('uniform Lane guides keep today’s style strings with a fractional Row top', () => {
+      const frame = laneFrame({ rowHeight: 32.5 });
+      const row = frame.rows[0]!;
+      const { guides, done } = paint(frame, true);
+      const first = row.lanes![0]!;
+      const second = row.lanes![1]!;
+      const offset = first.top - row.top;
+      const step = second.top - first.top;
+      expect(guides.map((guide) => guide.style.transform)).toEqual([
+        `translateY(${offset}px)`,
+        `translateY(${offset + step}px)`,
+      ]);
+      expect(guides.map((guide) => guide.style.height)).toEqual(['30px', '30px']);
+      done();
+    });
   });
 });

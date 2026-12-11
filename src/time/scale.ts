@@ -5,7 +5,7 @@
 import type { Duration, FormatContext, Instant, PixelSpan, TimeSpan, TimeUnit } from '../model/index.js';
 import { stepBy, startOf, tickFloor, nextTick } from './zone.js';
 import { instant } from './instant.js';
-import type { SnapRule, TickStep } from './snap.js';
+import type { SnapRule, StepSnap, TickStep } from './snap.js';
 
 // `TickStep` is declared in `snap.ts` (`snapInstant`/`nextTickBoundary` need the same shape one
 // level below this module) and re-exported here, so a `TickStep` import from either module names
@@ -17,7 +17,7 @@ export type { TickStep };
  *  — the free-dragging default a consumer who states nothing gets. `Gantt.snap` is the one place
  *  this is stated; the gesture resolves it to a `SnapUnit` at commit time, when the preset's own
  *  tick is known. */
-export type SnapSetting = TickStep | 'tick' | 'none' | SnapRule;
+export type SnapSetting = TickStep | StepSnap | 'tick' | 'none' | SnapRule;
 
 export interface Tick {
   instant: Instant;

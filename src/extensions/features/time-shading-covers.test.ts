@@ -1,19 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Dataset } from '../../api/dataset.js';
+import { mergeSpans } from '../../api/time-facade.js';
 import type { ZonedTime } from '../../api/time-facade.js';
 // Through the public barrel: a consumer catches on `instanceof` (#404 review).
 import { EmptyCoversError } from '../../api/index.js';
 import type { TimeSpan } from '../../model/index.js';
-import {
-  coarsestFloor,
-  complement,
-  daysOfWeek,
-  dates,
-  hours,
-  mergeSpans,
-  notCovered,
-  spans,
-} from './time-shading-covers.js';
+import { coarsestFloor, daysOfWeek, dates, hours, notCovered, spans } from './time-shading-covers.js';
 
 // America/Chicago: springs forward on 2026-03-08 (23-hour day), falls back on 2026-11-01
 // (25-hour day) — the two DST boundaries every acceptance box asks for.
@@ -194,29 +186,6 @@ describe('spans()', () => {
 
   it('never hides on its own — the floor is the coarsest unit', () => {
     expect(spans({ start: '2026-07-01', end: '2026-07-15' }).hideWhenCoarserThan).toBe('year');
-  });
-});
-
-describe('mergeSpans() and complement()', () => {
-  it('merges touching and overlapping spans into one run', () => {
-    const time = zonedTime(CHICAGO);
-    const a = { start: time.toInstant('2026-06-06'), end: time.toInstant('2026-06-07') };
-    const b = { start: time.toInstant('2026-06-07'), end: time.toInstant('2026-06-08') };
-    const c = { start: time.toInstant('2026-06-20'), end: time.toInstant('2026-06-21') };
-    expect(mergeSpans([b, a, c])).toEqual([
-      { start: time.toInstant('2026-06-06'), end: time.toInstant('2026-06-08') },
-      c,
-    ]);
-  });
-
-  it('finds the gaps a merged span list leaves inside a window', () => {
-    const time = zonedTime(CHICAGO);
-    const window: TimeSpan = { start: time.toInstant('2026-06-01'), end: time.toInstant('2026-06-10') };
-    const merged = [{ start: time.toInstant('2026-06-03'), end: time.toInstant('2026-06-05') }];
-    expect(complement(window, merged)).toEqual([
-      { start: time.toInstant('2026-06-01'), end: time.toInstant('2026-06-03') },
-      { start: time.toInstant('2026-06-05'), end: time.toInstant('2026-06-10') },
-    ]);
   });
 });
 

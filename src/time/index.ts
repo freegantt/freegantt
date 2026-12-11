@@ -1,4 +1,4 @@
-export { instant, now, toISO, addMs, diffMs, overlap, MS } from './instant.js';
+export { instant, now, toISO, addMs, diffMs, overlap, mergeSpans, complement, MS } from './instant.js';
 export { toInstant, toEndInstant, readPlainTime } from './input.js';
 export { startOfNextDay, startOfLastCoveredDay } from './date-only-end.js';
 export {
@@ -39,8 +39,9 @@ export {
   dropRepeatedGranularity,
 } from './format.js';
 export { createTimeScale, pxPerMsForPreset, minPxPerMsForPreset, pxPerMsForUnitWidth } from './scale.js';
-export { snapInstant, stepsBetween, nextTickBoundary } from './snap.js';
-export type { SnapUnit, SnapRule } from './snap.js';
+export { snapInstant, stepsBetween, nextTickBoundary, isStepSnap } from './snap.js';
+export { snapPoint } from './snap-point.js';
+export type { SnapUnit, SnapRule, StepSnap, SnapEdge, SnapSpan } from './snap.js';
 export type {
   TimeScale,
   TimeScaleOptions,

@@ -2,15 +2,7 @@
 // Drag a task and its successors follow. The loop at the bottom has no valid order, so the page
 // lists its members from the plugin's diagnostics.
 import { mountHarnessChrome } from './harness-nav.js';
-import {
-  Dataset,
-  Gantt,
-  entryDependencies,
-  instant,
-  scheduling,
-  timeShading,
-  workingCalendar,
-} from 'freegantt';
+import { Dataset, Gantt, calendar, entryDependencies, instant, scheduling, timeShading } from 'freegantt';
 import type { EntryConstraint, ScheduleDiagnostic } from 'freegantt';
 import {
   chainDependencies,
@@ -23,17 +15,22 @@ import { mountPageBrief } from './docs/page-brief.js';
 mountHarnessChrome();
 mountPageBrief(document.querySelector<HTMLDivElement>('#page-brief')!, 'scheduling');
 
-// One working calendar states the days off once: weekends, and two holidays in the second week.
-// `timeShading()` shades them and `scheduling()` counts workdays by them, so the two always agree.
-const calendar = workingCalendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-03-11', '2026-03-12'] });
+// One working calendar states the days off and the working hours once: weekends, two holidays in the
+// second week, and 08:00-17:00 on workdays. It installs on the Dataset, `timeShading()` shades from it,
+// and `scheduling()` counts working time by it, so shading and schedule always agree.
+const office = calendar({
+  workdays: [1, 2, 3, 4, 5],
+  holidays: ['2026-03-11', '2026-03-12'],
+  hours: [{ from: '08:00', to: '17:00' }],
+});
 
-// Two plugins on one Dataset. `scheduling()` reads the Dependencies that `entryDependencies()` supplies.
+// `scheduling()` reads the Dependencies that `entryDependencies()` supplies and the calendar `office` supplies.
 const dependencies = entryDependencies();
-const plan = scheduling({ calendar });
+const plan = scheduling();
 const dataset = new Dataset({
   entries: schedulingEntryInputs,
   timeZone: 'UTC',
-  plugins: [dependencies, plan],
+  plugins: [dependencies, office, plan],
 });
 
 const diagnosticsReadout = document.querySelector<HTMLSpanElement>('#diagnostics-readout')!;
@@ -125,21 +122,28 @@ const gantt = new Gantt({
   gridColumns: ['name', 'start', 'end', { field: 'manuallyScheduled', header: 'Manual', toggle: true }],
   a11yLabel: 'Scheduling Gantt',
 });
-gantt.installPlugin(timeShading([{ covers: calendar.offTime(), class: 'off-time' }]));
+gantt.installPlugin(
+  timeShading([
+    { covers: office.offTime(), class: 'off-time' },
+    { covers: office.offHours(), class: 'off-hours' },
+  ]),
+);
 mountGanttToolbar({ gantt, container: document.querySelector<HTMLDivElement>('#toolbar')! });
 
 declare global {
   interface Window {
     __dataset: Dataset;
+    __dependencies: typeof dependencies;
     __gantt: Gantt;
     __scheduling: typeof plan;
-    __calendar: typeof calendar;
+    __calendar: typeof office;
   }
 }
 window.__dataset = dataset;
+window.__dependencies = dependencies;
 window.__gantt = gantt;
 window.__scheduling = plan;
-window.__calendar = calendar;
+window.__calendar = office;
 showDiagnostics();
 showConstraint();
 

@@ -91,8 +91,12 @@ A first-class entity linking a predecessor Entry to a successor Entry with a typ
 _Avoid_: Link (the drawn line is a **Connector**), Relationship
 
 **Dependency source**:
-The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateDependencySourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
+The one door through which a plugin reads Dependencies: a `DependencySource` object with `all()`, `connectorIdOf(dependency)` and `on('change')`, and the optional in-edit queries `changedIn(rows)` and `successorsGainedIn(rows)`. A plugin declares it with `dependencySource: source`. Core hands it to every `data()` half as `ctx.dependencySource` and sets it up just before each plugin that declares `requiresDependencySource: true`. A Dataset takes one; a second throws `DuplicateSourceError`. `entryDependencies()` is the built-in one. An app can supply its own.
 _Avoid_: "source" alone (the Row source and the hierarchy source are other things), Dependency store (the store is one implementation, not the port)
+
+**Calendar source**:
+The one door through which a plugin reads the working calendar of an Entry: a `CalendarSource` object with `calendarOf(entry)`, which answers a `WorkingCalendar` or `undefined`. A plugin declares it with `calendarSource: source`. Core hands it to every `data()` half as `ctx.calendarSource`. A Dataset takes one; a second throws `DuplicateSourceError`. `calendar()` is the built-in one and answers itself for every Entry. An app can supply its own to give each Entry its own calendar.
+_Avoid_: "source" alone, Dependency source (a different port).
 
 **`entryDependencies()`**:
 The first-party plugin that owns the `Dependency` store, the handler for the **Connect gesture**, and the **Connectors** that draw each Dependency. It runs standalone — installed with no scheduling plugin, it gives arrows with no auto-move. It is the built-in **Dependency source**. The default scheduling plugin reads Dependencies through that port and never names `entryDependencies()`; `entryDependencies()` never names the scheduling plugin (issue #111; `plans/s5-extensibility-and-editing/s5.10-dataset-plugins.md`).
@@ -308,7 +312,7 @@ The request option that says how a successor follows its predecessors. `pushAndP
 _Avoid_: Direction, As soon as possible (a Constraint name in other tools)
 
 **Float**:
-The days a scheduled Entry can start later without moving the project finish. It counts workdays when the request has a working calendar, and 24-hour days when it has none. It is negative when the schedule is already late. A summary Entry, an Entry with a missing date and a member of a loop of Dependencies have no Float. The default scheduling plugin stores it in the `float` Field. The analysis is plain critical path method: the backward pass ignores Constraints.
+The days a scheduled Entry can start later without moving the project finish. It counts workdays when the request has a working calendar, and 24-hour days when it has none. With a calendar that states hours it may be fractional. A part day counts as its share of that day's working time. With a Day length in hours, it counts as working hours divided by the Day length. It is negative when the schedule is already late. A summary Entry, an Entry with a missing date and a member of a loop of Dependencies have no Float. The default scheduling plugin stores it in the `float` Field. The analysis is plain critical path method: the backward pass ignores Constraints.
 _Avoid_: Slack (the word stays for one Dependency's gap, not an Entry), Buffer
 
 **Critical**:
@@ -333,9 +337,24 @@ A **Diagnostic** for a Dependency that the engine skips because it cannot read i
 How complete an Entry is, as a fraction `0..1`. Scheduling-plugin data, not a core Field and not a key on `Entry` (ADR 0008) — a Dataset with no scheduling plugin installed has no Progress, the same way it has no manually scheduled flag. The plugin declares it as a Field and may roll it up with `weightedMeanByDuration`.
 _Avoid_: Percent complete as a core Entry key, treating Progress as shipped with `name`/`start`/`end`
 
-**Working calendar**, **Resource** / **Assignment**, **Baseline**:
-Reserved, not yet implemented — named seams for later slices (`plans/01` §4). `Working calendar` (which days/hours count as workable; `workingCalendar()` returns a `WorkingCalendar`, owned by the scheduling plugin and exported through `api/index.ts`; it answers `isWorkday`, `addWorkdays` and `workdaysBetween`, and `calendar.offTime()` returns a `TimeCover`-shaped object for `timeShading()`; it is optional everywhere, so with no calendar `scheduling()` counts 24-hour days), `Resource`/`Assignment` (staffing), and `Baseline` (schedule snapshots) all belong to the default scheduling plugin's domain, not `model/` — like `Dependency` and the manually scheduled flag (ADR 0002), a Dataset with no scheduling plugin installed has none of these.
-_Avoid_: Calendar alone (ambiguous with a UI date picker or an imported ICS calendar — the qualifier is load-bearing)
+**Calendar**:
+A working calendar: which days and hours count as work. `calendar()` makes one. It is a Dataset plugin and a value that `timeShading()`, a working-time snap and `scheduling()` read. It answers `isWorkday`, `addWorkdays` and `workdaysBetween`. `workingCalendar()` is the deprecated 0.3.0 factory. A calendar is optional everywhere: with none, `scheduling()` counts 24-hour days.
+_Avoid_: business hours, ICS calendar (an imported calendar file), date picker
+
+**Working time**:
+The time a Calendar counts as work: each workday's hours, or the whole workday when the Calendar states no hours.
+
+**Working span**:
+One unbroken piece of Working time, as a `TimeSpan`. It belongs to the date it starts on. `calendar().workingSpans(window, time)` lists them.
+
+**Day length**:
+what one day is when Calendar states hours. `'workday'` (default): one workday, whatever its hours; part day counts as its share. `{ hours: n }`: n working hours, as Primavera P6 counts. Calendar with no hours ignores it. `calendar({ dayLength })` sets it.
+_Avoid_: day duration, shift length
+**Dated hours**:
+The hours of one date, in place of its weekday's hours. A Calendar states them in `dayOverrides`.
+
+**Resource** / **Assignment**, **Baseline**:
+Reserved, not yet implemented — named seams for later slices (`plans/01` §4). `Resource`/`Assignment` (staffing) and `Baseline` (schedule snapshots) all belong to the default scheduling plugin's domain, not `model/` — like `Dependency` and the manually scheduled flag (ADR 0002), a Dataset with no scheduling plugin installed has none of these.
 
 ### Derived layout
 
@@ -344,8 +363,12 @@ The internal list `resolveRows` produces before placement — `PlannedRow` value
 _Avoid_: PlannedRow as a glossary term (internal only), Row model (Row is what the frame carries after placement)
 
 **Lane**:
-A horizontal band inside one Row (ADR 0043). The consumer states how many Lanes a Row holds (`gantt.lanes.laneCount(row)`, a header Row too) and which Lane a Bar sits in (`gantt.lanes.laneOf(entry)`). A Lane with no Bar still counts, so an empty Lane keeps its band. Lane height, gap and padding come from `--fg-lane-*` tokens. The library never moves a Bar between Lanes.
+A horizontal band inside one Row (ADR 0043). The consumer states how many Lanes a Row holds (`gantt.lanes.laneCount(row)`, a header Row too) and which Lane a Bar sits in (`gantt.lanes.laneOf(entry)`). A Lane with no Bar still counts, so an empty Lane keeps its band. Lane height, gap and padding come from `--fg-lane-*` tokens. The library never moves a Bar between Lanes. `height: 'fitLabels'` on the rule makes a Lane grow to hold its tallest wrapped label. It is not `RowHeightContext.laneHeight` (the whole Lane stack) and not `--fg-lane-height` (one Lane, and the floor).
 _Avoid_: Track, line, Lane packing, slot
+
+**Label line**:
+One line of text of a wrapped Bar label. Never a Lane or a Row. `--fg-bar-label-max-lines` sets how many Label lines a wrapping label shows, and `height: 'fitLabels'` grows the Lane by the Label lines past the first.
+_Avoid_: Lane, Row, track
 
 **Row**:
 A horizontal track of a Gantt — the unit of vertical layout, and what the grid pane and the timeline pane both position against. Rows are derived on every layout pass and never persisted. A Row is not an Entry: one Row may carry the Bars of many Entries, and a row source may produce Rows that correspond to no Entry at all. `Row.kind: 'header'` is a grouping header that stands for no Entry (`entryIds` is empty). A parent Entry and a leaf Entry both produce a row of `Row.kind: 'entry'`. Collapse holds `RowId`s; for the entries source a `RowId` equals the `EntryId`. A grouping header uses a derived `RowId` from the group key. Its name cell is `headerLabel`; other cells are empty. A Row with no Lanes draws every Bar at the same vertical band, centred in the row. A Row with Lanes splits that space into Lanes (see _Lane_).
@@ -654,7 +677,7 @@ The tint over the one tick that holds today. The tick is the finest header band'
 _Avoid_: Today column (a Column is a Grid column), Today line (a stroke at one Instant, not a tint over a tick)
 
 **Cursor line**:
-A hot-path hairline at the Instant under the pointer during a pointer drag. Paint is `.fg-cursor-line` / `.fg-cursor-line-label`, singleton nodes moved by `applyState` via `InteractionState.cursorX` / `cursorLabel`. Reuses `--fg-date-line-color`. Never a `frame.decorations` Date line — those are authored markers; this one tracks the pointer and parks when the drag ends. The caption is `cursorLabelForX` in `layout/` (`instantForX` → `snapInstant` → `formatDate`). `gantt.dragLabel` replaces the caption with the app's text.
+A hot-path hairline at the Instant under the pointer during a pointer drag. Paint is `.fg-cursor-line` / `.fg-cursor-line-label`, singleton nodes moved by `applyState` via `InteractionState.cursorX` / `cursorLabel`. Themed by `--fg-cursor-line-color` (stroke and chip fill, falls back to `--fg-date-line-color`) and `--fg-cursor-line-label-color` (chip ink, falls back to `--fg-date-line-label-color`). Never a `frame.decorations` Date line — those are authored markers; this one tracks the pointer and parks when the drag ends. The caption is `cursorLabelForX` in `layout/` (`instantForX` → `snapInstant` → `formatDate`). `gantt.dragLabel` replaces the caption with the app's text.
 _Avoid_: Date line (authored, in the frame), Today line, cursor (the CSS `cursor` property on a bar)
 
 **Today line margin**:
@@ -680,7 +703,7 @@ _Avoid_: min-width (that is Tick width's `minTickWidthPx`), sticky min width, ST
 ### Direct manipulation
 
 **Snap**:
-The calendar grid a drag and a keyboard Nudge write onto: a named unit and increment (`{ unit: 'day', increment: 2 }`), `'tick'` for one Tick of the showing ViewPreset, a caller's own `SnapRule` function, or `'none'` for raw pixel placement. Opt-in (#489, reverses D-S3-24's fallback): a caller who states nothing gets `'none'`, free dragging — a ViewPreset no longer switches Snap on by itself, and `ViewPreset` carries no `snap` field. `gantt.snap` is the one place a caller states it, surviving a zoom (D-S3-24). `SnapSetting` is what a caller states; `SnapUnit` is what one gesture resolved that to, with `'tick'` already read as the showing preset's own Tick and Alt already read as `'none'` (D-S3-12). A `SnapRule` (`(zone, at) => Instant`) is the escape hatch for anything a plain unit/increment can't state, built from the same tick tools (`snapInstant`, `nextTickBoundary`) the library's own grid and Snap read. The live preview always tracks the pointer unsnapped; Snap applies to the value written on commit.
+The calendar grid a drag and a keyboard Nudge write onto: a named unit and increment (`{ unit: 'day', increment: 2 }`), `'tick'` for one Tick of the showing ViewPreset, a caller's own `SnapRule` function, or `'none'` for raw pixel placement. Opt-in (#489, which reverses the old preset fallback): a caller who states nothing gets `'none'`, free dragging — a ViewPreset no longer switches Snap on by itself, and `ViewPreset` carries no `snap` field. `gantt.snap` is the one place a caller states it, surviving a zoom. `SnapSetting` is what a caller states; `SnapUnit` is what one gesture resolved that to, with `'tick'` already read as the showing preset's own Tick and Alt already read as `'none'`. A `SnapRule` (`(zone, at) => Instant`) is the escape hatch for anything a plain unit/increment can't state, built from the same tick tools (`snapInstant`, `nextTickBoundary`) the library's own grid and Snap read. A step snap (`StepSnap`) counts its own steps. `calendar().workingTimeSnap()` is one. A drag keeps the snap it started with. The live preview always tracks the pointer unsnapped; Snap applies to the value written on commit.
 _Avoid_: snap unit for the stated setting (that is the resolved value), grid, magnet
 
 **Hit**:
@@ -906,7 +929,9 @@ stripe (`layout/decoration.ts`'s `DecorationInput`, D-S5-15). `ctx.view.register
 provider)` registers a `DecorationProvider`, a function of the visible span and rows that states
 time or a `RowId`, never pixels; `layout/decorations.ts` converts through the bound `TimeScale`
 (I12), so a shared axis keeps every Decoration in step. `layer` picks `underBars` or `overBars`,
-and several providers on one layer all paint, in registration order.
+and several providers on one layer all paint, in registration order. An `entrySpan` Decoration paints
+between two of the provider's own Instants, not the Entry's dates, in the band one Entry's Bar takes:
+its Lane, or the bar band in a Row with no Lanes.
 _Avoid_: Overlay, band (both name one _kind_ of Decoration's shape, not the registration mechanism)
 
 **Time shading**:

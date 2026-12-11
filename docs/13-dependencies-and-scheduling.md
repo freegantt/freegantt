@@ -291,43 +291,148 @@ A user drag keeps a `mustStartOn` or `finishNoLaterThan` constraint. A drag repl
 
 ## Working calendars
 
-By default a day is 24 hours. Pass a `WorkingCalendar` to count lags and moves in workdays.
+By default a day is 24 hours. `calendar()` makes a working calendar. It lists the workdays, the holidays and, if you want, the working hours.
 
 ```ts
-import { scheduling, timeShading, workingCalendar } from 'freegantt';
+import { Dataset, calendar, entryDependencies, scheduling, timeShading } from 'freegantt';
 
-const calendar = workingCalendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-03-11', '2026-03-12'] });
+const office = calendar({ workdays: [1, 2, 3, 4, 5], holidays: ['2026-03-11', '2026-03-12'] });
 
-const plan = scheduling({ calendar });
-const shading = timeShading([{ covers: calendar.offTime() }]);
+const dataset = new Dataset({ entries: [], plugins: [office, entryDependencies(), scheduling()] });
+const shading = timeShading([{ covers: office.offTime() }]);
 ```
 
-Pass the same calendar to `timeShading()`. The shading and the schedule then agree on the days off.
+Install the calendar on the Dataset. `scheduling()` reads it. Pass the same calendar to `timeShading()`. The shading and the schedule then agree on the days off.
 
 - A day lag skips the days off, and so does a negative lag.
 - A moved Entry keeps its length in workdays.
 - A lag counts in the calendar of its successor.
 - A week, month or year lag gives an `unsupported-lag-unit` diagnostic when a calendar applies.
 
-For more than one calendar, pass `calendars`, a record of named calendars. Pass `calendarField`, the key of a Field whose value names one:
+A calendar is also a Dataset plugin. One calendar can serve many Datasets. The list order does not matter.
+
+A Dataset takes one calendar plugin. Do not also pass `calendar`, `calendars` or `calendarField` to `scheduling()`: that throws `ConflictingCalendarError`, as a cause of the setup error.
+
+### Working hours
+
+Add `hours` to state the hours of every workday. Add `dayOverrides` for a date with its own hours.
 
 ```ts
-import { scheduling, workingCalendar } from 'freegantt';
+import { calendar } from 'freegantt';
 
-const plan = scheduling({
-  calendar: workingCalendar({ workdays: [1, 2, 3, 4, 5] }),
-  calendars: { sixDay: workingCalendar({ workdays: [1, 2, 3, 4, 5, 6] }) },
-  calendarField: 'calendar',
+const office = calendar({
+  workdays: [1, 2, 3, 4, 5],
+  holidays: ['2026-12-25'],
+  hours: [
+    { from: '08:00', to: '12:00' },
+    { from: '13:00', to: '17:00' },
+  ],
+  dayOverrides: [{ date: '2026-12-24', hours: [{ from: '08:00', to: '12:00' }] }],
 });
 ```
 
-An Entry with no value, or an unknown name, uses `calendar`, then 24-hour days. All three options are optional. The library ships no holiday list.
+Hours are opt-in. A calendar with no `hours` and no `dayOverrides` works whole days, as in 0.3.0.
+
+- Working hours belong to the date they start on. Monday `22:00` to `06:00` is Monday work.
+- A `to` that is earlier than `from`, or is `00:00`, runs into the next date.
+- A date in `dayOverrides` works its own hours. It is a workday, also on a Saturday.
+- A holiday removes the hours of its own date. Hours that start the day before stay work.
+- Two pieces of one date that touch are one working span.
+- A time that a DST change skips or repeats resolves as the Dataset zone resolves it.
+- Overlapping hours throw `InvalidWorkingCalendarError`. A night shift that runs into the next date's hours counts.
+- `dayLength` is `'workday'` (default) or `{ hours: n }`. The number `n` is above 0 and at most 24.
+
+`office.workingSpans(window, time)` answers the working time that overlaps a window. `office.offHours()` is a cover for `timeShading()`. It shades the off time on workdays, from the `'hour'` zoom down.
+
+```ts
+import { timeShading } from 'freegantt';
+
+declare const office: import('freegantt').Calendar;
+
+const shading = timeShading([
+  { covers: office.offTime(), class: 'day-off' },
+  { covers: office.offHours(), class: 'off-hours' },
+]);
+```
+
+### Snap to working time
+
+`workingTimeSnap()` moves dates by whole steps of working time. It is opt-in: no preset turns it on. Choose the unit.
+
+```ts
+declare const gantt: import('freegantt').Gantt;
+declare const office: import('freegantt').Calendar;
+
+gantt.snap = office.workingTimeSnap(); // one workday a step
+gantt.snap = office.workingTimeSnap({ unit: 'hour' }); // one working hour a step
+gantt.snap = office.workingTimeSnap({ unit: 'minute', increment: 30 }); // 30 working minutes a step
+gantt.snap = 'none'; // off again
+```
+
+- `unit` is `'day'`, `'hour'` or `'minute'`. Any other unit throws `UnsupportedWorkingTimeUnitError`.
+- `increment` is a whole number of 1 or more. Any other value throws `InvalidSnapIncrementError`.
+- A date keeps its place inside its step. Monday 10:00 moves to Tuesday 10:00 under `'day'`.
+- A start lands where work starts. An end lands where work stops.
+- A move never goes against the drag. A date moves only when the pointer is half a step away.
+- A drop on off time lands at the next work start. `beginExternalDrag({ snap: false })` opts out.
+- A selection keeps its spacing. Every date moves by the same steps.
+- One keyboard nudge is one step. Alt turns the snap off for one drag.
+- A calendar with no hours counts whole workdays, midnight to midnight.
+
+### Scheduling with hours
+
+`scheduling()` counts working time when the calendar states `hours` or `dayOverrides`. A calendar with neither counts whole workdays, as in 0.3.0.
+
+- A start in off time moves to the next work start. A start at 17:30 becomes 08:00 on the next workday.
+- An end in off time moves back to the last work stop. An end at 18:00 becomes 17:00.
+- `dayLength` says what one day means. The two choices are below.
+- A lag counts in the calendar of its successor.
+- A week, month or year lag, and a lag in a part of a day, give an `unsupported-lag-unit` diagnostic.
+- Inside one working span, working time is elapsed time, so a daylight-saving change counts correctly.
+
+The day length changes how a day lag, a moved Entry and the `float` Field count.
+
+| | `dayLength: 'workday'` (default) | `dayLength: { hours: 8 }` |
+|---|---|---|
+| One day is | one workday, whatever its length | 8 working hours |
+| A day lag of `n` | `n` workdays. The date keeps its place inside its workday. | `n` times 8 working hours |
+| A moved Entry keeps | its length in workdays. A part of a day counts as its share of that day's working time. | its length in working hours |
+| `float` | workdays of slack. A part day counts as its share. | working hours of slack divided by 8 |
+| The `'day'` snap | agrees | disagrees on a day of another length |
+
+Pick `'workday'` when you plan in days and some days are shorter. A 3-hour Entry moved to a 4-hour Friday then keeps 3/8 of that day and ends at 09:30. Pick `{ hours: n }` when you plan in hours, as Primavera P6 does. The same Entry then keeps 3 hours and ends at 11:00. A calendar with no hours ignores `dayLength`.
+
+### Calendars per Entry
+
+To give Entries their own calendar, install a plugin that declares `calendarSource`. Its `calendarOf(entry)` answers the calendar of each Entry:
+
+```ts
+import { Dataset, calendar, entryDependencies, scheduling } from 'freegantt';
+import type { Entry } from 'freegantt';
+
+const office = calendar({ workdays: [1, 2, 3, 4, 5] });
+const sixDay = calendar({ workdays: [1, 2, 3, 4, 5, 6] });
+
+const calendarByField = {
+  id: 'acme.calendarByField',
+  fields: [{ key: 'calendar' }],
+  calendarSource: {
+    calendarOf: (entry: Entry) => (entry.read('calendar') === 'sixDay' ? sixDay : office),
+  },
+};
+
+const dataset = new Dataset({ entries: [], plugins: [calendarByField, entryDependencies(), scheduling()] });
+```
+
+An Entry for which `calendarOf` answers `undefined` counts 24-hour days. The library ships no holiday list.
+
+`scheduling({ calendar, calendars, calendarField })` still works as in 0.3.0 when no plugin declares a calendar source. It is deprecated and goes away in 0.4.
 
 ## Float and the critical path
 
 `scheduling()` declares two Fields and keeps them true with every edit that moves a date:
 
-- `float`: the days a leaf Entry can start later without moving the project finish. It counts workdays when a calendar applies.
+- `float`: the days a leaf Entry can start later without moving the project finish. It counts workdays when a calendar applies. With hours, float is a share of a workday, or working hours divided by `dayLength`, and it may be fractional.
 - `critical`: `true` when `float` is zero or less.
 
 A summary Entry, an Entry with a missing date and a loop member have neither. Constraints do not change float.

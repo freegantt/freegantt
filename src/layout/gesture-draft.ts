@@ -6,8 +6,17 @@
 
 import type { Entry, EntryId, Instant, ProposedEdit, ProposedEdits, TimeUnit } from '../model/index.js';
 import { barId, spansTime } from '../model/index.js';
-import { addMs, diffMs, formatDate, stepBy, snapInstant, stepsBetween } from '../time/index.js';
-import type { SnapUnit } from '../time/index.js';
+import {
+  addMs,
+  diffMs,
+  formatDate,
+  isStepSnap,
+  stepBy,
+  snapInstant,
+  snapPoint,
+  stepsBetween,
+} from '../time/index.js';
+import type { SnapEdge, SnapUnit, StepSnap, ZonedTime } from '../time/index.js';
 import { barSpan } from './frame.js';
 import type { Bar } from './bars/bar.js';
 import type { TimeScale } from '../time/index.js';
@@ -15,8 +24,15 @@ import type { BarPreview } from './bar-preview.js';
 
 export type { BarPreview } from './bar-preview.js';
 
+/** How far the gesture travelled. A pointer drag travels in content px. A keyboard nudge of a step snap
+ *  travels in whole steps, because a step has no width in px: a working hour at lunch is no wider than
+ *  the one at ten o'clock. Only a step snap reads `steps`. */
+export type DraftTravel = { readonly dxPx: number } | { readonly steps: number };
+
 export interface DraftInput {
   zone: string;
+  /** The Dataset's zone-bound time, handed to a step snap. */
+  time: ZonedTime;
   scale: TimeScale;
   /** Resolved snap setting — the caller has already turned an unset/`'tick'`
    *  `Gantt.snap` into a concrete `{ unit, increment }`, and Alt into `'none'`. */
@@ -32,8 +48,12 @@ export interface DraftInput {
    *  0026): a Bar is one child Entry, so "select bar 2 of 3" already names the one child Entry to put
    *  in this list — this file never re-derives that answer from a Selection. */
   entries: readonly Entry[];
-  /** Horizontal pointer travel since the gesture armed, in content px (vertical is ignored). */
-  dxPx: number;
+  /** Horizontal pointer travel since the gesture armed, in content px (vertical is ignored), or a
+   *  count of steps for a keyboard nudge of a step snap. */
+  travel: DraftTravel;
+  /** Called with the answer of a step snap's `stepsTo` when it is not a safe integer. The draft then
+   *  moves nothing. The caller reports it. */
+  onInvalidSteps?: (answer: number) => void;
 }
 
 /** A move draft: `{ start, end }` for every grabbed entry, snapped and stepped as one rigid group.
@@ -45,7 +65,7 @@ export function draftForMove(input: DraftInput): ProposedEdits {
   const anchor = entries[0];
   if (!anchor) return new Map();
 
-  const by = translationOf(input, edgeInstantOf(anchor, 'start'));
+  const by = translationOf(input, anchor, 'start');
   const edits = new Map<EntryId, ProposedEdit>();
   for (const entry of entries) edits.set(entry.id, translatedEdit(zone, entry, by));
   return edits;
@@ -58,23 +78,40 @@ export function draftForResize(input: DraftInput & { edge: 'start' | 'end' }): P
   const anchor = entries[0];
   if (!anchor) return new Map();
 
-  const by = translationOf(input, edgeInstantOf(anchor, edge));
+  const by = translationOf(input, anchor, edge);
   const edits = new Map<EntryId, ProposedEdit>();
   for (const entry of entries) {
     const current = edgeInstantOf(entry, edge);
-    edits.set(entry.id, resizeEdit(entry, edge, translate(zone, current, by)));
+    edits.set(
+      entry.id,
+      resizeEdit(entry, edge, translate(zone, { entryId: entry.id, edge, at: current }, by)),
+    );
   }
   return edits;
 }
 
-/** How far this gesture moves what it grabbed: raw milliseconds when nothing snaps, else a count of
- *  calendar steps in the snap's own unit. One gesture resolves this once, against the grabbed edge's
- *  own instant, and every entry it touches then takes the same translation — that is what keeps a
- *  multi-entry drag rigid instead of letting each row snap on its own. */
-type Translation = { readonly ms: number } | { readonly unit: TimeUnit; readonly steps: number };
+/** How far this gesture moves what it grabbed: raw milliseconds when nothing snaps, a count of
+ *  calendar steps in the snap's own unit, or a count of steps the step snap itself lands. One gesture
+ *  resolves this once, against the grabbed edge's own instant, and every entry it touches then takes the
+ *  same translation — that is what keeps a multi-entry drag rigid instead of letting each row snap on
+ *  its own. */
+type Translation =
+  | { readonly ms: number }
+  | { readonly unit: TimeUnit; readonly steps: number }
+  | { readonly snap: StepSnap; readonly steps: number; readonly time: ZonedTime };
 
-function translationOf(input: DraftInput, anchorInstant: Instant): Translation {
-  const { zone, scale, snap, dxPx } = input;
+function translationOf(input: DraftInput, anchor: Entry, edge: 'start' | 'end'): Translation {
+  const { zone, time, scale, snap, travel } = input;
+  const anchorInstant = edgeInstantOf(anchor, edge);
+  if (isStepSnap(snap)) {
+    const steps =
+      'steps' in travel
+        ? travel.steps
+        : stepsToPointer(input, snap, { entryId: anchor.id, edge, at: anchorInstant }, travel.dxPx);
+    return { snap, steps, time };
+  }
+  // A step count means nothing to a plain snap, so it moves nothing.
+  const dxPx = 'dxPx' in travel ? travel.dxPx : 0;
   const anchorX = scale.xForInstant(anchorInstant);
   const candidate = snapInstant(zone, scale.instantForX(anchorX + dxPx), snap);
   // A calendar step counts in whole `unit`s (DST-correct across a multi-day drag). `'none'`
@@ -85,8 +122,20 @@ function translationOf(input: DraftInput, anchorInstant: Instant): Translation {
   return { unit: snap.unit, steps: steps * snap.increment };
 }
 
-function translate(zone: string, instant: Instant, by: Translation): Instant {
-  return 'ms' in by ? addMs(instant, by.ms) : stepBy(zone, instant, by.unit, by.steps);
+/** The steps a step snap counts from the grabbed date to the pointer. An answer that is not a safe
+ *  integer moves nothing, so a faulty snap never writes a broken date. */
+function stepsToPointer(input: DraftInput, snap: StepSnap, grabbed: SnapEdge, dxPx: number): number {
+  const pointer = input.scale.instantForX(input.scale.xForInstant(grabbed.at) + dxPx);
+  const answer = snap.stepsTo(grabbed, pointer, input.time);
+  if (Number.isSafeInteger(answer)) return answer;
+  input.onInvalidSteps?.(answer);
+  return 0;
+}
+
+function translate(zone: string, date: SnapEdge, by: Translation): Instant {
+  if ('ms' in by) return addMs(date.at, by.ms);
+  if ('unit' in by) return stepBy(zone, date.at, by.unit, by.steps);
+  return by.steps === 0 ? date.at : by.snap.shift(date, by.steps, by.time);
 }
 
 /** The instant a gesture anchors on or drags: `entry`'s own `start`/`end` (ADR 0026 — a Bar is one
@@ -103,15 +152,30 @@ function edgeInstantOf(entry: Entry, edge: 'start' | 'end'): Instant {
 function translatedEdit(zone: string, entry: Entry, by: Translation): ProposedEdit {
   const proposedKeys = new Set<string>();
   const dates: { start?: Instant; end?: Instant } = {};
+  const followed = followedDates(entry, by);
+  if (followed !== undefined) {
+    dates.start = followed.start;
+    dates.end = followed.end;
+    proposedKeys.add('start').add('end');
+    return { __brand: 'ProposedEdit', props: {}, proposedKeys, ...dates };
+  }
   if (entry.start !== undefined) {
-    dates.start = translate(zone, entry.start, by);
+    dates.start = translate(zone, { entryId: entry.id, edge: 'start', at: entry.start }, by);
     proposedKeys.add('start');
   }
   if (entry.end !== undefined) {
-    dates.end = translate(zone, entry.end, by);
+    dates.end = translate(zone, { entryId: entry.id, edge: 'end', at: entry.end }, by);
     proposedKeys.add('end');
   }
   return { __brand: 'ProposedEdit', props: {}, proposedKeys, ...dates };
+}
+
+/** Both dates of a fully dated Entry, moved together by a step snap that offers `follow`. */
+function followedDates(entry: Entry, by: Translation): { start: Instant; end: Instant } | undefined {
+  if (!('snap' in by) || by.steps === 0 || by.snap.follow === undefined) return undefined;
+  if (entry.start === undefined || entry.end === undefined) return undefined;
+  const span = { entryId: entry.id, start: entry.start, end: entry.end };
+  return by.snap.follow(span, by.steps, by.time);
 }
 
 /** Resizes `entry`'s `edge` to `moved`. Zero-length clamp: the dragged edge never crosses the fixed
@@ -218,7 +282,7 @@ export function previewOffsets(input: PreviewOffsetsInput): readonly BarPreview[
 
 /** The Instant the Cursor line reads at content `x`, snapped. */
 export function cursorInstantForX(x: number, scale: TimeScale, snap: SnapUnit): Instant {
-  return snapInstant(scale.timeZone, scale.instantForX(x), snap);
+  return snapPoint(scale.timeZone, scale.instantForX(x), snap);
 }
 
 /** The library text of the Cursor line label for a snapped `instant`. All `time/` work stays in this

@@ -84,6 +84,7 @@ export type {
   RangeBand,
   RowStripe,
   RowSpan,
+  EntrySpan,
   ResolvedDecoration,
   BarFlags,
   BarSpanKind,
@@ -151,8 +152,8 @@ export type {
   ScrollAxisBinding,
   ScrollAxisBindingHandle,
 } from './viewport/scroll-axis.js';
-export { laneAtY, laneBandsOf, laneCountOf, laneRowHeight } from './lane.js';
-export type { FrameLane, LaneGeometry, LaneLayout, LaneRule } from './lane.js';
+export { laneAtY, laneBandsOf, laneCountOf, laneGrowthOf, laneRowHeight } from './lane.js';
+export type { FrameLane, LaneGeometry, LaneHeight, LaneLayout, LaneRule } from './lane.js';
 export type { RowContext, RowHeight, RowHeightContext, RowHeightResolver } from './row-height.js';
 export type { HeaderTickContext, HeaderTickPaint, HeaderTickRenderer } from './header-tick.js';
 export { PrefixSumHeightIndex } from './row-height-index.js';
@@ -187,7 +188,8 @@ export {
   previewOffsets,
   spanAfterEdit,
 } from './gesture-draft.js';
-export type { DraftInput, BarPreview, PreviewOffsetsInput } from './gesture-draft.js';
+export type { DraftInput, DraftTravel, BarPreview, PreviewOffsetsInput } from './gesture-draft.js';
 export { dragLabelContext } from './drag-label.js';
 export type { DragLabelContext, DragLabelResolver, DragLabelSubject } from './drag-label.js';
-export type { SnapUnit } from '../time/index.js';
+export type { SnapUnit, StepSnap, ZonedTime } from '../time/index.js';
+export { createZonedTime, isStepSnap } from '../time/index.js';

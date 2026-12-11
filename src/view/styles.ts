@@ -279,6 +279,7 @@ const METRIC_TOKENS = `
   --fg-col-header-align: center;
   --fg-indent-width: 12px;
   --fg-bar-label-gap: ${DEFAULT_BAR_LABEL_GAP_PX}px;
+  --fg-bar-label-max-lines: 2;
   --fg-ghost-opacity: ${DEFAULT_GHOST_OPACITY};
   --fg-pending-opacity: ${DEFAULT_PENDING_OPACITY};
   --fg-z-overlay: ${DEFAULT_OVERLAY_Z_INDEX};
@@ -493,8 +494,8 @@ ${DARK_COLOR_TOKENS}
    overBars layer it covers the bars, so a consumer picks a translucent colour there. */
 .fg-today-highlight { box-sizing: border-box; background: var(--fg-today-highlight-bg); border: var(--fg-today-highlight-border); min-width: var(--fg-today-highlight-min-width); }
 .fg-row-stripe { position: absolute; left: 0; width: 100%; pointer-events: none; }
-/* A row span's text sits at the span's end, inside its box. Text longer than the span is clipped. */
-.fg-row-span { position: absolute; top: 0; left: 0; box-sizing: border-box; pointer-events: none; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
+/* A row span's or an entry span's text sits at the span's end, inside its box. Text longer than the span is clipped. */
+.fg-row-span, .fg-entry-span { position: absolute; top: 0; left: 0; box-sizing: border-box; pointer-events: none; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
 .fg-bars { position: relative; }
 /* Connectors: one zero-height layer below .fg-bars and one above, each with one svg sized to the content.
    The upper layer repeats only the selected line and the label text. The layer
@@ -542,6 +543,9 @@ ${DARK_COLOR_TOKENS}
    one. Same obligation .fg-header-bands already keeps for ticks.
    The hot path pays nothing: applyBarPreview flips this attribute and the clip follows the flip. */
 .fg-bar[data-label='inside'] { overflow: hidden; }
+/* A wrapping label breaks onto label lines and ends in an ellipsis past --fg-bar-label-max-lines.
+   The line height is a number so the library can read one label line in px. */
+.fg-bar[data-label-wrap] .fg-bar-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--fg-bar-label-max-lines, 2); }
 /* data-label='hidden' (#435 follow-up: render/dom/index.ts's own BarLabelToken) — barLabels:
    'insideOrNone' on a bar too narrow for its label. Named for what the DOM shows, not for the
    'none' policy value that produces it — this child exists and is measured, only unpainted (pass-2
@@ -663,13 +667,18 @@ ${DARK_COLOR_TOKENS}
    the ticks — no pixel math, render/dom stamps data-placement to pick this rule over the anchor
    above. */
 .fg-date-line-label[data-placement='belowHeader'] { top: 100%; }
-/* S3.8: hot-path Cursor line — same stroke token as Date lines, never a frame decoration. */
-.fg-cursor-line { position: absolute; top: 0; z-index: ${INTERNAL_Z.abovePaneChrome}; border-left: 1px solid var(--fg-date-line-color); pointer-events: none; }
+/* Hot-path Cursor line — its stroke reads --fg-cursor-line-color and falls back to
+   --fg-date-line-color, never a frame decoration. */
+.fg-cursor-line { position: absolute; top: 0; z-index: ${INTERNAL_Z.abovePaneChrome}; border-left: 1px solid var(--fg-cursor-line-color, var(--fg-date-line-color)); pointer-events: none; }
 /* #319: the shared rule above gives every label top: 0, which collided with the header's own
    ticks the same way the Date line label's did before #225. The Cursor line label has no placement
    option of its own (it is a hot-path hover readout, never a Frame decoration) — one rule, always
    below the bands. */
 .fg-cursor-line-label { z-index: ${INTERNAL_Z.abovePaneChrome}; pointer-events: none; top: 100%; }
+/* --fg-cursor-line-color and --fg-cursor-line-label-color have no default of their own, so the
+   Cursor line follows the Date line tokens until a consumer sets them: the stroke and the chip fill
+   share the first, the chip ink takes the second. */
+.fg-cursor-line-label { background: var(--fg-cursor-line-color, var(--fg-date-line-color)); color: var(--fg-cursor-line-label-color, var(--fg-date-line-label-color)); }
 /* #425: a vertical drag's Insertion line — one painted in the grid pane, inset by the target
    depth (the same --fg-indent-width the Name column indents by), one full-width in the timeline
    pane. render/dom/index.ts moves and hides both together; neither paints while the drop is

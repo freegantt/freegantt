@@ -81,6 +81,7 @@ not a consumer's to set" below for the four channels.
 | `--fg-cell-padding-block` | `4px` | `.fg-col-header`, `.fg-row-label`, `.fg-row-cell` |
 | `--fg-indent-width` | `12px` | `.fg-row-label` indent calc, `.fg-row-twisty` width — one hierarchy-depth step |
 | `--fg-bar-label-gap` | `8px` | `pixel-property.ts`, read once at `mount()` — `.fg-bar-label` inline padding, and the gap between a bar's right edge and an outside label |
+| `--fg-bar-label-max-lines` | `2` | `.fg-bar[data-label-wrap] .fg-bar-label` — the most lines a wrapping label shows. The last line ends in an ellipsis. Under `lanes.height: 'fitLabels'`, the Lane grows to hold them |
 | `--fg-z-overlay` | `3` | `.fg-overlay` CSS rule directly (not `pixel-property.ts` — a stacking position, not a layout number). Set above every internal layer (the grid header, the timeline header, a dragged column header, the date cursor line) so a mounted `.fg-popup` — a tooltip or a `contextMenu()` — always paints, and hit-tests, above them. Raise it further when this Gantt sits inside a consumer's own stacking context |
 | `--fg-full-width-row-layer-top` | `0px` | `.fg-full-width-row-layer-clip` top edge. The Gantt writes it: the header height, so the clip starts under the header. Do not set it. |
 
@@ -114,6 +115,8 @@ not a consumer's to set" below for the four channels.
 | `--fg-today-highlight-bg` | `oklch(0.55 0.13 245 / 0.07)` | `oklch(0.72 0.13 245 / 0.08)` | `.fg-today-highlight` — the tint of the finest tick that holds today. Shows only when `todayHighlight` is on. Over the bars, use a translucent colour |
 | `--fg-today-highlight-border` | `none` | — | `.fg-today-highlight` `border` shorthand, for example `1px solid #C93820` |
 | `--fg-today-highlight-min-width` | `0px` | — | `.fg-today-highlight` `min-width`. It keeps a narrow tick visible. The band grows to the right |
+| `--fg-cursor-line-color` | `var(--fg-date-line-color)` | — | `.fg-cursor-line` stroke and `.fg-cursor-line-label` fill. Unset, the Cursor line follows `--fg-date-line-color` |
+| `--fg-cursor-line-label-color` | `var(--fg-date-line-label-color)` | — | `.fg-cursor-line-label` text. Unset, it follows `--fg-date-line-label-color` |
 | `--fg-today-line-color` | `var(--fg-date-line-color)` | — | `.fg-date-line[data-flag='today']` stroke colour. Unset, the Today line follows `--fg-date-line-color` |
 | `--fg-today-line-width` | `1px` | — | `.fg-date-line[data-flag='today']` stroke width. The line stays centred on its instant |
 | `--fg-today-line-opacity` | `1` | — | `.fg-date-line[data-flag='today']` opacity |
@@ -337,7 +340,7 @@ rename.
 | `.fg-tick-line` | Vertical grid line in the timeline body. One per finest-band tick. |
 | `.fg-row-band` | Timeline copy of a grid row's zebra, hover, and selection paint. |
 | `.fg-bar` | One Bar. Every look wears this class, diamonds included. `data-unstyled` means the variant's `paint` owns the whole box, so the library draws no fill, border, radius or padding. |
-| `.fg-bar-label` | The bar's own text child. Hidden (`data-label='hidden'`) until its bar is wide enough, under `barLabels: 'insideOrNone'`, or until the next Bar in the lane leaves room, under `'outsideOrNone'`. |
+| `.fg-bar-label` | The bar's own text child. Hidden (`data-label='hidden'`) until its bar is wide enough, under `barLabels: 'insideOrNone'`, or until the next Bar in the lane and the end of the range leave room, under `'outsideOrNone'`. A bar whose `paint` returns `text`, `html` or `children` has no `.fg-bar-label`. A Bar with `data-label-wrap` (`barLabels.wrap: true`, `'inside'`, in a Lane) breaks the label onto up to `--fg-bar-label-max-lines` lines. It takes `line-height: 1.2`. Keep a number or a length there: `lanes.height: 'fitLabels'` reads the computed line height to size the Lane. |
 | `.fg-bar-handle` | Shared resize-handle pair, moved onto the resizable bar. |
 | `.fg-connector-copy` | The copy of the selected connector above the bars. It takes no pointer events. |
 | `.fg-connector-arrow` | The arrowhead shape inside the connector layer. `connectorArrow: 'none'` removes it. |
@@ -364,6 +367,7 @@ rename.
 | `.fg-range-band` | A range decoration (weekend shading, and the like). |
 | `.fg-row-stripe` | A row-height decoration stripe. |
 | `.fg-row-span` | A decoration box inside one row, between two Instants. It paints its optional `text` at its end. |
+| `.fg-entry-span` | A decoration box in the band one Entry's Bar takes, its Lane or the bar band, between two Instants. It paints its optional `text` at its end. |
 | `.fg-time-shading` | `timeShading()`'s own band, beside `.fg-range-band` — the Part `--fg-time-shading-fill` paints. |
 | `.fg-popup` | Shared popup surface for tooltips, the context menu, and the reorder wash. |
 | `.fg-tooltip` | `tooltips()` content, inside `.fg-popup`. |

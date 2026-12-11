@@ -112,6 +112,10 @@ export interface BarLabelSpec {
   /** Which side the label paints on, at whatever fit rule `BarLabelPolicy` states — or no side at
    *  all, for `'none'` and for `'insideOrNone'` on a bar too narrow. Defaults to `'fitBar'`. */
   policy?: BarLabelPolicy;
+  /** `true`: an `'inside'` label in a Lane that fits its labels wraps onto up to `--fg-bar-label-max-lines` label lines.
+   *  The last label line ends in an ellipsis when text remains. Anywhere else, and with any other
+   *  policy, the label paints one line. Defaults to `false`. */
+  wrap?: boolean;
 }
 
 /** What `gantt.barLabels` and `EntryVariant.barLabels` both take. The short form (`'fitBar'` etc.)
@@ -122,6 +126,7 @@ export type BarLabels = BarLabelPolicy | BarLabelSpec;
 
 const DEFAULT_BAR_LABEL_FIELD: FieldKey = 'name';
 const DEFAULT_BAR_LABEL_POLICY: BarLabelPolicy = 'fitBar';
+const DEFAULT_BAR_LABEL_WRAP = false;
 
 /** One `BarLabels` value, filled out to both keys. The short form names policy alone and prints
  *  `'name'`; the long form fills whichever key it omits from these same two defaults. */
@@ -140,5 +145,6 @@ export function mergeBarLabels(base: BarLabels, override: BarLabels | undefined)
   return {
     field: overrideSpec.field ?? baseSpec.field ?? DEFAULT_BAR_LABEL_FIELD,
     policy: overrideSpec.policy ?? baseSpec.policy ?? DEFAULT_BAR_LABEL_POLICY,
+    wrap: overrideSpec.wrap ?? baseSpec.wrap ?? DEFAULT_BAR_LABEL_WRAP,
   };
 }

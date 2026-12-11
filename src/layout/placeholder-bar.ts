@@ -1,7 +1,8 @@
 import type { Duration, Instant, TimeSpan } from '../model/index.js';
-import { snapInstant, stepBy } from '../time/index.js';
+import { snapPoint, stepBy } from '../time/index.js';
 import type { SnapUnit, TimeScale } from '../time/index.js';
 import { barPlacementIn } from './frame.js';
+import { barLaneBandIn } from './lane.js';
 import type { FrameLane } from './lane.js';
 
 /** The span an external drop lands on: its start snapped, its end one `duration` later. The end steps
@@ -12,7 +13,7 @@ export function externalDropSpan(input: {
   snap: SnapUnit;
   duration: Duration;
 }): TimeSpan {
-  const start = snapInstant(input.zone, input.at, input.snap);
+  const start = snapPoint(input.zone, input.at, input.snap);
   return { start, end: stepBy(input.zone, start, input.duration.unit, input.duration.value) };
 }
 
@@ -31,8 +32,7 @@ export function placeholderBarBox(input: {
   const x = input.scale.xForInstant(input.span.start);
   const width = Math.max(input.minBarWidthPx, input.scale.xForInstant(input.span.end) - x);
   const { y, height } = barPlacementIn(
-    input.lanes,
-    input.lane,
+    barLaneBandIn(input.lanes, input.lane),
     input.rowTop,
     input.rowHeight,
     input.barHeightPx,

@@ -73,6 +73,8 @@ import {
   ENTRY_ID_KEY,
   FIELD_KEY,
   BAR_ID_KEY,
+  LABEL_WRAP_ATTRIBUTE,
+  BAR_LABEL_CLASS,
   ROW_CELL_CLASS,
   ROW_CLASS,
   ROW_ID_KEY,
@@ -116,6 +118,10 @@ export interface DomBackendOptions {
   /** Per entry, read fresh every `syncBars` call like `resolveBarLabelPolicy`. `'none'` stamps
    *  `data-unstyled` so the library draws no fill, border, radius or padding. Omitted: `false`. */
   resolveBarUnstyled?: (entry: Entry) => boolean;
+  /** Per entry, read fresh every `syncBars` call like `resolveBarLabelPolicy`. `true` asks the label
+   *  to wrap. It wraps only inside a Lane, with the `'inside'` placement, and without a renderer
+   *  that owns the content. Omitted: `false`. */
+  resolveBarLabelWrap?: (entry: Entry) => boolean;
   /** #318 follow-up. Read fresh every `sync` call, same posture as `resolveBarLabelPolicy` above. Omitted —
    *  a test backend built with no options — falls back to `DEFAULT_DATE_LINE_LABEL_PLACEMENT`. */
   readDateLineLabelPlacement?: () => DateLineLabelPlacement;
@@ -235,16 +241,24 @@ type LaneGuideGeom = {
   laneFirstOffset: number;
   laneHeight: number;
   laneStep: number;
+  /** Each Lane's own `[offset, height]` as JSON, only when the Lanes differ in height. Empty for
+   *  equal Lanes, so they keep one offset, one height and one step. */
+  laneBands: string;
 };
 
 function laneGuideGeom(row: FrameRow): LaneGuideGeom {
   const [first, second] = row.lanes ?? [];
-  if (first === undefined) return { laneCount: 0, laneFirstOffset: 0, laneHeight: 0, laneStep: 0 };
+  if (first === undefined) {
+    return { laneCount: 0, laneFirstOffset: 0, laneHeight: 0, laneStep: 0, laneBands: '' };
+  }
+  const lanes = row.lanes!;
+  const equalHeights = lanes.every((lane) => lane.height === first.height);
   return {
-    laneCount: row.lanes!.length,
+    laneCount: lanes.length,
     laneFirstOffset: first.top - row.top,
     laneHeight: first.height,
     laneStep: second === undefined ? 0 : second.top - first.top,
+    laneBands: equalHeights ? '' : JSON.stringify(lanes.map((lane) => [lane.top - row.top, lane.height])),
   };
 }
 /** The `data-label` token `patch` paints, and whether a `.fg-bar-label` child exists at all (#435
@@ -268,10 +282,10 @@ function laneGuideGeom(row: FrameRow): LaneGuideGeom {
  *  it can never enter the mid-drag flip this exists for — the renderer has no capability resolution
  *  at `sync` to gate on, and no consumer has asked for that narrowing yet. */
 type BarLabelToken = BarLabelPlacement | 'hidden';
-type BarGeom = Pick<
-  FrameBar,
-  'variant' | 'label' | 'x' | 'y' | 'width' | 'height' | 'flags' | 'a11yLabel' | 'span'
-> & {
+type BarGeom = Pick<FrameBar, 'variant' | 'label' | 'x' | 'y' | 'width' | 'height' | 'a11yLabel' | 'span'> & {
+  /** The `data-flag` tokens. A string, not the frame's flags object: the frame builds a new object
+   *  each time, and the reconciler would then patch every Bar on every frame. */
+  flags: string;
   /** `true` for a locked Entry's bar. */
   locked: boolean;
   /** `true` when the variant's paint owns the whole box. */
@@ -281,6 +295,8 @@ type BarGeom = Pick<
   /** This frame's label token — see `BarLabelToken` for what each value means and costs.
    *  `undefined` means no label child at all. */
   labelPlacement: BarLabelToken | undefined;
+  /** `true` when the label wraps onto label lines instead of ellipsising on one. */
+  labelWrap: boolean;
 };
 /** 1-based, so the first row reads 'odd' — the same counting `--fg-row-odd-bg` is named for. The
  *  absolute frame row index drives it, never DOM child position: the row layer only holds the
@@ -1006,6 +1022,12 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
     node.dataset['label'] = token;
   }
 
+  /** A label wraps only when its Entry asks, its Bar sits in a Lane, and the library paints it inside. */
+  function labelWraps(entry: Entry | undefined, bar: FrameBar, token: BarLabelToken | undefined): boolean {
+    if (entry === undefined || bar.lane === undefined || token !== 'inside') return false;
+    return options.resolveBarLabelWrap?.(entry) ?? false;
+  }
+
   function paintPreview(previews: readonly BarPreview[] | undefined): void {
     const next = new Map<BarId, BarPreview>();
     for (const preview of previews ?? []) next.set(preview.barId, preview);
@@ -1386,6 +1408,8 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
   function paintLaneGuides(band: HTMLElement, geom: LaneGuideGeom): void {
     const guides = band.querySelectorAll<HTMLElement>(':scope > .fg-lane');
     for (let i = guides.length - 1; i >= geom.laneCount; i--) guides[i]!.remove();
+    const ownBands: readonly (readonly [number, number])[] | undefined =
+      geom.laneBands === '' ? undefined : (JSON.parse(geom.laneBands) as [number, number][]);
     for (let lane = 0; lane < geom.laneCount; lane++) {
       let guide = guides[lane];
       if (guide === undefined) {
@@ -1394,8 +1418,14 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
         guide.setAttribute('aria-hidden', 'true');
         band.append(guide);
       }
-      guide.style.transform = `translateY(${geom.laneFirstOffset + lane * geom.laneStep}px)`;
-      guide.style.height = `${geom.laneHeight}px`;
+      const own = ownBands?.[lane];
+      if (own === undefined) {
+        guide.style.transform = `translateY(${geom.laneFirstOffset + lane * geom.laneStep}px)`;
+        guide.style.height = `${geom.laneHeight}px`;
+      } else {
+        guide.style.transform = `translateY(${own[0]}px)`;
+        guide.style.height = `${own[1]}px`;
+      }
     }
   }
 
@@ -1575,12 +1605,13 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
           y: bar.y,
           width: bar.width,
           height: bar.height,
-          flags: bar.flags,
+          flags: flagTokens(bar.flags),
           a11yLabel: bar.a11yLabel,
           span: bar.span,
           locked: bar.locked === true,
           unstyled: entry !== undefined && (options.resolveBarUnstyled?.(entry) ?? false),
           labelPlacement: labelToken,
+          labelWrap: labelWraps(entry, bar, labelToken),
           ...(content !== undefined ? { content } : {}),
         };
       },
@@ -1593,7 +1624,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
         // variant was floored or holds a fixed box.
         if (geom.span === 'exact') delete node.dataset['span'];
         else node.dataset['span'] = geom.span;
-        node.dataset['flag'] = flagTokens(geom.flags);
+        node.dataset['flag'] = geom.flags;
         if (geom.locked) node.dataset['locked'] = '';
         else delete node.dataset['locked'];
         // See `BarLabelToken` for what `undefined` vs. each token means and costs.
@@ -1608,7 +1639,8 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
         const defaultContent: ElementDescription =
           geom.labelPlacement === undefined
             ? { text: '' }
-            : { children: [{ key: 'label', class: { 'fg-bar-label': true }, text: geom.label }] };
+            : { children: [{ key: 'label', class: { [BAR_LABEL_CLASS]: true }, text: geom.label }] };
+        node.toggleAttribute(LABEL_WRAP_ATTRIBUTE, geom.labelWrap);
         applyElementDescription(node, barContent(geom.content, defaultContent));
       },
     });

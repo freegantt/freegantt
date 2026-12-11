@@ -90,6 +90,7 @@ export type BarLabels = BarLabelPolicy | BarLabelSpec;
 export interface BarLabelSpec {
     field?: FieldKey;
     policy?: BarLabelPolicy;
+    wrap?: boolean;
 }
 
 // @public
@@ -149,13 +150,39 @@ export type BlockReason =
 export type BuiltInCommandId = 'freegantt.collapseAll' | 'freegantt.expandAll' | 'freegantt.collapseRow' | 'freegantt.expandRow' | 'freegantt.zoomIn' | 'freegantt.zoomOut' | 'freegantt.panToToday' | 'freegantt.panToStart' | 'freegantt.panToEnd' | 'freegantt.panRight' | 'freegantt.panLeft' | 'freegantt.panDown' | 'freegantt.panUp' | 'freegantt.pageDown' | 'freegantt.pageUp' | 'freegantt.selectAll' | 'freegantt.clearSelection' | 'freegantt.selectNextEntry' | 'freegantt.selectPreviousEntry' | 'freegantt.activateEntry' | 'freegantt.moveEntryUp' | 'freegantt.moveEntryDown' | 'freegantt.indentEntry' | 'freegantt.outdentEntry' | 'freegantt.deleteSelection' | 'freegantt.clearDates' | 'freegantt.discardCellEdit' | 'freegantt.editFocusedCell' | 'freegantt.switchToggle' | 'freegantt.undo' | 'freegantt.redo' | 'freegantt.resizeColumnWider' | 'freegantt.resizeColumnNarrower' | 'freegantt.moveColumnRight' | 'freegantt.moveColumnLeft';
 
 // @public
-export type BuiltInReportCode = 'mutation-cancelled' | 'entry-move-cancelled' | 'entry-resize-cancelled' | 'entry-remove-refused' | 'entry-clear-dates-refused' | 'entry-step-refused' | 'entry-drop-refused' | 'entry-move-dropped' | 'entry-resize-dropped' | 'renderer-failed' | 'disposer-failed' | 'extender-preview-failed' | 'rollup-preview-failed' | 'gesture-commit-failed' | 'connect-handler-failed' | 'row-layout-listener-failed' | 'scale-options-ignored' | 'rollup-corrected' | 'unknown-parent' | 'hierarchy-cycle' | 'variant-matched-twice' | 'bar-renderer-shadowed' | 'unknown-variant-field' | 'unknown-row-source-field' | 'unknown-bar-label-field' | 'derived-values-dropped' | 'sibling-index-dropped' | 'derived-value' | 'no-parse-value' | 'no-date-value' | 'unsaved-value' | 'unreadable-value' | 'refused-write';
+export type BuiltInReportCode = 'mutation-cancelled' | 'entry-move-cancelled' | 'entry-resize-cancelled' | 'entry-remove-refused' | 'entry-clear-dates-refused' | 'entry-step-refused' | 'entry-drop-refused' | 'entry-move-dropped' | 'entry-resize-dropped' | 'renderer-failed' | 'disposer-failed' | 'step-snap-failed' | 'extender-preview-failed' | 'rollup-preview-failed' | 'gesture-commit-failed' | 'connect-handler-failed' | 'row-layout-listener-failed' | 'scale-options-ignored' | 'rollup-corrected' | 'unknown-parent' | 'hierarchy-cycle' | 'variant-matched-twice' | 'bar-renderer-shadowed' | 'unknown-variant-field' | 'unknown-row-source-field' | 'unknown-bar-label-field' | 'derived-values-dropped' | 'sibling-index-dropped' | 'derived-value' | 'no-parse-value' | 'no-date-value' | 'unsaved-value' | 'unreadable-value' | 'refused-write';
 
 // @public
-export type BuiltInThrownCode = 'unsupported-unit' | 'invalid-snap-increment' | 'container-not-found' | 'invalid-instant' | 'invalid-plain-time' | 'unknown-preset' | 'invalid-preset' | 'entry-not-found' | 'reveal-target-not-found' | 'duplicate-entry-id' | 'duplicate-dependency-source' | 'parent-cycle' | 'inverted-span' | 'unknown-field' | 'duplicate-field-key' | 'reserved-field-key' | 'duplicate-props-key' | 'illegal-core-field-override' | 'computed-field-cannot-be-written' | 'field-not-editable' | 'derived-field-not-writable' | 'unknown-aggregator' | 'unknown-field-type' | 'aggregator-failed' | 'field-column-not-defined' | 'toggle-field-not-boolean' | 'unknown-grid-column' | 'mutation-during-notification' | 'mutation-during-extension-hook' | 'transaction-already-open' | 'mutation-cancelled' | 'unreadable-value' | 'invalid-replay-origin' | 'duplicate-row-id' | 'duplicate-plugin-id' | 'plugin-not-installed' | 'missing-plugin' | 'plugin-requirement-cycle' | 'registration-closed' | 'plugin-setup-failed' | 'renderer-already-registered' | 'unknown-command' | 'empty-covers' | 'custom-row-source-not-filterable-or-sortable' | 'sibling-index-out-of-range' | 'place-refused' | 'remove-refused' | 'unsupported-lag-unit' | 'duplicate-dependency-id' | 'dependency-store-not-installed' | 'scheduling-not-installed' | 'invalid-working-calendar' | 'invalid-drag-event' | 'invalid-duration';
+export type BuiltInThrownCode = 'unsupported-unit' | 'invalid-snap-increment' | 'container-not-found' | 'invalid-instant' | 'invalid-plain-time' | 'unknown-preset' | 'invalid-preset' | 'entry-not-found' | 'reveal-target-not-found' | 'duplicate-entry-id' | 'duplicate-source' | 'parent-cycle' | 'inverted-span' | 'unknown-field' | 'duplicate-field-key' | 'reserved-field-key' | 'duplicate-props-key' | 'illegal-core-field-override' | 'computed-field-cannot-be-written' | 'field-not-editable' | 'derived-field-not-writable' | 'unknown-aggregator' | 'unknown-field-type' | 'aggregator-failed' | 'field-column-not-defined' | 'toggle-field-not-boolean' | 'unknown-grid-column' | 'mutation-during-notification' | 'mutation-during-extension-hook' | 'transaction-already-open' | 'mutation-cancelled' | 'unreadable-value' | 'invalid-replay-origin' | 'duplicate-row-id' | 'duplicate-plugin-id' | 'plugin-not-installed' | 'missing-plugin' | 'plugin-requirement-cycle' | 'registration-closed' | 'plugin-setup-failed' | 'renderer-already-registered' | 'unknown-command' | 'empty-covers' | 'custom-row-source-not-filterable-or-sortable' | 'sibling-index-out-of-range' | 'place-refused' | 'remove-refused' | 'unsupported-lag-unit' | 'duplicate-dependency-id' | 'dependency-store-not-installed' | 'scheduling-not-installed' | 'invalid-working-calendar' | 'unsupported-working-time-unit' | 'conflicting-calendar' | 'invalid-drag-event' | 'invalid-duration';
 
 // @public
 export function calculateFloat(request: FloatRequest): FloatResult;
+
+// @public
+export interface Calendar extends WorkingCalendar, DataPlugin {
+    offHours(): OffTimeCover;
+    workingTimeSnap(options?: WorkingTimeSnapOptions): StepSnap;
+}
+
+// @public
+export function calendar(options: CalendarOptions): Calendar;
+
+// @public
+export const CALENDAR_ID = "freegantt.calendar";
+
+// @public
+export interface CalendarOptions {
+    dayLength?: DayLength;
+    dayOverrides?: readonly DayOverride[];
+    holidays?: readonly string[];
+    hours?: readonly WorkingHours[];
+    workdays: readonly Workday[];
+}
+
+// @public
+export interface CalendarSource {
+    calendarOf(entry: Entry): WorkingCalendar | undefined;
+}
 
 // @public
 export interface Capabilities {
@@ -206,6 +233,8 @@ export type ChromePlugin<TProps = unknown> = ChromePluginOf<PluginContext<TProps
 export interface ChromePluginOf<TViewContext = unknown> extends PluginIdentity {
     // (undocumented)
     aggregators?: never;
+    // (undocumented)
+    calendarSource?: never;
     // (undocumented)
     data?: never;
     // (undocumented)
@@ -340,6 +369,11 @@ export class ComputedFieldCannotBeWrittenError extends FreeGanttError {
     constructor(key: string, operation: string);
     // (undocumented)
     readonly key: string;
+}
+
+// @public
+export class ConflictingCalendarError extends FreeGanttError {
+    constructor();
 }
 
 // @public
@@ -500,6 +534,7 @@ export type DataPlugin<TProps = unknown> = DataPluginOf<PluginContext<TProps>, D
 // @public
 export interface DataPluginOf<TViewContext = unknown, TDataset = unknown> extends PluginIdentity {
     aggregators?: Readonly<Record<string, Aggregator>>;
+    calendarSource?: CalendarSource;
     data?(ctx: DatasetPluginContextOf<TDataset>): Disposer | void;
     dependencySource?: DependencySource;
     fields?: readonly (Field & {
@@ -606,6 +641,7 @@ export type DatasetPluginContext<TProps = unknown> = DatasetPluginContextOf<Data
 
 // @public
 export interface DatasetPluginContextOf<TDataset> {
+    calendarSource?: CalendarSource;
     // (undocumented)
     dataset: TDataset;
     dependencySource?: DependencySource;
@@ -675,7 +711,18 @@ export type DateLineLabelPlacement = 'inHeader' | 'belowHeader' | number;
 export function dates(at: InstantInput, ...moreAt: readonly InstantInput[]): TimeCover;
 
 // @public
+export type DayLength = 'workday' | {
+    readonly hours: number;
+};
+
+// @public
 export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+// @public
+export interface DayOverride {
+    readonly date: string;
+    readonly hours: readonly WorkingHours[];
+}
 
 // @public
 export function daysOfWeek(day: DayOfWeek, ...moreDays: readonly DayOfWeek[]): TimeCover;
@@ -702,6 +749,17 @@ export type DecorationInput = {
 } | {
     kind: 'rowSpan';
     rowId: RowId;
+    start: Instant;
+    end: Instant;
+    class?: string;
+    text?: string;
+}
+/** `start` and `end` belong to the provider, not to the Entry. A box between those Instants in the band
+*  where the Entry's Bar sits: its Lane, or the centred bar band in a Row with no Lanes. Return one
+*  decoration for each Entry. The runner paints one box in every Row that lists it. */
+| {
+    kind: 'entrySpan';
+    entryId: EntryId;
     start: Instant;
     end: Instant;
     class?: string;
@@ -877,13 +935,6 @@ export class DuplicateDependencyIdError extends FreeGanttError {
 }
 
 // @public
-export class DuplicateDependencySourceError extends FreeGanttError {
-    constructor(pluginIds: readonly [PluginId, PluginId]);
-    // (undocumented)
-    readonly pluginIds: readonly [PluginId, PluginId];
-}
-
-// @public
 export class DuplicateEntryIdError extends FreeGanttError {
     constructor(entryId: EntryId, operation: string, kind: 'collision' | 'duplicate-in-list' | 'upsert-and-remove');
     // (undocumented)
@@ -920,6 +971,15 @@ export class DuplicateRowIdError extends FreeGanttError {
     constructor(rowId: string);
     // (undocumented)
     readonly rowId: string;
+}
+
+// @public
+export class DuplicateSourceError extends FreeGanttError {
+    constructor(flag: SourceFlag, pluginIds: readonly [PluginId, PluginId]);
+    // (undocumented)
+    readonly flag: SourceFlag;
+    // (undocumented)
+    readonly pluginIds: readonly [PluginId, PluginId];
 }
 
 // @public (undocumented)
@@ -1184,6 +1244,28 @@ export interface EntryResize extends EntryGestureEvent {
 export type EntryRule<TProps = Record<string, unknown>> = FieldMatch<TProps> | EntryPredicate<TProps>;
 
 // @public
+export interface EntrySpan {
+    // (undocumented)
+    class?: string;
+    // (undocumented)
+    entryId: EntryId;
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    kind: 'entrySpan';
+    // (undocumented)
+    rowId: RowId;
+    // (undocumented)
+    text?: string;
+    // (undocumented)
+    top: number;
+    // (undocumented)
+    width: number;
+    // (undocumented)
+    x: number;
+}
+
+// @public
 export interface EntryStore<TProps = Record<string, unknown>> extends EntryStoreView<TProps> {
     add(input: EntryIngestInput<TProps>): Entry<TProps>;
     load(inputs: readonly EntryIngestInput<TProps>[]): void;
@@ -1268,6 +1350,7 @@ export interface ExternalDragOptions {
     readonly duration: Duration;
     readonly event: PointerEvent;
     readonly label?: string;
+    readonly snap?: boolean;
 }
 
 // @public
@@ -2094,7 +2177,7 @@ export class InvalidSnapIncrementError extends FreeGanttError {
 
 // @public
 export class InvalidWorkingCalendarError extends FreeGanttError {
-    constructor(reason: string);
+    constructor(reason: string, operation?: string);
 }
 
 // @public
@@ -2160,7 +2243,11 @@ export interface KeyEventLike {
 export type KeyHandler = (event: KeyEventLike) => void | false;
 
 // @public
+export type LaneHeight = 'fitLabels';
+
+// @public
 export interface LaneRule {
+    height?: LaneHeight;
     laneCount(row: RowContext): number;
     laneOf(entry: Entry): number;
 }
@@ -2409,7 +2496,6 @@ export interface PluginContextParts<TGantt = unknown, TDataset = unknown> {
         variantFor(entry: Entry): ResolvedVariant;
         resolvedColumns(): readonly GridColumn[];
         registerDecoration(layer: DecorationLayer, provider: DecorationProvider): Disposer;
-        refreshDecorations(): void;
         registerConnector(provider: ConnectorProvider): Disposer;
         refreshConnectors(): void;
         onConnect(handler: ConnectHandler): Disposer;
@@ -2938,8 +3024,11 @@ export class SchedulingNotInstalledError extends FreeGanttError {
 
 // @public (undocumented)
 export interface SchedulingOptions {
+    // @deprecated
     readonly calendar?: WorkingCalendar;
+    // @deprecated
     readonly calendarField?: string;
+    // @deprecated
     readonly calendars?: Readonly<Record<string, WorkingCalendar>>;
     readonly editedDate?: EditedDate;
     readonly successorMoves?: SuccessorMoves;
@@ -3020,16 +3109,35 @@ export interface Size {
 }
 
 // @public
-export function snapInstant(zone: string, at: Instant, snap: SnapUnit): Instant;
+export interface SnapEdge {
+    readonly at: Instant;
+    readonly edge: 'start' | 'end';
+    readonly entryId: EntryId;
+}
+
+// @public
+export function snapInstant(zone: string, at: Instant, snap: Exclude<SnapUnit, StepSnap>): Instant;
 
 // @public
 export type SnapRule = (zone: string, at: Instant) => Instant;
 
 // @public
-export type SnapSetting = TickStep | 'tick' | 'none' | SnapRule;
+export type SnapSetting = TickStep | StepSnap | 'tick' | 'none' | SnapRule;
 
 // @public
-export type SnapUnit = TickStep | 'none' | SnapRule;
+export interface SnapSpan {
+    // (undocumented)
+    readonly end: Instant;
+    readonly entryId: EntryId;
+    // (undocumented)
+    readonly start: Instant;
+}
+
+// @public
+export type SnapUnit = TickStep | StepSnap | 'none' | SnapRule;
+
+// @public
+export type SourceFlag = 'dependencySource' | 'calendarSource';
 
 // @public
 export function spans(at: TimeSpanInput, ...moreAt: readonly TimeSpanInput[]): TimeCover;
@@ -3039,6 +3147,17 @@ export function spansTime<T extends {
     start?: Instant | undefined;
     end?: Instant | undefined;
 }>(dated: T): dated is T & TimeSpan;
+
+// @public
+export interface StepSnap {
+    follow?(span: SnapSpan, steps: number, time: ZonedTime): {
+        readonly start: Instant;
+        readonly end: Instant;
+    };
+    land?(at: Instant, time: ZonedTime): Instant;
+    shift(date: SnapEdge, steps: number, time: ZonedTime): Instant;
+    stepsTo(grabbed: SnapEdge, to: Instant, time: ZonedTime): number;
+}
 
 // @public
 export interface StoredEntry<TProps = Record<string, unknown>> {
@@ -3375,6 +3494,15 @@ export class UnsupportedUnitError extends FreeGanttError {
 }
 
 // @public
+export class UnsupportedWorkingTimeUnitError extends FreeGanttError {
+    constructor(unit: string, operation: string);
+    // (undocumented)
+    readonly operation: string;
+    // (undocumented)
+    readonly unit: string;
+}
+
+// @public
 export type UpdatedRow = FieldUpdated | StoreRowUpdated;
 
 // @public
@@ -3424,19 +3552,36 @@ export type Workday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 // @public
 export interface WorkingCalendar {
     addWorkdays(instant: InstantInput, count: number, time: ZonedTime): Instant;
+    readonly dayLength?: DayLength;
     isWorkday(day: InstantInput, time: ZonedTime): boolean;
     offTime(): OffTimeCover;
     workdaysBetween(a: InstantInput, b: InstantInput, time: ZonedTime): number;
+    workingSpans?(window: TimeSpan, time: ZonedTime): readonly TimeSpan[];
 }
 
-// @public
+// @public @deprecated (undocumented)
 export function workingCalendar(options: WorkingCalendarOptions): WorkingCalendar;
 
-// @public (undocumented)
+// @public @deprecated (undocumented)
 export interface WorkingCalendarOptions {
     holidays?: readonly string[];
     workdays: readonly Workday[];
 }
+
+// @public
+export interface WorkingHours {
+    readonly from: PlainTimeInput;
+    readonly to: PlainTimeInput;
+}
+
+// @public (undocumented)
+export interface WorkingTimeSnapOptions {
+    readonly increment?: number;
+    readonly unit?: WorkingTimeUnit;
+}
+
+// @public
+export type WorkingTimeUnit = 'day' | 'hour' | 'minute';
 
 // Warning: (ae-forgotten-export) The symbol "FieldWriteRefusalReason" needs to be exported by the entry point index.d.ts
 //
@@ -3480,7 +3625,7 @@ export interface ZonedTime {
 
 // Warnings were encountered during analysis:
 //
-// dist/api/plugin.d.ts:71:9 - (ae-forgotten-export) The symbol "PropsOf" needs to be exported by the entry point index.d.ts
+// dist/api/plugin.d.ts:73:9 - (ae-forgotten-export) The symbol "PropsOf" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

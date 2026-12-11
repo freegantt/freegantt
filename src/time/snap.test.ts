@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { InvalidSnapIncrementError } from '../model/index.js';
 import { instant } from './instant.js';
-import { nextTickBoundary, snapInstant, stepsBetween } from './snap.js';
-import type { SnapRule } from './snap.js';
+import { isStepSnap, nextTickBoundary, snapInstant, stepsBetween } from './snap.js';
+import { snapPoint } from './snap-point.js';
+import type { SnapRule, StepSnap } from './snap.js';
 
 const ZONE = 'America/New_York';
 
@@ -163,4 +164,46 @@ describe('snapInstant with a custom SnapRule', () => {
       nextTickBoundary(zone, ruleAt, { unit: 'hour', increment: 6 });
     expect(snapInstant(ZONE, at, everySixHours)).toBe(instant('2026-06-15T16:00:00Z')); // 12:00 EDT
   });
+});
+
+describe('snapPoint', () => {
+  const at = instant('2026-06-15T10:20:00Z');
+  const base = { stepsTo: () => 0, shift: (date: { at: ReturnType<typeof instant> }) => date.at };
+
+  it('lands a point through the land of a step snap', () => {
+    const landed = instant('2026-06-16T08:00:00Z');
+    const seen: string[] = [];
+    const snap: StepSnap = {
+      ...base,
+      land: (point, time) => {
+        seen.push(time.zone);
+        return point < landed ? landed : point;
+      },
+    };
+    expect(snapPoint(ZONE, at, snap)).toBe(landed);
+    expect(seen).toEqual([ZONE]);
+  });
+
+  it('leaves a point where it is when a step snap has no land', () => {
+    expect(snapPoint(ZONE, at, base)).toBe(at);
+  });
+
+  it('lands a point as snapInstant does for any other snap', () => {
+    const hour = { unit: 'hour', increment: 1 } as const;
+    expect(snapPoint(ZONE, at, hour)).toBe(snapInstant(ZONE, at, hour));
+    expect(snapPoint(ZONE, at, 'none')).toBe(at);
+  });
+});
+
+describe('isStepSnap', () => {
+  it('accepts an object with stepsTo and shift', () => {
+    expect(isStepSnap({ stepsTo: () => 0, shift: (date: { at: unknown }) => date.at })).toBe(true);
+  });
+
+  it.each([['none'], [() => 0], [{ unit: 'day', increment: 1 }], [{ stepsTo: () => 0 }], [null]])(
+    'rejects %s',
+    (setting) => {
+      expect(isStepSnap(setting)).toBe(false);
+    },
+  );
 });

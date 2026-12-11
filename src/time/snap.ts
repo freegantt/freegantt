@@ -1,10 +1,11 @@
 // time/ owns all zone-aware date arithmetic (I10) — a drag gesture's snap-to-grid math lands here,
 // not in layout/gesture-draft.ts, so that file never touches an Instant except through these calls.
 
-import type { Instant, TimeUnit } from '../model/index.js';
+import type { EntryId, Instant, TimeUnit } from '../model/index.js';
 import { InvalidSnapIncrementError } from '../model/index.js';
 import { diffMs } from './instant.js';
 import { stepBy, tickFloor, nextTick } from './zone.js';
+import type { ZonedTime } from './zoned-time-type.js';
 
 /** `stepsBetween` below walks one `increment`-sized step at a time until it passes a target. A `0`
  *  returns the same instant forever; a negative or fractional value never lands on the target
@@ -33,18 +34,60 @@ export interface TickStep {
  *  "the next drawn line", `snapInstant` for "the nearest one". */
 export type SnapRule = (zone: string, at: Instant) => Instant;
 
-/** What a gesture snaps to: a named unit/increment, a custom `SnapRule`, or `'none'` for raw
- *  pixel-to-millisecond conversion with no rounding. `Gantt.snap`'s `'tick'` member is resolved to a
- *  concrete `TickStep` by the caller (the current preset's own `tickUnit`/`tickIncrement`) before
- *  this function ever sees it — `time/` names units and increments, never a preset. */
-export type SnapUnit = TickStep | 'none' | SnapRule;
+/** One date of one Entry, as a step snap reads it. */
+export interface SnapEdge {
+  /** The Entry the date belongs to. */
+  readonly entryId: EntryId;
+  /** Which date this is. */
+  readonly edge: 'start' | 'end';
+  /** The date's own Instant, before the step. */
+  readonly at: Instant;
+}
+
+/** One Entry's two dates, as a step snap moves them together. */
+export interface SnapSpan {
+  /** The Entry the two dates belong to. */
+  readonly entryId: EntryId;
+  readonly start: Instant;
+  readonly end: Instant;
+}
+
+/** A snap that moves dates in whole steps it counts itself: workdays, working hours, sprints. Core
+ *  measures the pointer, keeps a selection rigid, clamps a resize and turns Alt into no snap. The step
+ *  snap only counts steps and lands dates. */
+export interface StepSnap {
+  /** The whole steps the grabbed date travels to reach `to`, the instant under the pointer.
+   *  Later is positive. Zero moves nothing. Never has the opposite sign of the travel. */
+  stepsTo(grabbed: SnapEdge, to: Instant, time: ZonedTime): number;
+  /** Where one date lands after `steps` whole steps. `0` returns `date.at`. */
+  shift(date: SnapEdge, steps: number, time: ZonedTime): Instant;
+  /** Where both dates of one Entry land after `steps`. Omit it, and each date shifts alone. */
+  follow?(span: SnapSpan, steps: number, time: ZonedTime): { readonly start: Instant; readonly end: Instant };
+  /** Where a point with no Entry lands: the start of a dropped Entry, the Cursor line. Omit it, and the
+   *  point stays where the pointer is. */
+  land?(at: Instant, time: ZonedTime): Instant;
+}
+
+/** Does `snap` count its own steps? Core asks this before it reads `.unit` of an object snap. */
+export function isStepSnap(snap: unknown): snap is StepSnap {
+  if (typeof snap !== 'object' || snap === null) return false;
+  const candidate = snap as { stepsTo?: unknown; shift?: unknown };
+  return typeof candidate.stepsTo === 'function' && typeof candidate.shift === 'function';
+}
+
+/** What a gesture snaps to: a named unit/increment, a step snap that counts its own steps, a custom
+ *  `SnapRule`, or `'none'` for raw pixel-to-millisecond conversion with no rounding. `Gantt.snap`'s
+ *  `'tick'` member is resolved to a concrete `TickStep` by the caller (the current preset's own
+ *  `tickUnit`/`tickIncrement`) before this function ever sees it — `time/` names units and
+ *  increments, never a preset. */
+export type SnapUnit = TickStep | StepSnap | 'none' | SnapRule;
 
 /** The nearest whole `snap` boundary to `at`, in `zone`. `'none'` returns `at` unchanged — a snap of
  *  milliseconds is not rounding at all. A function `snap` runs directly: the consumer's own rule
- *  decides. Otherwise this reads the boundary at or before `at` off `tickFloor` — the one tick walk
+ *  decides. A step snap has no boundaries to read, so `snapPoint` lands a point for it. Otherwise this reads the boundary at or before `at` off `tickFloor` — the one tick walk
  *  the grid also reads (#489) — and the one strictly after it, and returns whichever of the two `at`
  *  is closer to. */
-export function snapInstant(zone: string, at: Instant, snap: SnapUnit): Instant {
+export function snapInstant(zone: string, at: Instant, snap: Exclude<SnapUnit, StepSnap>): Instant {
   if (snap === 'none') return at;
   if (typeof snap === 'function') return snap(zone, at);
   const { unit, increment } = snap;
