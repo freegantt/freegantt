@@ -155,6 +155,11 @@ export interface RenderBackend<THost = unknown> {
    *  `undefined` before `mount`, or with nothing to measure with. Optional: a backend without it
    *  reserves no room for labels, and the range ends on its own end. */
   measureBarLabel?(text: string): BarLabelSize | undefined;
+  /** The most room `text` can take past a bar's end, in px: never less than `measureBarLabel`'s
+   *  `outsidePx`. It costs far less, so a scan of every label reads this, and measures exactly only
+   *  the labels that can reach the range end. `undefined` with nothing to measure with, and the label
+   *  then measures exactly. Optional: a backend without it measures each label exactly. */
+  measureBarLabelCeiling?(text: string): number | undefined;
   hitTest(at: ClientPoint): HitResult | null;
   destroy(): void;
 }

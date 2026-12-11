@@ -2271,17 +2271,20 @@ export class GanttShell {
   #outsideLabelsFrom: readonly unknown[] = [];
   /** The earliest bar end `#syncOutsideLabels` measured a label for. */
   #outsideLabelsFromEnd: number = Number.POSITIVE_INFINITY;
+  /** The most room a label that paints outside its bar can take, over every Entry. `undefined` until
+   *  measured. */
+  #outsideLabelCeilingPx: number | undefined;
   /** `false` while a large Dataset waits for its first paint before the walk runs. */
   #outsideLabelsAfterPaint = true;
 
   /** Tells the scale which labels paint outside their bar under `barLabels.overflowX: 'expand'`, and
    *  how wide each is. The axis then ends past the last of them (`OutsideLabelRoom`).
    *
-   *  Only a bar that ends within one pane width of the range end can push a label past it. So only
-   *  those are measured: a Gantt of 200,000 Entries measures the few at its end. The room lowers
-   *  the density, and a lower density brings more bars within that reach. The loop measures again
-   *  until the reach stops growing. A label more is never wrong, so a reach that shrinks keeps its
-   *  labels. A scroll never changes the reach, so a scroll never moves the axis. */
+   *  Only a bar that ends within the label ceiling of the range end can push a label past it. So only
+   *  those labels go to the scale: a Gantt of 200,000 Entries sends the few at its end. The room
+   *  lowers the density, and a lower density brings more bars within that reach. The loop measures
+   *  again until the reach stops growing. A label more is never wrong, so a reach that shrinks keeps
+   *  its labels. A scroll never changes the reach, so a scroll never moves the axis. */
   #syncOutsideLabels(): void {
     const backend = this.#backend;
     if (backend.measureBarLabel === undefined) return;
@@ -2295,6 +2298,7 @@ export class GanttShell {
     if (!from.every((value, i) => value === this.#outsideLabelsFrom[i])) {
       this.#outsideLabelsFrom = from;
       this.#outsideLabelsFromEnd = Number.POSITIVE_INFINITY;
+      this.#outsideLabelCeilingPx = undefined;
       // A large Dataset paints first and finds its label room on the next frame. The walk reads
       // every Entry, and the first paint must not wait for it.
       if (this.#options.dataset.entries.all.length > OUTSIDE_LABELS_SYNC_LIMIT) {
@@ -2305,50 +2309,86 @@ export class GanttShell {
       }
     }
     if (!this.#outsideLabelsAfterPaint) return;
+    const ceiling = (this.#outsideLabelCeilingPx ??= this.#outsideLabelCeiling());
     // Each pass can only widen the reach, and the reach stops at the range start.
     for (let pass = 0; pass < MAX_OUTSIDE_LABEL_PASSES; pass++) {
-      const fromEnd = this.#outsideLabelReach();
+      const fromEnd = this.#outsideLabelReach(ceiling);
       if (fromEnd >= this.#outsideLabelsFromEnd) return;
       this.#outsideLabelsFromEnd = fromEnd;
       this.#viewportHandle.setOutsideLabels(this.#measureOutsideLabels(measure, fromEnd));
     }
   }
 
-  /** The earliest bar end that can push a label past the range end: one pane width before it. */
-  #outsideLabelReach(): number {
+  /** The earliest bar end that can push a label past the range end: the label ceiling before it. */
+  #outsideLabelReach(labelCeilingPx: number): number {
     const scale = this.#viewport.timeScale;
-    return scale.instantForX(scale.rangeWidth - Math.max(this.#paneBox.width, 1));
+    return scale.instantForX(scale.rangeWidth - Math.max(labelCeilingPx, 1));
+  }
+
+  /** The merged label settings of an Entry whose label paints outside its bar under `'expand'`, or
+   *  `undefined` for any other Entry. */
+  #expandingSpec(
+    entry: Entry,
+    specByVariant: Map<ResolvedVariant, ReturnType<typeof mergeBarLabels>>,
+  ): ReturnType<typeof mergeBarLabels> | undefined {
+    if (entry.end === undefined) return undefined;
+    const variant = this.variantFor(entry);
+    let spec = specByVariant.get(variant);
+    if (spec === undefined) {
+      spec = mergeBarLabels(this.#frameSettings.barLabels, variant.barLabels);
+      specByVariant.set(variant, spec);
+    }
+    return spec.overflowX === 'expand' && paintsOutside(spec.policy) ? spec : undefined;
+  }
+
+  /** The most room a label that can paint outside its bar takes, over every Entry with an end. It
+   *  sets how far back from the range end a bar can still push a label past it. It reads each
+   *  label's ceiling, not its exact width: the exact measure reads layout, and a Gantt of 50,000
+   *  Entries would block for seconds. Equal texts measure once. */
+  #outsideLabelCeiling(): number {
+    const backend = this.#backend;
+    // A backend with no ceiling for this text measures it exactly.
+    const ceilingOf = (text: string): number | undefined =>
+      backend.measureBarLabelCeiling?.(text) ?? backend.measureBarLabel?.(text)?.outsidePx;
+    const specByVariant = new Map<ResolvedVariant, ReturnType<typeof mergeBarLabels>>();
+    const widthByText = new Map<string, number>();
+    let widest = 0;
+    for (const entry of this.#options.dataset.entries.all) {
+      if (this.#expandingSpec(entry, specByVariant) === undefined) continue;
+      const text = this.#labelFor(entry);
+      let width = widthByText.get(text);
+      if (width === undefined) {
+        // No canvas to measure with: this label takes no room.
+        width = ceilingOf(text) ?? 0;
+        widthByText.set(text, width);
+      }
+      widest = Math.max(widest, width);
+    }
+    return widest;
   }
 
   /** The room each outside label takes, for every bar that ends at or after `fromEnd`. A `fitBar`
-   *  label in a bar wider than the pane stays inside it. So that bar is skipped before its label
-   *  is built. In a large Gantt, most bars are skipped there. */
+   *  label whose bar is already wide enough to hold it stays inside, and takes no room. */
   #measureOutsideLabels(
     measure: (text: string) => BarLabelSize | undefined,
     fromEnd: number,
   ): OutsideLabelRoom[] {
     const scale = this.#viewport.timeScale;
-    const paneWidth = Math.max(this.#paneBox.width, 1);
     const labels: OutsideLabelRoom[] = [];
     // Many entries share one variant, so each variant's settings merge once.
     const specByVariant = new Map<ResolvedVariant, ReturnType<typeof mergeBarLabels>>();
     for (const entry of this.#options.dataset.entries.all) {
       if (entry.end === undefined || entry.end < fromEnd) continue;
-      const variant = this.variantFor(entry);
-      let spec = specByVariant.get(variant);
-      if (spec === undefined) {
-        spec = mergeBarLabels(this.#frameSettings.barLabels, variant.barLabels);
-        specByVariant.set(variant, spec);
-      }
-      if (spec.overflowX !== 'expand' || !paintsOutside(spec.policy)) continue;
-      const fitsInside =
-        spec.policy === 'fitBar' &&
-        entry.start !== undefined &&
-        scale.xForInstant(entry.end) - scale.xForInstant(entry.start) >= paneWidth;
-      if (fitsInside) continue;
+      const spec = this.#expandingSpec(entry, specByVariant);
+      if (spec === undefined) continue;
       const size = measure(this.#labelFor(entry));
       // No canvas to measure with: this label takes no room.
       if (size === undefined) continue;
+      const fitsInside =
+        spec.policy === 'fitBar' &&
+        entry.start !== undefined &&
+        scale.xForInstant(entry.end) - scale.xForInstant(entry.start) >= size.insidePx;
+      if (fitsInside) continue;
       labels.push({
         ...(entry.start !== undefined ? { start: entry.start } : {}),
         end: entry.end,

@@ -91,6 +91,7 @@ Every new option is opt-in except one: a label at the range end now grows the ax
 
 ### Fixed
 
+- A bar label wider than the pane gets its room at the range end. Before, a `fitBar` bar as wide as the pane, or a bar that ended more than one pane width before the range end, got none, so the label was cut short and the axis stayed put. ([#739](https://github.com/freegantt/freegantt/pull/739))
 - An outside label with `tabular-nums`, `letter-spacing`, `text-transform` or font features is now measured in the DOM. A canvas cannot carry these styles, so it measured such a label short, and the room at the range end was too small.
 - A bar label is measured in its own font. The ruler read the font before the bar layer was in the document, which gives no font, so every label was measured in the canvas default (10px sans-serif). An outside label is measured in the font of `.fg-bar[data-label='outside'] .fg-bar-label`.
 - A decoration provider runs again after a commit. Before, an edit that kept the same rows in view left a `rowSpan` or a band at its old place until the next scroll. ([#710](https://github.com/freegantt/freegantt/issues/710))
