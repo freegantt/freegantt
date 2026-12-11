@@ -16,6 +16,12 @@ const HOUR = 3_600_000;
 const FRIDAY = Date.UTC(2026, 11, 11);
 const MONDAY = Date.UTC(2026, 11, 14);
 
+// The page refuses a drop before its mobilization date, two days after today. A fixed clock keeps
+// that date before every date here, so the test does not fail when the calendar reaches this week.
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date(Date.UTC(2026, 11, 1)) });
+});
+
 const barOf = (page: Page, id: string): Locator =>
   page.locator(`#gantt .fg-bar[data-bar-id^="${id}:"]`).first();
 
