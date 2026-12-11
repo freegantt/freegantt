@@ -87,6 +87,39 @@ describe('createCeilingTextRuler', () => {
     expect(measured).toEqual(['a', 'b', ' ']);
   });
 
+  it('measures a grapheme cluster as a whole, not as its code points', () => {
+    const measured: string[] = [];
+    const ruler = createCeilingTextRuler({
+      widthOf: (text) => {
+        measured.push(text);
+        return text.length * 5;
+      },
+    });
+    expect(ruler.widthOf('a\u2764\ufe0f')).toBe(5 + 10 + 1);
+    expect(measured).toEqual(['a', '\u2764\ufe0f']);
+  });
+
+  it('adds the word spacing once for each space', () => {
+    const ruler = createCeilingTextRuler({ widthOf: () => 4 }, () => 3);
+    expect(ruler.widthOf('a b c')).toBe(5 * 4 + 2 * 3 + 1);
+  });
+
+  it('reads undefined when the word spacing has no px value, so the caller measures exactly', () => {
+    const ruler = createCeilingTextRuler({ widthOf: () => 4 }, () => undefined);
+    expect(ruler.widthOf('a b')).toBeUndefined();
+  });
+
+  it('reads undefined in a runtime with no grapheme segmenter', () => {
+    const segmenter = Intl.Segmenter;
+    Object.defineProperty(Intl, 'Segmenter', { value: undefined, configurable: true, writable: true });
+    try {
+      const ruler = createCeilingTextRuler({ widthOf: () => 4 });
+      expect(ruler.widthOf('a b')).toBeUndefined();
+    } finally {
+      Object.defineProperty(Intl, 'Segmenter', { value: segmenter, configurable: true, writable: true });
+    }
+  });
+
   it('reads undefined when no character measures, never an invented 0', () => {
     const ruler = createCeilingTextRuler({ widthOf: () => undefined });
     expect(ruler.widthOf('Phase 18')).toBeUndefined();

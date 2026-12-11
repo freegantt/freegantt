@@ -81,24 +81,62 @@ export function createTextRuler(readFont: () => string): TextRuler {
   };
 }
 
-/** A width that is never less than the width `charRuler` gives the whole text, for a fraction of the
- *  cost. It adds the width of each character, and each distinct character measures once. A text of
- *  any length then costs no layout read once its characters are known. Kerning and ligatures only
- *  narrow a whole text. One pixel more covers a ruler that rounds each character to whole pixels.
- *  `charRuler` must measure a lone space at its painted width. */
-export function createCeilingTextRuler(charRuler: TextRuler): TextRuler {
-  const widthByChar = new Map<string, number | undefined>();
+/** Whether `cluster` is a space that `word-spacing` widens. */
+function isWordSeparator(cluster: string): boolean {
+  return cluster === ' ' || cluster === '\u00a0';
+}
+
+/** Whether `text` is printable ASCII, where each character is one grapheme cluster. */
+function isPlainText(text: string): boolean {
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code < 0x20 || code > 0x7e) return false;
+  }
+  return true;
+}
+
+/** The grapheme clusters of `text`, or `undefined` when this runtime cannot split them. */
+function createClusterSplitter(): ((text: string) => Iterable<string>) | undefined {
+  if (typeof Intl === 'undefined' || typeof Intl.Segmenter !== 'function') return undefined;
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  return (text) => {
+    if (isPlainText(text)) return text;
+    return Array.from(segmenter.segment(text), (part) => part.segment);
+  };
+}
+
+/** A width that is never less than the width `clusterRuler` gives the whole text, for a fraction of
+ *  the cost. It adds the width of each grapheme cluster, and each distinct cluster measures once. A
+ *  text of any length then costs no layout read once its clusters are known. A cluster measures as
+ *  a whole, because a variation selector or a joiner widens the glyph before it. Kerning and
+ *  ligatures only narrow a whole text. One pixel more covers a ruler that rounds each cluster to
+ *  whole pixels. `clusterRuler` must measure a lone space at its painted width.
+ *
+ *  `wordSpacingPx` is the label's `word-spacing`. A lone space does not carry it, so each word
+ *  separator in the text adds it. It reads `undefined` when the spacing has no px value. The ruler
+ *  then reads `undefined` too, and the caller measures the text exactly. The same holds for a
+ *  runtime that cannot split grapheme clusters. */
+export function createCeilingTextRuler(
+  clusterRuler: TextRuler,
+  wordSpacingPx: () => number | undefined = () => 0,
+): TextRuler {
+  const widthByCluster = new Map<string, number | undefined>();
+  const splitClusters = createClusterSplitter();
   return {
     widthOf(text) {
+      if (splitClusters === undefined) return undefined;
+      const spacing = wordSpacingPx();
+      if (spacing === undefined) return undefined;
       let sum: number | undefined;
-      for (const char of text) {
-        let width = widthByChar.get(char);
-        if (!widthByChar.has(char)) {
-          width = charRuler.widthOf(char);
-          widthByChar.set(char, width);
+      for (const cluster of splitClusters(text)) {
+        let width = widthByCluster.get(cluster);
+        if (!widthByCluster.has(cluster)) {
+          width = clusterRuler.widthOf(cluster);
+          widthByCluster.set(cluster, width);
         }
-        // A character that paints nothing alone, such as a joiner, adds nothing.
-        if (width !== undefined) sum = (sum ?? 0) + width;
+        // A cluster that paints nothing alone, such as a joiner, adds nothing.
+        if (width === undefined) continue;
+        sum = (sum ?? 0) + width + (isWordSeparator(cluster) ? spacing : 0);
       }
       return sum === undefined ? undefined : sum + 1;
     },

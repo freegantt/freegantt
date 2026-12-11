@@ -386,10 +386,37 @@ function createOutsideLabelRuler(layer: HTMLElement, exact: boolean, keepSpaces 
   };
 }
 
-/** Measures the most room an outside label can take in `layer`, one character at a time. A scan of
- *  every label then reads layout once per distinct character, not once per label. */
+/** The `word-spacing` of an outside label in `layer`, in px. `undefined` when the computed value is
+ *  not a px length. Read once, from a probe that is gone before it returns. */
+function createOutsideWordSpacingReader(layer: HTMLElement): () => number | undefined {
+  let spacing: number | undefined;
+  let read = false;
+  return () => {
+    if (!read) {
+      const probe = mountOutsideLabelProbe(layer);
+      try {
+        const value = getComputedStyle(probe.label).wordSpacing;
+        // `normal` adds no space. A stub environment gives an empty value and paints nothing.
+        if (value === 'normal' || value === '') spacing = 0;
+        else
+          spacing =
+            value.endsWith('px') && Number.isFinite(parseFloat(value)) ? parseFloat(value) : undefined;
+      } finally {
+        probe.unmount();
+      }
+      read = true;
+    }
+    return spacing;
+  };
+}
+
+/** Measures the most room an outside label can take in `layer`, one grapheme cluster at a time. A
+ *  scan of every label then reads layout once per distinct cluster, not once per label. */
 function createOutsideLabelCeilingRuler(layer: HTMLElement): TextRuler {
-  return createCeilingTextRuler(createOutsideLabelRuler(layer, true, true));
+  return createCeilingTextRuler(
+    createOutsideLabelRuler(layer, true, true),
+    createOutsideWordSpacingReader(layer),
+  );
 }
 
 function rowParity(index: number): RowParity {
