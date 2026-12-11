@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- `isEmptyTimeline(hit)` tells a plugin that a hit is an empty timeline cell, where a click fires `timelineActivate`. ([#726](https://github.com/freegantt/freegantt/issues/726))
 - `ctx.view.refreshDecorations()` asks every decoration provider again and repaints the decorations. Call it when state that only the screen shows changes, such as the day under the mouse. Several calls before the next frame give one repaint. ([#726](https://github.com/freegantt/freegantt/issues/726))
 - Harness: on _Hierarchy and timeline_, move the mouse over an empty day of the segments row. A dashed cell follows it. No cue shows on a bar, on touch, or on another row.
 - Harness: on _Hierarchy and timeline_, turn on "Outline where a bar was" and drag a crew day. A dashed outline stays where the bar sat, in the same Lane.

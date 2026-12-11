@@ -1,8 +1,9 @@
 // harness/plugins/ — written as a third party would: everything below comes from 'freegantt'.
 // The plugin draws a dashed one-day cell under the mouse on an empty day. It tells the user that a
 // click there can add something. `ctx.gantt.hitTest` names the day, and `ctx.view.refreshDecorations`
-// repaints the cue when the day changes. A bar, a touch and a point outside the timeline show no cue.
-import { definePlugin } from 'freegantt';
+// repaints the cue when the day changes. `isEmptyTimeline` rules out a bar, a Connector and a point
+// outside the timeline. A touch shows no cue.
+import { definePlugin, isEmptyTimeline } from 'freegantt';
 import type { Instant, RowId } from 'freegantt';
 
 interface HoveredDay {
@@ -28,9 +29,7 @@ export function emptyDayHoverCue(options: { className: string; offersAdd: (rowId
       const dayUnderPoint = (point: { x: number; y: number; isTouch: boolean }): HoveredDay | undefined => {
         if (point.isTouch) return undefined;
         const hit = ctx.gantt.hitTest(point.x, point.y);
-        if (hit?.pane !== 'timeline' || hit.rowId === undefined || hit.instant === undefined)
-          return undefined;
-        if (hit.entryId !== undefined || hit.connectorId !== undefined) return undefined;
+        if (!isEmptyTimeline(hit)) return undefined;
         if (!options.offersAdd(hit.rowId)) return undefined;
         const start = ctx.dataset.time.startOf(hit.instant, 'day');
         return { rowId: hit.rowId, start, end: ctx.dataset.time.addDays(start, 1) };
