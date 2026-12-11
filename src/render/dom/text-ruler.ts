@@ -80,3 +80,27 @@ export function createTextRuler(readFont: () => string): TextRuler {
     },
   };
 }
+
+/** A width that is never less than the width `charRuler` gives the whole text, for a fraction of the
+ *  cost. It adds the width of each character, and each distinct character measures once. A text of
+ *  any length then costs no layout read once its characters are known. Kerning and ligatures only
+ *  narrow a whole text. One pixel more covers a ruler that rounds each character to whole pixels.
+ *  `charRuler` must measure a lone space at its painted width. */
+export function createCeilingTextRuler(charRuler: TextRuler): TextRuler {
+  const widthByChar = new Map<string, number | undefined>();
+  return {
+    widthOf(text) {
+      let sum: number | undefined;
+      for (const char of text) {
+        let width = widthByChar.get(char);
+        if (!widthByChar.has(char)) {
+          width = charRuler.widthOf(char);
+          widthByChar.set(char, width);
+        }
+        // A character that paints nothing alone, such as a joiner, adds nothing.
+        if (width !== undefined) sum = (sum ?? 0) + width;
+      }
+      return sum === undefined ? undefined : sum + 1;
+    },
+  };
+}

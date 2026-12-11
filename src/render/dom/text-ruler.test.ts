@@ -2,7 +2,13 @@
 // (never a thrown error, never an invented number) when jsdom's canvas has none.
 
 import { describe, expect, it } from 'vitest';
-import { canvasMeasuresLike, createProbeTextRuler, createTextRuler, fontOf } from './text-ruler.js';
+import {
+  canvasMeasuresLike,
+  createCeilingTextRuler,
+  createProbeTextRuler,
+  createTextRuler,
+  fontOf,
+} from './text-ruler.js';
 
 describe('createTextRuler', () => {
   it('reads undefined with no 2d context, the stub environment this suite runs in (J1)', () => {
@@ -63,6 +69,26 @@ describe('createProbeTextRuler', () => {
   it('reads undefined where nothing is laid out, never an invented 0', () => {
     const label = document.createElement('span');
     const ruler = createProbeTextRuler(() => ({ label, unmount: () => undefined }));
+    expect(ruler.widthOf('Phase 18')).toBeUndefined();
+  });
+});
+
+describe('createCeilingTextRuler', () => {
+  it('adds one pixel to the sum of the character widths, and measures each character once', () => {
+    const measured: string[] = [];
+    const ruler = createCeilingTextRuler({
+      widthOf: (text) => {
+        measured.push(text);
+        return text === ' ' ? 3 : 7;
+      },
+    });
+    expect(ruler.widthOf('ab a')).toBe(7 + 7 + 3 + 7 + 1);
+    expect(ruler.widthOf('ba')).toBe(7 + 7 + 1);
+    expect(measured).toEqual(['a', 'b', ' ']);
+  });
+
+  it('reads undefined when no character measures, never an invented 0', () => {
+    const ruler = createCeilingTextRuler({ widthOf: () => undefined });
     expect(ruler.widthOf('Phase 18')).toBeUndefined();
   });
 });
