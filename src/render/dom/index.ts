@@ -49,7 +49,13 @@ import { attachDateLines } from './date-line.js';
 import { attachTickLines } from './tick-lines.js';
 import type { DateLineAttachment } from './date-line.js';
 import type { TickLineAttachment } from './tick-lines.js';
-import { canvasMeasuresLike, createProbeTextRuler, createTextRuler, fontOf } from './text-ruler.js';
+import {
+  canvasMeasuresLike,
+  createCeilingTextRuler,
+  createProbeTextRuler,
+  createTextRuler,
+  fontOf,
+} from './text-ruler.js';
 import type { TextRuler } from './text-ruler.js';
 import { readPixelProperty } from './pixel-property.js';
 import { attachConnectors } from './connectors.js';
@@ -330,8 +336,12 @@ function nextBarXInLane(bars: readonly FrameBar[]): Map<BarId, number> {
 }
 
 /** Mounts an outside label in `layer`, hidden from assistive tech, and returns a span inside it that
- *  holds the text. A bar with an outside label may not exist yet, so the ruler mounts its own. */
-function mountOutsideLabelProbe(layer: HTMLElement): { label: HTMLElement; unmount: () => void } {
+ *  holds the text. A bar with an outside label may not exist yet, so the ruler mounts its own.
+ *  `keepSpaces` measures a lone space at its painted width: a label line drops a space at its start. */
+function mountOutsideLabelProbe(
+  layer: HTMLElement,
+  keepSpaces = false,
+): { label: HTMLElement; unmount: () => void } {
   const probe = document.createElement('div');
   probe.className = BAR_CLASS;
   probe.dataset['label'] = 'outside';
@@ -340,6 +350,7 @@ function mountOutsideLabelProbe(layer: HTMLElement): { label: HTMLElement; unmou
   label.className = BAR_LABEL_CLASS;
   // The text alone, without the label's own padding: the gap after the bar is counted apart.
   const text = document.createElement('span');
+  if (keepSpaces) text.dataset['keepSpaces'] = '';
   label.append(text);
   probe.append(label);
   layer.append(probe);
@@ -353,7 +364,7 @@ function mountOutsideLabelProbe(layer: HTMLElement): { label: HTMLElement; unmou
  *  and the DOM would read layout for each one. `exact: true` measures in the DOM when the label's
  *  style has something a canvas cannot carry (`canvasMeasuresLike`). The room at the range end uses
  *  it, because a label that comes out a pixel short is a label clipped at the pane's edge. */
-function createOutsideLabelRuler(layer: HTMLElement, exact: boolean): TextRuler {
+function createOutsideLabelRuler(layer: HTMLElement, exact: boolean, keepSpaces = false): TextRuler {
   let ruler: TextRuler | undefined;
   return {
     widthOf(text) {
@@ -365,7 +376,7 @@ function createOutsideLabelRuler(layer: HTMLElement, exact: boolean): TextRuler 
           ruler =
             !exact || canvasMeasuresLike(probe.label)
               ? createTextRuler(() => font)
-              : createProbeTextRuler(() => mountOutsideLabelProbe(layer));
+              : createProbeTextRuler(() => mountOutsideLabelProbe(layer, keepSpaces));
         } finally {
           probe.unmount();
         }
@@ -373,6 +384,39 @@ function createOutsideLabelRuler(layer: HTMLElement, exact: boolean): TextRuler 
       return ruler.widthOf(text);
     },
   };
+}
+
+/** The `word-spacing` of an outside label in `layer`, in px. `undefined` when the computed value is
+ *  not a px length. Read once, from a probe that is gone before it returns. */
+function createOutsideWordSpacingReader(layer: HTMLElement): () => number | undefined {
+  let spacing: number | undefined;
+  let read = false;
+  return () => {
+    if (!read) {
+      const probe = mountOutsideLabelProbe(layer);
+      try {
+        const value = getComputedStyle(probe.label).wordSpacing;
+        // `normal` adds no space. A stub environment gives an empty value and paints nothing.
+        if (value === 'normal' || value === '') spacing = 0;
+        else
+          spacing =
+            value.endsWith('px') && Number.isFinite(parseFloat(value)) ? parseFloat(value) : undefined;
+      } finally {
+        probe.unmount();
+      }
+      read = true;
+    }
+    return spacing;
+  };
+}
+
+/** Measures the most room an outside label can take in `layer`, one grapheme cluster at a time. A
+ *  scan of every label then reads layout once per distinct cluster, not once per label. */
+function createOutsideLabelCeilingRuler(layer: HTMLElement): TextRuler {
+  return createCeilingTextRuler(
+    createOutsideLabelRuler(layer, true, true),
+    createOutsideWordSpacingReader(layer),
+  );
 }
 
 function rowParity(index: number): RowParity {
@@ -598,6 +642,8 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
   let outsideTextRuler: TextRuler | undefined;
   // The same font, measured exactly, for the room at the range end only (`measureBarLabel`).
   let exactOutsideTextRuler: TextRuler | undefined;
+  // Never narrower than the exact width, and cheap for every label (`measureBarLabelCeiling`).
+  let outsideCeilingTextRuler: TextRuler | undefined;
   /** A label's widths, or `undefined` with nothing to measure with. */
   function measureLabel(text: string, outsideRuler = outsideTextRuler): LabelWidths | undefined {
     const inside = textRuler?.widthOf(text);
@@ -1766,6 +1812,10 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
       if (widths === undefined) return undefined;
       return { outsidePx: barLabelGapPx + widths.outside, insidePx: widths.inside + 2 * barLabelGapPx };
     },
+    measureBarLabelCeiling(text: string) {
+      const width = text === '' ? undefined : outsideCeilingTextRuler?.widthOf(text);
+      return width === undefined ? undefined : barLabelGapPx + width;
+    },
     mount(surfaces: RenderSurfaces<HTMLElement>) {
       gridLayer = surfaces.grid;
       gridLayer.replaceChildren();
@@ -1788,6 +1838,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
       textRuler = createTextRuler(() => fontOf(fontSource));
       outsideTextRuler = createOutsideLabelRuler(fontSource, false);
       exactOutsideTextRuler = createOutsideLabelRuler(fontSource, true);
+      outsideCeilingTextRuler = createOutsideLabelCeilingRuler(fontSource);
       barLabelGapPx = readPixelProperty(barLayer, '--fg-bar-label-gap', {
         fallback: DEFAULT_BAR_LABEL_GAP_PX,
         accepts: 'zeroOrMore',

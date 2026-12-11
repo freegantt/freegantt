@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>FreeGantt harness — bar label ceiling</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+      }
+      .fg-gantt {
+        height: 120px;
+        border: 1px solid #ccc;
+      }
+      body.spaced .fg-bar[data-label='outside'] .fg-bar-label {
+        word-spacing: 0.5em;
+      }
+      body.spaced-px .fg-bar[data-label='outside'] .fg-bar-label {
+        word-spacing: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>FreeGantt — bar label ceiling</h1>
+      <p>One bar ends near the range end. The test sets its name and its distance from the end.</p>
+      <div id="gantt" class="fg-gantt"></div>
+    </main>
+    <script type="module" src="./bar-label-ceiling.ts"></script>
+  </body>
+</html>
