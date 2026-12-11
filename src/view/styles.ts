@@ -496,7 +496,10 @@ ${DARK_COLOR_TOKENS}
 .fg-row-stripe { position: absolute; left: 0; width: 100%; pointer-events: none; }
 /* A row span's or an entry span's text sits at the span's end, inside its box. Text longer than the span is clipped. */
 .fg-row-span, .fg-entry-span { position: absolute; top: 0; left: 0; box-sizing: border-box; pointer-events: none; display: flex; align-items: center; justify-content: flex-end; overflow: hidden; white-space: nowrap; }
-.fg-bars { position: relative; }
+/* overflow-x: clip, not hidden: it makes no scroll container, and leaves the y axis visible. The
+   render sets the width to the content width, so a paint past the content edge (a renderer's own
+   child, a label measured short) is cut there and never widens the pane's scroll extent. */
+.fg-bars { position: relative; overflow-x: clip; }
 /* Connectors: one zero-height layer below .fg-bars and one above, each with one svg sized to the content.
    The upper layer repeats only the selected line and the label text. The layer
    and svg ignore the pointer, so a bar under a line keeps its gestures. Only the stroke of a line takes

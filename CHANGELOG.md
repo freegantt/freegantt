@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- `barLabels.overflowX` says what a label outside its bar does at the end of the range. `'expand'` grows the axis to hold the label. `'clip'` keeps the range exact. Set it on the Gantt or on an `EntryVariant`. New type `BarLabelOverflowX`. `TimeScale.rangeWidth` is the range's own width in px. `contentWidth` adds the room after it, and a bar never paints in that room.
+- Harness: `e2e/bar-label-overflow.html` shows `'expand'`, `'clip'`, and a paint's own child past the range end.
 - Harness: on _Hierarchy and timeline_, turn on "Outline where a bar was" and drag a crew day. A dashed outline stays where the bar sat, in the same Lane.
 - The `start` and `end` of an `entrySpan` belong to your provider, not to the Entry. A decoration provider can return `{ kind: 'entrySpan', entryId, start, end, class?, text? }`. The Gantt paints a box between the two Instants in the band where that Entry's Bar sits. The band is its Lane, or the centred bar band in a Row with no Lanes. The box follows the Entry when it moves Row or Lane, and a grown Lane gives it the grown band. `start` and `end` belong to the provider, not to the Entry. The node has the class `fg-entry-span` and your `class`. It takes no pointer events and no focus. The new type `EntrySpan` is the resolved shape. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A plugin can be the Dataset's Dependency source. Declare `dependencySource` with an object that implements `DependencySource`. Every `data()` reads it as `ctx.dependencySource`. A plugin that needs one declares `requiresDependencySource: true`, and core sets the source up just before it, in any list order.
@@ -60,6 +62,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Changed
 
+- A label outside its bar at the end of the range now grows the axis to fit (`barLabels.overflowX: 'expand'`, the default). Before, `'outsideOrNone'` hid it, and `'outside'` and `'fitBar'` painted it inside the bar. Under `fit: 'pane'`, the density drops a little so the label ends on the pane's right edge. Set `overflowX: 'clip'` to keep the 0.3.0 layout. Above 20,000 Entries, the room comes one frame after the first paint.
+- `.fg-bars` is as wide as the content and clips on the x axis. A `paint` child past the end of the content is cut there. Before, it widened the pane's scroll extent, and with `fit: 'pane'` the pane's scrollbars could turn on and off on each frame.
 - `InvalidWorkingCalendarError` takes an optional second argument, `operation`, that starts its message. It defaults to `'workingCalendar()'`.
 - A drag keeps the snap it had when it started, for every `gantt.snap` value. A change to `gantt.snap` during a drag applies from the next drag.
 - An external drag reads `gantt.snap` once, when it starts.
@@ -71,6 +75,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Fixed
 
+- An outside label with `tabular-nums`, `letter-spacing`, `text-transform` or font features is now measured in the DOM. A canvas cannot carry these styles, so it measured such a label short, and the room at the range end was too small.
+- A bar label is measured in its own font. The ruler read the font before the bar layer was in the document, which gives no font, so every label was measured in the canvas default (10px sans-serif). An outside label is measured in the font of `.fg-bar[data-label='outside'] .fg-bar-label`.
 - A decoration provider runs again after a commit. Before, an edit that kept the same rows in view left a `rowSpan` or a band at its old place until the next scroll. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A dragged bar stays under the pointer when the timeline pans, and the drop lands at the Cursor line. A bar move and a resize count the pan as travel, and a pan with a still pointer moves the preview. On a shared x axis, a shorter Gantt stops counting at its own extent. ([#717](https://github.com/freegantt/freegantt/issues/717))
 

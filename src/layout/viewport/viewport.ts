@@ -5,7 +5,7 @@
 // never holds more than one.
 
 import { TimeScaleModel, bindTimeScale } from './time-scale-model.js';
-import type { ScaleBinding, ScaleBindingHandle, TimeScaleFit } from './time-scale-model.js';
+import type { OutsideLabelRoom, ScaleBinding, ScaleBindingHandle, TimeScaleFit } from './time-scale-model.js';
 import { ScrollAxis, bindScrollAxis } from './scroll-axis.js';
 import type { BoundScrollPair, ScrollAxes, ScrollAxisBindingHandle } from './scroll-axis.js';
 import { diffMs, resolvePreset, ZOOM_PRESETS } from '../../time/index.js';
@@ -47,6 +47,8 @@ export interface ViewportHandle {
   /** A committed changeset's fresh `entries.all` snapshot. Fans out to
    *  `ScaleBinding.entries`, which re-resolves `'fitDataset'` through its own equality check. */
   setEntries(entries: readonly Entry[]): void;
+  /** The bar labels that need room past their bar. Fans out to `ScaleBinding.outsideLabels`. */
+  setOutsideLabels(labels: readonly OutsideLabelRoom[]): void;
 }
 
 function sameOverscan(a: Overscan, b: Overscan): boolean {
@@ -155,6 +157,9 @@ export class Viewport {
       },
       setEntries: (entries) => {
         this.#notifications.batch(() => scaleHandle.setEntries(entries));
+      },
+      setOutsideLabels: (labels) => {
+        this.#notifications.batch(() => scaleHandle.setOutsideLabels(labels));
       },
     };
   }

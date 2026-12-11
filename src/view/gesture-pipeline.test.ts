@@ -43,6 +43,7 @@ const linearScale: TimeScale = {
   ticks: () => [],
   spanForPixels: (s) => ({ start: s.x as Instant, end: (s.x + s.width) as Instant }),
   contentWidth: 1000,
+  rangeWidth: 1000,
 };
 
 /** The pipeline asks `deps.snap()` what a drag snaps to, so a fake preset carries no snap

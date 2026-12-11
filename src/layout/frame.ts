@@ -107,7 +107,8 @@ export function barBandAt(
  * so both rules read the span's midpoint.
  *
  * The content bound holds for a widened box the same as for the tick lines that already obey it: a box this
- * function widens or fixes never paints past `[0, scale.contentWidth]`. A bar whose own instant sits
+ * function widens or fixes never paints past `[0, scale.rangeWidth]`. That is the content less the room
+ * after the range for outside labels (`TimeScaleOptions.endRoomPx`): the room holds labels, not bars. A bar whose own instant sits
  * at or past the content's edge is shifted inward instead of left centred past it — an entry at the
  * range end must still read as "at the end", not slide back to make room, so the shift only ever
  * closes the gap the centred box would have opened past the edge.
@@ -148,7 +149,7 @@ export function barSpan(
   // entry whose interval has no overlap with `[0, contentWidth)` at all never reaches the floor
   // below (`'minimum'`'s own membership question — the floor is `barSpan`'s invention, so the
   // entry's own extent decides it).
-  const inContent = rawWidth === 0 ? x >= 0 && x <= scale.contentWidth : x < scale.contentWidth && end > 0;
+  const inContent = rawWidth === 0 ? x >= 0 && x <= scale.rangeWidth : x < scale.rangeWidth && end > 0;
 
   if (bar.box !== undefined) {
     // A fixed box skips the floor on purpose (ADR 0022 — `diamond()`'s own width is the design, not
@@ -157,7 +158,7 @@ export function barSpan(
     // never reaches either. Also capped at `contentWidth` itself (#436 branch review): an
     // uncapped width still pins `x` to `0` and paints past the edge once the box is wider than the
     // content, the exact defect this whole function exists to close.
-    const width = Math.min(clampBoxWidth(bar.box.widthPx), scale.contentWidth);
+    const width = Math.min(clampBoxWidth(bar.box.widthPx), scale.rangeWidth);
     const boxX = fixedBoxX(x, end, bar.box.anchor, width);
     // Membership needs both questions answered, ANDed (#436 branch review — an anchor-instant
     // test alone disagrees with the floored-bar path for the same entry, and a box-extent test
@@ -170,9 +171,9 @@ export function barSpan(
     // not an interval, so it reads the same inclusive boundary the point-shaped `inContent` test
     // above already reads — a box sitting exactly on the content's own last instant stays in.
     const boxOverlapsContent =
-      width === 0 ? boxX >= 0 && boxX <= scale.contentWidth : boxX < scale.contentWidth && boxX + width > 0;
+      width === 0 ? boxX >= 0 && boxX <= scale.rangeWidth : boxX < scale.rangeWidth && boxX + width > 0;
     if (!inContent || !boxOverlapsContent) return { x: 0, width: 0, span: 'fixed' };
-    return { x: clampBoxToContent(boxX, width, scale.contentWidth), width, span: 'fixed' };
+    return { x: clampBoxToContent(boxX, width, scale.rangeWidth), width, span: 'fixed' };
   }
   // Centred on the span's own midpoint, so a floored bar keeps the instant it points at. A zero-width
   // span has its start for a midpoint; a 5px bar the floor widens to 12px keeps its own centre
@@ -182,10 +183,10 @@ export function barSpan(
     // Capped at `contentWidth` itself (#436 branch review), same reasoning as the fixed box
     // above: an uncapped `minBarWidthPx` still pins `x` to `0` and paints past the edge in a pane
     // narrower than the floor.
-    const width = Math.min(minBarWidthPx, scale.contentWidth);
+    const width = Math.min(minBarWidthPx, scale.rangeWidth);
     const centredX = x - (width - rawWidth) / 2;
     return {
-      x: clampBoxToContent(centredX, width, scale.contentWidth),
+      x: clampBoxToContent(centredX, width, scale.rangeWidth),
       width,
       span: 'minimum',
     };
@@ -195,7 +196,7 @@ export function barSpan(
   // actually cuts the span (its `x` or `width` moved) is reported as `'clipped'`, not `'exact'`
   // (#436 branch review): `'exact'` promises the entry's own real start/end, and a reader —
   // `render/dom/index.ts`'s stamp, or a plugin's `barRenderer` — must be able to tell the two apart.
-  const clipped = clipToContent(x, rawWidth, scale.contentWidth);
+  const clipped = clipToContent(x, rawWidth, scale.rangeWidth);
   const wasClipped = clipped.x !== x || clipped.width !== rawWidth;
   return { ...clipped, span: wasClipped ? 'clipped' : 'exact' };
 }

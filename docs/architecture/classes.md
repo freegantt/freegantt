@@ -42,9 +42,12 @@ Two Gantts, one instance ⇒ x-synced with no event plumbing.
 
 - **#resolve(bindings)** — One pass accumulating three things: zone (first binding wins), the
   *narrowest* measured pane, and — for `range: 'fitDataset'` — min start / max end across every
-  bound dataset.
+  bound dataset. Under `fit: 'pane'`, it then lowers the density until every outside label
+  (`OutsideLabelRoom`, from `barLabels.overflowX: 'expand'`) ends inside the pane, and adds the room
+  the labels still need to the end of the range. A label's room is in px, so a new density never
+  asks for a new room: one pass, no feedback loop.
 - **get scale: TimeScale** — Memoized on the *identity* of the resolved options object.
-- **bind() → ScaleBindingHandle** — `unbind()`, `setPaneWidth(w)`. Copy-at-bind.
+- **bind() → ScaleBindingHandle** — `unbind()`, `setPaneWidth(w)`, `setEntries(e)`, `setOutsideLabels(l)`. Copy-at-bind.
 
 #### ScrollAxis — class
 
@@ -231,7 +234,9 @@ they never edit this sheet.
 *`view/frame-scheduler.ts`*
 
 Coalesces render requests into at most one `requestAnimationFrame` per tick. The throttle between
-"a change happened" and "a frame drew"; keeps bursty commits off the hot path.
+"a change happened" and "a frame drew"; keeps bursty commits off the hot path. `requestAfterPaint()`
+runs slow work after the next paint, then renders: a large Dataset finds its outside-label room
+there.
 
 #### subscribeToDatasetChanges() — function
 
