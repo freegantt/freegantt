@@ -44,8 +44,9 @@ Two Gantts, one instance ⇒ x-synced with no event plumbing.
   *narrowest* measured pane, and — for `range: 'fitDataset'` — min start / max end across every
   bound dataset. Under `fit: 'pane'`, it then lowers the density until every outside label
   (`OutsideLabelRoom`, from `barLabels.overflowX: 'expand'`) ends inside the pane, and adds the room
-  the labels still need to the end of the range. A label's room is in px, so a new density never
-  asks for a new room: one pass, no feedback loop.
+  the labels still need to the end of the range. A `'fitBar'` label takes room only once its bar is too narrow to
+  hold it, and a lower density narrows bars. The density loop stops when the set of labels that take
+  room stops growing.
 - **get scale: TimeScale** — Memoized on the *identity* of the resolved options object.
 - **bind() → ScaleBindingHandle** — `unbind()`, `setPaneWidth(w)`, `setEntries(e)`, `setOutsideLabels(l)`. Copy-at-bind.
 
