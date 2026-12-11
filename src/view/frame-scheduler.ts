@@ -11,6 +11,8 @@
 export class FrameScheduler {
   readonly #render: () => void;
   #frameId: number | undefined;
+  #afterPaintId: number | undefined;
+  #afterPaintTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Built once, so a request in a hot loop creates no closure. */
   readonly #onFrame = (): void => {
@@ -29,6 +31,21 @@ export class FrameScheduler {
     this.#frameId = requestAnimationFrame(this.#onFrame);
   }
 
+  /** Runs `afterPaint`, then requests a render, once the browser has painted the next frame. Work
+   *  too slow for the first paint uses it: the paint shows first, and the work follows. A task
+   *  queued from an animation frame runs after that frame paints. */
+  requestAfterPaint(afterPaint: () => void): void {
+    if (this.#afterPaintId !== undefined) return;
+    this.#afterPaintId = requestAnimationFrame(() => {
+      this.#afterPaintId = undefined;
+      this.#afterPaintTimer = setTimeout(() => {
+        this.#afterPaintTimer = undefined;
+        afterPaint();
+        this.request();
+      }, 0);
+    });
+  }
+
   /** Synchronous: runs `render` now and cancels a pending frame, so a caller never gets rendered
    *  twice for one request. Construction calls it; so do tests that assert DOM right after a change. */
   flush(): void {
@@ -36,8 +53,16 @@ export class FrameScheduler {
     this.#render();
   }
 
-  /** Cancels a pending frame without rendering. `GanttShell.destroy()` calls it. */
+  /** Cancels a pending frame, and a pending `requestAfterPaint`, without rendering. `GanttShell.destroy()` calls it. */
   cancel(): void {
+    if (this.#afterPaintTimer !== undefined) {
+      clearTimeout(this.#afterPaintTimer);
+      this.#afterPaintTimer = undefined;
+    }
+    if (this.#afterPaintId !== undefined) {
+      cancelAnimationFrame(this.#afterPaintId);
+      this.#afterPaintId = undefined;
+    }
     if (this.#frameId === undefined) return;
     cancelAnimationFrame(this.#frameId);
     this.#frameId = undefined;

@@ -27,6 +27,7 @@ const scale: TimeScale = {
   ticks: () => [{ instant: sampleEntries[0]!.start!, x: 0, width: 24 }],
   spanForPixels: () => ({ start: sampleEntries[0]!.start!, end: sampleEntries[0]!.start! }),
   contentWidth: 100,
+  rangeWidth: 100,
 };
 const preset: ViewPreset = {
   id: 'none',

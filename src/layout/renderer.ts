@@ -102,6 +102,13 @@ export interface ResolvedRenderer<TRenderer> {
  *  (#421 C5). `BarLabels` below is the wider public type a consumer actually writes. */
 export type BarLabelPolicy = 'fitBar' | 'inside' | 'outside' | 'insideOrNone' | 'outsideOrNone' | 'none';
 
+/** What happens to a label that paints outside its bar and would pass the end of the range.
+ *  `'expand'` (default): the axis grows past the range end to hold the label. Under `fit: 'pane'`
+ *  the density drops first, so the bars, the labels and the axis still end at the pane's right edge.
+ *  `'clip'`: the axis stays on the range. `'outsideOrNone'` hides the label, `'outside'` and
+ *  `'fitBar'` paint it inside the bar, and the bar layer clips anything that still passes the end. */
+export type BarLabelOverflowX = 'expand' | 'clip';
+
 /** The expert form of `barLabels`: which Field prints, and where it paints. Both keys are optional,
  *  so `{ field: 'hours' }` alone keeps whichever policy is already in force, and
  *  `{ policy: 'outside' }` alone keeps whichever Field is already in force (`mergeBarLabels`). */
@@ -116,6 +123,8 @@ export interface BarLabelSpec {
    *  The last label line ends in an ellipsis when text remains. Anywhere else, and with any other
    *  policy, the label paints one line. Defaults to `false`. */
   wrap?: boolean;
+  /** What a label outside its bar does at the end of the range. Defaults to `'expand'`. */
+  overflowX?: BarLabelOverflowX;
 }
 
 /** What `gantt.barLabels` and `EntryVariant.barLabels` both take. The short form (`'fitBar'` etc.)
@@ -127,6 +136,7 @@ export type BarLabels = BarLabelPolicy | BarLabelSpec;
 const DEFAULT_BAR_LABEL_FIELD: FieldKey = 'name';
 const DEFAULT_BAR_LABEL_POLICY: BarLabelPolicy = 'fitBar';
 const DEFAULT_BAR_LABEL_WRAP = false;
+const DEFAULT_BAR_LABEL_OVERFLOW_X: BarLabelOverflowX = 'expand';
 
 /** One `BarLabels` value, filled out to both keys. The short form names policy alone and prints
  *  `'name'`; the long form fills whichever key it omits from these same two defaults. */
@@ -146,5 +156,6 @@ export function mergeBarLabels(base: BarLabels, override: BarLabels | undefined)
     field: overrideSpec.field ?? baseSpec.field ?? DEFAULT_BAR_LABEL_FIELD,
     policy: overrideSpec.policy ?? baseSpec.policy ?? DEFAULT_BAR_LABEL_POLICY,
     wrap: overrideSpec.wrap ?? baseSpec.wrap ?? DEFAULT_BAR_LABEL_WRAP,
+    overflowX: overrideSpec.overflowX ?? baseSpec.overflowX ?? DEFAULT_BAR_LABEL_OVERFLOW_X,
   };
 }

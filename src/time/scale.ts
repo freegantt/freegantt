@@ -99,8 +99,11 @@ export interface TimeScale {
    *  bound itself. Half-open, like every other span. A zero-width extent answers a degenerate span,
    *  which is the honest reading: no pixels stand for no time. */
   spanForPixels(span: PixelSpan): TimeSpan;
-  /** Px extent of the whole range at this zoom — what the x `ScrollAxis` binds as its content width. */
+  /** Px extent of the whole range at this zoom, plus `endRoomPx` — what the x `ScrollAxis` binds as
+   *  its content width. */
   readonly contentWidth: number;
+  /** Px extent of `range` alone. A bar ends here: the room after it holds labels, not time. */
+  readonly rangeWidth: number;
 }
 
 export interface TimeScaleOptions {
@@ -108,6 +111,9 @@ export interface TimeScaleOptions {
   timeZone: string;
   range: TimeSpan;
   pxPerMs: number;
+  /** Px of axis after `range.end` that hold an outside bar label (`barLabels.overflowX: 'expand'`).
+   *  The header ticks go on into it, and no bar paints in it. Default `0`. */
+  endRoomPx?: number;
 }
 
 /** Guards ticks() against a step so fine (`{ unit: 'millisecond', increment: 1 }` over a year-long
@@ -169,7 +175,8 @@ export function createTimeScale(options: TimeScaleOptions): TimeScale {
     return out;
   }
 
-  const contentWidth = Math.max(0, xForInstant(range.end) - xForInstant(range.start));
+  const rangeWidth = Math.max(0, xForInstant(range.end) - xForInstant(range.start));
+  const contentWidth = rangeWidth + Math.max(0, options.endRoomPx ?? 0);
 
   function spanForPixels(span: PixelSpan): TimeSpan {
     const clampToContent = (x: number) => Math.min(Math.max(x, 0), contentWidth);
@@ -188,6 +195,7 @@ export function createTimeScale(options: TimeScaleOptions): TimeScale {
     ticks,
     spanForPixels,
     contentWidth,
+    rangeWidth,
   };
 }
 

@@ -19,6 +19,7 @@ const scale: TimeScale = {
   // backend, not that bars sit inside a pane — a real 0-width pane correctly paints no bars at all
   // (barSpan caps a floored bar's width at contentWidth), which this stub does not mean to exercise.
   contentWidth: Number.POSITIVE_INFINITY,
+  rangeWidth: Number.POSITIVE_INFINITY,
 };
 const preset: ViewPreset = {
   id: 'none',

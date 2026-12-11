@@ -133,6 +133,7 @@ export type {
   ResolvedRenderer,
   BarLabels,
   BarLabelPolicy,
+  BarLabelOverflowX,
   BarLabelSpec,
   BarLabelPlacement,
   ResolvedBarLabel,
@@ -144,6 +145,7 @@ export type {
   TimeScaleFit,
   ScaleBinding,
   ScaleBindingHandle,
+  OutsideLabelRoom,
 } from './viewport/time-scale-model.js';
 export { ScrollAxis } from './viewport/scroll-axis.js';
 export type {

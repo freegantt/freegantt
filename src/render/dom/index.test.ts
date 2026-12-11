@@ -36,6 +36,7 @@ const scale: TimeScale = {
   ticks: () => [{ instant: sampleEntries[0]!.start!, x: 0, width: 24 }],
   spanForPixels: () => ({ start: sampleEntries[0]!.start!, end: sampleEntries[0]!.start! }),
   contentWidth: 100,
+  rangeWidth: 100,
 };
 const preset: ViewPreset = {
   id: 'none',
@@ -745,6 +746,7 @@ describe('render/dom backend', () => {
       xForInstant: (instant) => instant,
       pxPerMs: 1,
       contentWidth: Infinity,
+      rangeWidth: Infinity,
     };
     const ordinary = sampleEntries[0]!;
     // A Bar's span comes from the Entry's own start/end now (ADR 0026), so a zero-width Entry edit
@@ -781,6 +783,7 @@ describe('render/dom backend', () => {
       xForInstant: (instant) => instant,
       pxPerMs: 1,
       contentWidth: Infinity,
+      rangeWidth: Infinity,
     };
     const t1 = sampleEntries[0]!;
     const variantRegistry = createVariantRegistry({ fieldFor: () => undefined });
@@ -2352,6 +2355,7 @@ describe('render/dom backend', () => {
         ticks: () => [{ instant: sampleEntries[0]!.start!, x: 0, width: 24 }],
         spanForPixels: () => ({ start: sampleEntries[0]!.start!, end: sampleEntries[0]!.start! }),
         contentWidth: contentWidthPx,
+        rangeWidth: contentWidthPx,
       };
     }
 

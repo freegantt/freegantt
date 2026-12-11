@@ -481,6 +481,7 @@ export type {
   BarRendererContext,
   BarLabels,
   BarLabelPolicy,
+  BarLabelOverflowX,
   BarLabelSpec,
   BarLabelPlacement,
   ResolvedBarLabel,
