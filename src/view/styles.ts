@@ -530,6 +530,9 @@ ${DARK_COLOR_TOKENS}
    has a label wider than itself. The data-label='inside' clip below (#436), not a narrower box
    here, is what keeps that label from painting past the bar. */
 .fg-bar-label { min-width: 0; padding-inline: var(--fg-bar-label-gap, ${DEFAULT_BAR_LABEL_GAP_PX}px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A ruler measures one character at a time. A lone space keeps its painted width, so a label's ceiling
+   is never short of the label. */
+.fg-bar-label > [data-keep-spaces] { white-space: pre; }
 /* data-label='outside' (render/dom/index.ts's own resolveBarLabelPlacement) — the label leaves the
    bar's own box and paints on the pane beside it, in the pane's own ink rather than the bar fill's
    label colour, with no ellipsis: resolveBarLabelPlacement only ever chooses 'outside' when the full

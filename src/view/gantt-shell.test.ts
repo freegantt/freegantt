@@ -1514,6 +1514,7 @@ function endRoomOf(options: {
   scale: TimeScaleModel;
   barLabels: NonNullable<GanttShellOptions['barLabels']>;
   paneWidth: number;
+  backend?: RenderBackend<HTMLElement>;
 }): number {
   FakeResizeObserver.instances = [];
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
@@ -1525,7 +1526,7 @@ function endRoomOf(options: {
       dataset: fakeDataset(options.entries),
       scale: options.scale,
       barLabels: options.barLabels,
-      backend: measuringDomBackend(),
+      backend: options.backend ?? measuringDomBackend(),
     });
     const timeline = container.querySelector<HTMLElement>('.fg-timeline-pane')!;
     Object.defineProperty(timeline, 'clientWidth', { value: options.paneWidth, configurable: true });
@@ -1570,6 +1571,30 @@ describe('GanttShell label room at the range end (barLabels.overflowX)', () => {
       barLabels: { policy: 'outside' },
       paneWidth: 100,
     });
+    expect(room).toBe(80);
+  });
+
+  it('measures exactly only the labels whose bar ends within the label ceiling of the range end', () => {
+    const measured: string[] = [];
+    const room = endRoomOf({
+      entries: [
+        namedEntry('early', 'y'.repeat(5), rangeStart, instant('2026-09-02T00:00:00Z')),
+        namedEntry('last', 'x'.repeat(8), rangeStart, rangeEnd),
+      ],
+      scale: new TimeScaleModel({ range: { start: rangeStart, end: rangeEnd }, fit: 1 / 600_000 }),
+      barLabels: { policy: 'outside' },
+      paneWidth: 100,
+      // The ceiling is twice the exact width: 160 px of reach, and the early bar ends 576 px back.
+      backend: {
+        ...countingDomBackend({ count: 0 }),
+        measureBarLabelCeiling: (text) => text.length * 20,
+        measureBarLabel: (text) => {
+          measured.push(text);
+          return { outsidePx: text.length * 10, insidePx: text.length * 10 };
+        },
+      },
+    });
+    expect(measured).toEqual(['x'.repeat(8)]);
     expect(room).toBe(80);
   });
 
