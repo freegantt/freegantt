@@ -40,7 +40,12 @@ async function addEntry(page: Page, id: string, start: string, end: string): Pro
   return bar;
 }
 
+// The page vetoes a move that starts before its mobilization line, two days after the clock's today.
+// A pinned clock keeps the fixed December dates after that line on every run date.
+const PINNED_TODAY = new Date('2026-12-07T09:00:00Z');
+
 async function openPage(page: Page): Promise<void> {
+  await page.clock.install({ time: PINNED_TODAY });
   await page.goto('/generic.html');
   await expect(page.locator('#gantt .fg-bar').first()).toBeVisible();
 }
