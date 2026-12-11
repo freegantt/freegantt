@@ -50,6 +50,20 @@ test("overflowX 'clip': the range stays exact, and 'outsideOrNone' hides the lab
   expect(Math.abs(barBox.x + barBox.width - pane.contentRight)).toBeLessThan(2);
 });
 
+test("overflowX 'clip' with 'fitBar': a narrow bar keeps its label inside, and the range stays exact", async ({
+  page,
+}) => {
+  const bar = page.locator('#clipFitBar .fg-bar[data-bar-id^="tail:"]');
+  await expect(bar).toHaveAttribute('data-label', 'inside');
+
+  const pane = await paneOf(page, '#clipFitBar');
+  const barBox = (await bar.boundingBox())!;
+  const labelBox = (await bar.locator('.fg-bar-label').boundingBox())!;
+  expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth + 1);
+  expect(Math.abs(barBox.x + barBox.width - pane.contentRight)).toBeLessThan(2);
+  expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
+});
+
 test("a paint's own child past the range end never widens the scroll extent", async ({ page }) => {
   await expect(page.locator('#painted .painted-tail')).toHaveCount(1);
   const pane = await paneOf(page, '#painted');
