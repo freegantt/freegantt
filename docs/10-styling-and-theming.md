@@ -340,7 +340,7 @@ rename.
 | `.fg-tick-line` | Vertical grid line in the timeline body. One per finest-band tick. |
 | `.fg-row-band` | Timeline copy of a grid row's zebra, hover, and selection paint. |
 | `.fg-bar` | One Bar. Every look wears this class, diamonds included. `data-unstyled` means the variant's `paint` owns the whole box, so the library draws no fill, border, radius or padding. |
-| `.fg-bar-label` | The bar's own text child. Hidden (`data-label='hidden'`) until its bar is wide enough, under `barLabels: 'insideOrNone'`, or until the next Bar in the lane and the end of the range leave room, under `'outsideOrNone'`. A bar whose `paint` returns `text`, `html` or `children` has no `.fg-bar-label`. A Bar with `data-label-wrap` (`barLabels.wrap: true`, `'inside'`, in a Lane) breaks the label onto up to `--fg-bar-label-max-lines` lines. It takes `line-height: 1.2`. Keep a number or a length there: `lanes.height: 'fitLabels'` reads the computed line height to size the Lane. |
+| `.fg-bar-label` | The bar's own text child. Hidden (`data-label='hidden'`) until its bar is wide enough, under `barLabels: 'insideOrNone'`, or until the next Bar in the lane leaves room, under `'outsideOrNone'`. At the end of the range, `barLabels.overflowX` decides: `'expand'` (default) grows the axis to hold the label, `'clip'` hides it. The library measures an outside label in this selector's own font: `.fg-bar[data-label='outside'] .fg-bar-label`. A bar whose `paint` returns `text`, `html` or `children` has no `.fg-bar-label`. A Bar with `data-label-wrap` (`barLabels.wrap: true`, `'inside'`, in a Lane) breaks the label onto up to `--fg-bar-label-max-lines` lines. It takes `line-height: 1.2`. Keep a number or a length there: `lanes.height: 'fitLabels'` reads the computed line height to size the Lane. |
 | `.fg-bar-handle` | Shared resize-handle pair, moved onto the resizable bar. |
 | `.fg-connector-copy` | The copy of the selected connector above the bars. It takes no pointer events. |
 | `.fg-connector-arrow` | The arrowhead shape inside the connector layer. `connectorArrow: 'none'` removes it. |
@@ -454,7 +454,7 @@ the next layout pass owns the node.
 | `.fg-header-bands` | `render/dom/index.ts` | Clips the band stack so `.fg-header` can stay `overflow: visible`. |
 | `.fg-tick-lines` | `render/dom/tick-lines.ts` | Positioned ancestor for tick-line strokes. |
 | `.fg-row-bands` | `render/dom/index.ts` | Holds the `.fg-row-band` copies. |
-| `.fg-bars` | `render/dom/index.ts` | Holds the `.fg-bar` nodes. |
+| `.fg-bars` | `render/dom/index.ts` | Holds the `.fg-bar` nodes. As wide as the content, with `overflow-x: clip`: a paint that passes the end of the content is cut there and does not widen the pane's scroll extent. |
 | `.fg-content-sizer` | `render/dom/index.ts` | Hidden 1×1 marker for the timeline scroll extent. |
 | `.fg-date-lines` | `render/dom/date-line.ts` | Positioned ancestor for date-line strokes. |
 | `.fg-live-region` | `view/live-region.ts` | Visually hidden polite live region. Not a painted surface. |

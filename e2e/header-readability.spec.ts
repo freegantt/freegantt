@@ -45,18 +45,24 @@ test('[finding 3] a coarse band tick stays inside the pane even when its own bou
   await waitForNextFrame(page);
 
   const yearBand = page.locator('.fg-header .fg-band').first();
-  const yearTick = yearBand.locator('.fg-tick').first();
-  await expect(yearTick).toBeVisible();
-  await expect(yearTick).not.toHaveText('');
-
   const paneBox = await pane.boundingBox();
-  const tickBox = await yearTick.boundingBox();
-  if (!paneBox || !tickBox) throw new Error('missing bounding box');
+  if (!paneBox) throw new Error('missing bounding box');
+  // The year tick in view: the one whose cell reaches into the pane. An earlier tick can still be
+  // mounted off-screen (the overscan buffer keeps it), so `.first()` would not name it.
+  const ticks = await yearBand.locator('.fg-tick').evaluateAll((els) =>
+    els.map((el) => {
+      const box = el.getBoundingClientRect();
+      return { x: box.x, right: box.right, text: el.textContent ?? '' };
+    }),
+  );
+  const inView = ticks.filter((tick) => tick.right > paneBox.x + 1);
+  expect(inView.length).toBeGreaterThan(0);
+  expect(inView[0]!.text).not.toBe('');
 
   // The regression this guards: the old code positioned the label at the tick's true (possibly
   // off-screen) x unconditionally, so it painted left of the pane's own visible/clipped edge.
-  expect(tickBox.x).toBeGreaterThanOrEqual(paneBox.x - 1);
-  expect(tickBox.x).toBeLessThan(paneBox.x + paneBox.width);
+  expect(inView[0]!.x).toBeGreaterThanOrEqual(paneBox.x - 1);
+  expect(inView[0]!.x).toBeLessThan(paneBox.x + paneBox.width);
 });
 
 test('[finding 2] a finer band never repeats the year/month a coarser band already shows', async ({

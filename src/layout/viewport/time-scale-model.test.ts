@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TimeScaleModel, bindTimeScale } from './time-scale-model.js';
-import { dayPreset, instant, MS } from '../../time/index.js';
+import { addMs, dayPreset, instant, MS } from '../../time/index.js';
 import { UnknownPresetError } from '../../model/index.js';
 import type { Entry } from '../../model/index.js';
 import { entryDouble } from '../entry-double.js';
@@ -507,5 +507,117 @@ describe('TimeScaleModel', () => {
     // The model copied the binding at bind time; mutating the caller's object does nothing.
     (binding as { paneWidth: number }).paneWidth = 100;
     expect(model.scale.xForInstant(entries[1]!.end!)).toBeCloseTo(800);
+  });
+
+  describe('outsideLabels (barLabels.overflowX)', () => {
+    const range = { start: instant('2026-01-01T00:00:00Z'), end: instant('2026-01-08T00:00:00Z') };
+    const day = (n: number) => addMs(range.start, n * MS.DAY);
+    const pinned = () => new TimeScaleModel({ range });
+    const contentWidth = (model: TimeScaleModel) => model.scale.contentWidth;
+
+    it('fit pane: lowers the density so a label at the range end ends on the pane edge', () => {
+      const model = pinned();
+      bindTimeScale(
+        model,
+        { timeZone: 'UTC', entries, paneWidth: 1400, outsideLabels: [{ end: range.end, widthPx: 100 }] },
+        noop,
+      );
+
+      expect(model.scale.xForInstant(range.end)).toBeCloseTo(1300);
+      expect(contentWidth(model)).toBeCloseTo(1400, 0);
+      // The room is axis, not time: the range, and so the bars, still end on the caller's end.
+      expect(model.scale.range).toEqual(range);
+      expect(model.scale.rangeWidth).toBeCloseTo(1300);
+    });
+
+    it('fit pane: leaves the scale alone for a label with room before the range end', () => {
+      const model = pinned();
+      bindTimeScale(
+        model,
+        { timeZone: 'UTC', entries, paneWidth: 1400, outsideLabels: [{ end: day(5), widthPx: 100 }] },
+        noop,
+      );
+
+      expect(model.scale.range).toEqual(range);
+      expect(model.scale.xForInstant(range.end)).toBeCloseTo(1400);
+    });
+
+    it('a fixed density keeps the density and grows the axis by the label', () => {
+      const model = new TimeScaleModel({ range, fit: { unit: 'day', widthPx: 200 } });
+      bindTimeScale(
+        model,
+        { timeZone: 'UTC', entries, paneWidth: 800, outsideLabels: [{ end: range.end, widthPx: 60 }] },
+        noop,
+      );
+
+      expect(model.scale.xForInstant(day(1))).toBeCloseTo(200);
+      expect(contentWidth(model)).toBeCloseTo(1460, 0);
+    });
+
+    it("a 'fitBar' label takes room only when its bar is too narrow to hold it", () => {
+      const wide = pinned();
+      bindTimeScale(
+        wide,
+        {
+          timeZone: 'UTC',
+          entries,
+          paneWidth: 1400,
+          outsideLabels: [{ start: day(5), end: range.end, widthPx: 100, insideWidthPx: 120 }],
+        },
+        noop,
+      );
+      expect(wide.scale.range).toEqual(range);
+
+      const narrow = pinned();
+      bindTimeScale(
+        narrow,
+        {
+          timeZone: 'UTC',
+          entries,
+          paneWidth: 1400,
+          outsideLabels: [{ start: day(6.5), end: range.end, widthPx: 100, insideWidthPx: 120 }],
+        },
+        noop,
+      );
+      expect(narrow.scale.xForInstant(range.end)).toBeCloseTo(1300);
+    });
+
+    it('a label past the range end takes no room', () => {
+      const model = pinned();
+      bindTimeScale(
+        model,
+        { timeZone: 'UTC', entries, paneWidth: 1400, outsideLabels: [{ end: day(9), widthPx: 100 }] },
+        noop,
+      );
+
+      expect(model.scale.range).toEqual(range);
+    });
+
+    it('fitDataset: a label inside the end margin takes no more room', () => {
+      const model = new TimeScaleModel();
+      const last = entries[1]!.end!;
+      bindTimeScale(
+        model,
+        { timeZone: 'UTC', entries, paneWidth: 800, outsideLabels: [{ end: last, widthPx: 20 }] },
+        noop,
+      );
+
+      expect(model.scale.xForInstant(last)).toBeCloseTo(776, 0);
+    });
+
+    it('setOutsideLabels re-resolves on a new list, and not on the same list', () => {
+      const model = pinned();
+      let calls = 0;
+      const handle = bindTimeScale(model, { timeZone: 'UTC', entries, paneWidth: 1400 }, () => calls++);
+      calls = 0;
+      const labels = [{ end: range.end, widthPx: 100 }];
+
+      handle.setOutsideLabels(labels);
+      expect(calls).toBe(1);
+      expect(model.scale.xForInstant(range.end)).toBeCloseTo(1300);
+
+      handle.setOutsideLabels(labels);
+      expect(calls).toBe(1);
+    });
   });
 });

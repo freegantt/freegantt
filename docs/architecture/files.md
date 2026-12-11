@@ -175,7 +175,7 @@ where they do something beyond re-export.
 | `render/dom/css-escape.ts` | `cssEscapeAttr()` | One place for the `CSS.escape` feature-detect every `[data-field="…"]` selector needs. |
 | `render/dom/row-twisty.ts` | `rowIdFromTwistyClick()` | Row twisty hit target. Keeps `.fg-row-twisty`, `.fg-row` and `data-row-id` out of `view/` so a second backend owns its own control geometry. |
 | `render/dom/tick-lines.ts` | `attachTickLines(), TickLineAttachment` | The timeline grid lines, as one keyed layer. The geometry is `GeometryFrame.tickLines` from `layout/frame.ts`; this file only paints it. A consumer opts out through `--fg-tick-line-color`. |
-| `render/dom/text-ruler.ts` | `createTextRuler(), TextRuler` | Measures a bar label's width in CSS px off a canvas 2D context that shares the bar layer's font. `measureText` reads glyph metrics with no layout pass, which is what keeps a placement check affordable for every bar on every frame. |
+| `render/dom/text-ruler.ts` | `createTextRuler(), fontOf(), TextRuler` | Measures a bar label's width in CSS px off a canvas 2D context set to the label's font. It reads the font on the first measurement, when the element is in the document. `measureText` reads glyph metrics with no layout pass, which is what keeps a placement check affordable for every bar on every frame. |
 | `render/null/index.ts` | `createNullBackend(), NullBackend` | Headless backend recording the last frame. For tests, SSR-of-data, and the future export seam. |
 
 ### `view/` — DOM — the shell, gestures, capabilities, navigation

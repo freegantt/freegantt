@@ -50,4 +50,33 @@ describe('FrameScheduler (D-S2-15)', () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(render).toHaveBeenCalledTimes(2);
   });
+
+  it('requestAfterPaint() runs its work after the next frame, then renders once more', async () => {
+    const order: string[] = [];
+    const scheduler = new FrameScheduler(() => order.push('render'));
+
+    scheduler.requestAfterPaint(() => order.push('work'));
+    // A render already due in the next frame still runs before the work: it is the first paint.
+    scheduler.request();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(order).toEqual(['render']);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(order).toEqual(['render', 'work', 'render']);
+  });
+
+  it('cancel() drops a pending requestAfterPaint()', async () => {
+    const work = vi.fn();
+    const render = vi.fn();
+    const scheduler = new FrameScheduler(render);
+
+    scheduler.requestAfterPaint(work);
+    scheduler.cancel();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(work).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+  });
 });

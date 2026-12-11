@@ -2,13 +2,13 @@
 // (never a thrown error, never an invented number) when jsdom's canvas has none.
 
 import { describe, expect, it } from 'vitest';
-import { createTextRuler } from './text-ruler.js';
+import { canvasMeasuresLike, createProbeTextRuler, createTextRuler, fontOf } from './text-ruler.js';
 
 describe('createTextRuler', () => {
   it('reads undefined with no 2d context, the stub environment this suite runs in (J1)', () => {
     const container = document.createElement('div');
     document.body.append(container);
-    const ruler = createTextRuler(container);
+    const ruler = createTextRuler(() => fontOf(container));
     expect(ruler.widthOf('Discovery phase')).toBeUndefined();
     container.remove();
   });
@@ -27,11 +27,42 @@ describe('createTextRuler', () => {
       configurable: true,
     });
     try {
-      const ruler = createTextRuler(container);
+      const ruler = createTextRuler(() => fontOf(container));
       expect(ruler.widthOf('abc')).toBe(18);
     } finally {
       if (original) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', original);
       container.remove();
     }
+  });
+});
+
+describe('canvasMeasuresLike', () => {
+  it('says yes for plain text, and no once a style a canvas font cannot carry is set', () => {
+    const label = document.createElement('span');
+    document.body.append(label);
+    expect(canvasMeasuresLike(label)).toBe(true);
+    label.style.setProperty('letter-spacing', '1px');
+    expect(canvasMeasuresLike(label)).toBe(false);
+    label.remove();
+  });
+});
+
+describe('createProbeTextRuler', () => {
+  it('unmounts its probe before each measurement returns', () => {
+    let mounted = 0;
+    const label = document.createElement('span');
+    const ruler = createProbeTextRuler(() => {
+      mounted++;
+      return { label, unmount: () => mounted-- };
+    });
+    ruler.widthOf('Phase 18');
+    expect(mounted).toBe(0);
+    expect(label.textContent).toBe('Phase 18');
+  });
+
+  it('reads undefined where nothing is laid out, never an invented 0', () => {
+    const label = document.createElement('span');
+    const ruler = createProbeTextRuler(() => ({ label, unmount: () => undefined }));
+    expect(ruler.widthOf('Phase 18')).toBeUndefined();
   });
 });

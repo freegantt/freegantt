@@ -49,7 +49,7 @@ import { attachDateLines } from './date-line.js';
 import { attachTickLines } from './tick-lines.js';
 import type { DateLineAttachment } from './date-line.js';
 import type { TickLineAttachment } from './tick-lines.js';
-import { createTextRuler } from './text-ruler.js';
+import { canvasMeasuresLike, createProbeTextRuler, createTextRuler, fontOf } from './text-ruler.js';
 import type { TextRuler } from './text-ruler.js';
 import { readPixelProperty } from './pixel-property.js';
 import { attachConnectors } from './connectors.js';
@@ -329,6 +329,52 @@ function nextBarXInLane(bars: readonly FrameBar[]): Map<BarId, number> {
   return next;
 }
 
+/** Mounts an outside label in `layer`, hidden from assistive tech, and returns a span inside it that
+ *  holds the text. A bar with an outside label may not exist yet, so the ruler mounts its own. */
+function mountOutsideLabelProbe(layer: HTMLElement): { label: HTMLElement; unmount: () => void } {
+  const probe = document.createElement('div');
+  probe.className = BAR_CLASS;
+  probe.dataset['label'] = 'outside';
+  probe.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  label.className = BAR_LABEL_CLASS;
+  // The text alone, without the label's own padding: the gap after the bar is counted apart.
+  const text = document.createElement('span');
+  label.append(text);
+  probe.append(label);
+  layer.append(probe);
+  return { label: text, unmount: () => probe.remove() };
+}
+
+/** Measures outside labels in `layer`, in their own font. The style is read once, on the first
+ *  measurement, from a probe that is gone before it returns.
+ *
+ *  `exact: false` always measures on a canvas: a placement check runs for each bar a scroll brings in,
+ *  and the DOM would read layout for each one. `exact: true` measures in the DOM when the label's
+ *  style has something a canvas cannot carry (`canvasMeasuresLike`). The room at the range end uses
+ *  it, because a label that comes out a pixel short is a label clipped at the pane's edge. */
+function createOutsideLabelRuler(layer: HTMLElement, exact: boolean): TextRuler {
+  let ruler: TextRuler | undefined;
+  return {
+    widthOf(text) {
+      if (ruler === undefined) {
+        const probe = mountOutsideLabelProbe(layer);
+        try {
+          // The text span inherits every text style from the label, so it reads the label's own.
+          const font = fontOf(probe.label);
+          ruler =
+            !exact || canvasMeasuresLike(probe.label)
+              ? createTextRuler(() => font)
+              : createProbeTextRuler(() => mountOutsideLabelProbe(layer));
+        } finally {
+          probe.unmount();
+        }
+      }
+      return ruler.widthOf(text);
+    },
+  };
+}
+
 function rowParity(index: number): RowParity {
   return index % 2 === 0 ? 'odd' : 'even';
 }
@@ -343,7 +389,7 @@ function rowParity(index: number): RowParity {
  *  (`BarLabelToken`), not to "no child," on any bar this function can be asked about twice. */
 function resolveBarLabelPlacement(
   mode: BarLabelPolicy,
-  textWidth: number | undefined,
+  textWidth: LabelWidths | undefined,
   barX: number,
   barWidth: number,
   gapPx: number,
@@ -355,15 +401,22 @@ function resolveBarLabelPlacement(
   // The room outside ends at the content edge, or one gap before the next Bar in the same Lane.
   if (mode === 'outsideOrNone') {
     const room = nextBarX === undefined ? contentWidth : Math.min(contentWidth, nextBarX - gapPx);
-    return barX + barWidth + gapPx + textWidth <= room ? 'outside' : undefined;
+    return barX + barWidth + gapPx + textWidth.outside <= room ? 'outside' : undefined;
   }
-  const fitsInside = textWidth + 2 * gapPx <= barWidth;
+  const fitsInside = textWidth.inside + 2 * gapPx <= barWidth;
   if (mode === 'insideOrNone') return fitsInside ? 'inside' : undefined;
   if (mode === 'fitBar' && fitsInside) return 'inside';
-  const fitsOutside = barX + barWidth + gapPx + textWidth <= contentWidth;
+  const fitsOutside = barX + barWidth + gapPx + textWidth.outside <= contentWidth;
   if (mode === 'outside') return fitsOutside ? 'outside' : 'inside';
   // 'fitBar' remaining: outside when it fits there, inside (ellipsised) as the last resort.
   return fitsOutside ? 'outside' : 'inside';
+}
+
+/** One label's text width in px, measured twice: in the font it paints in inside its bar, and in
+ *  the font it paints in outside its bar. A stylesheet can set the two apart. */
+interface LabelWidths {
+  inside: number;
+  outside: number;
 }
 
 /** Which `data-label` token a bar's label child gets, or `undefined` for no child at all. A
@@ -540,6 +593,17 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
   // One ruler per backend instance (I2 — never module-level). Built in mount(), off the bar
   // layer's own computed font, and never rebuilt after — a label's font does not change mid-life.
   let textRuler: TextRuler | undefined;
+  // The same, off an outside label's own computed font: `.fg-bar[data-label='outside'] .fg-bar-label`
+  // is a selector a stylesheet can give a bolder or a smaller font than the bar's.
+  let outsideTextRuler: TextRuler | undefined;
+  // The same font, measured exactly, for the room at the range end only (`measureBarLabel`).
+  let exactOutsideTextRuler: TextRuler | undefined;
+  /** A label's widths, or `undefined` with nothing to measure with. */
+  function measureLabel(text: string, outsideRuler = outsideTextRuler): LabelWidths | undefined {
+    const inside = textRuler?.widthOf(text);
+    if (inside === undefined) return undefined;
+    return { inside, outside: outsideRuler?.widthOf(text) ?? inside };
+  }
   // --fg-bar-label-gap (px), read once at mount (pixel-property.ts's own re-read cadence rule: a
   // caller states its cadence, and a label's gap does not change with the pane's size).
   let barLabelGapPx = DEFAULT_BAR_LABEL_GAP_PX;
@@ -668,7 +732,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
     nextBarXByBarId ??= nextBarXInLane(framedBars);
     return nextBarXByBarId.get(id);
   }
-  const labelWidthByBarId = new Map<BarId, number | undefined>();
+  const labelWidthByBarId = new Map<BarId, LabelWidths | undefined>();
   /** Each mounted bar's last-committed label token — what `restoreBarTransform` puts back on
    *  `data-label` once a resize preview that flipped it mid-drag clears without a commit. Written in
    *  `syncBars`'s own `toGeom`, the same cadence `labelWidthByBarId` keeps. `'hidden'` (`BarLabelToken`)
@@ -1568,7 +1632,7 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
         // An empty label (no name, #421 C5) prints nothing: skip the placement decision entirely
         // rather than measure a zero-width string, the same `undefined` path `'none'` already takes.
         const policy = entry === undefined ? 'fitBar' : resolveBarLabelPolicy(entry);
-        const textWidth = bar.label === '' || policy === 'none' ? undefined : textRuler?.widthOf(bar.label);
+        const textWidth = bar.label === '' || policy === 'none' ? undefined : measureLabel(bar.label);
         const resolvedPlacement =
           bar.label === ''
             ? undefined
@@ -1697,6 +1761,11 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
   }
 
   return {
+    measureBarLabel(text: string) {
+      const widths = text === '' ? undefined : measureLabel(text, exactOutsideTextRuler);
+      if (widths === undefined) return undefined;
+      return { outsidePx: barLabelGapPx + widths.outside, insidePx: widths.inside + 2 * barLabelGapPx };
+    },
     mount(surfaces: RenderSurfaces<HTMLElement>) {
       gridLayer = surfaces.grid;
       gridLayer.replaceChildren();
@@ -1715,7 +1784,10 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
       barLayer.className = 'fg-bars';
       // One ruler per mount, off the bar layer's own computed font — the font a label actually
       // paints in, whatever the consumer's stylesheet cascades onto `.fg-bars`.
-      textRuler = createTextRuler(barLayer);
+      const fontSource = barLayer;
+      textRuler = createTextRuler(() => fontOf(fontSource));
+      outsideTextRuler = createOutsideLabelRuler(fontSource, false);
+      exactOutsideTextRuler = createOutsideLabelRuler(fontSource, true);
       barLabelGapPx = readPixelProperty(barLayer, '--fg-bar-label-gap', {
         fallback: DEFAULT_BAR_LABEL_GAP_PX,
         accepts: 'zeroOrMore',
@@ -1811,6 +1883,9 @@ export function createDomBackend(options: DomBackendOptions): RenderBackend<HTML
       // own — the "outside" fit test runs against the frame actually on screen, not a stale one.
       contentWidthPx = frame.contentWidth;
       paneWidthPx = frame.visible.width;
+      // The bar layer ends where the content ends, and clips there (styles.ts), so nothing a bar
+      // paints past the content edge can widen the pane's scroll extent.
+      if (barLayer) barLayer.style.width = `${frame.contentWidth}px`;
       syncBars(frame.bars);
       // A resize commit repaints the resized bar with new geometry through this same `sync()`, but
       // `applyState`'s handle repaint is gated on `resizableEntryId` actually changing — it stays the

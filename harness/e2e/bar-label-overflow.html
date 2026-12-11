@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>FreeGantt harness — bar label overflowX</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+      }
+      .fg-gantt {
+        height: 140px;
+        border: 1px solid #ccc;
+        margin-block-end: 1rem;
+      }
+      /* A bolder, larger outside label than the bar's own text: the room must follow this font.
+         Letter spacing and tabular digits are styles a canvas font cannot carry. */
+      .fg-bar[data-label='outside'] .fg-bar-label {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        font-variant-numeric: tabular-nums;
+      }
+      .painted-tail {
+        position: absolute;
+        left: 100%;
+        padding-inline-start: 8px;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>FreeGantt — bar label overflowX</h1>
+      <p>The last bar ends on the pinned range's end. Its label paints after it.</p>
+      <h2>overflowX: 'expand' (default)</h2>
+      <div id="expand" class="fg-gantt"></div>
+      <h2>overflowX: 'clip'</h2>
+      <div id="clip" class="fg-gantt"></div>
+      <h2>A paint's own child past the end</h2>
+      <div id="painted" class="fg-gantt"></div>
+    </main>
+    <script type="module" src="./bar-label-overflow.ts"></script>
+  </body>
+</html>

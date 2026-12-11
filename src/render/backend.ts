@@ -137,6 +137,12 @@ export interface RenderSurfaces<THost> {
 /** `THost` is the seam's only DOM-shaped type parameter — `backend.ts` itself still names no DOM
  * type (#23). `createDomBackend(): RenderBackend<HTMLElement>`; a future canvas backend would be
  * `RenderBackend<HTMLCanvasElement>`, checked at the call site instead of cast blind at `mount()`. */
+/** What `RenderBackend.measureBarLabel` answers. */
+export interface BarLabelSize {
+  outsidePx: number;
+  insidePx: number;
+}
+
 export interface RenderBackend<THost = unknown> {
   mount(surfaces: RenderSurfaces<THost>): void;
   sync(frame: GeometryFrame): void;
@@ -144,6 +150,11 @@ export interface RenderBackend<THost = unknown> {
   /** Paints these connectors on the frame `sync` last painted, and nothing else. A drag preview calls it
    *  on every animation frame: a connector that did not change keeps its node. */
   paintConnectors(connectors: readonly FrameConnector[]): void;
+  /** How much room `text` takes as a bar label, in px: `outsidePx` past the bar's end (the gap and
+   *  the text, in an outside label's font), and `insidePx`, the narrowest bar that holds it inside.
+   *  `undefined` before `mount`, or with nothing to measure with. Optional: a backend without it
+   *  reserves no room for labels, and the range ends on its own end. */
+  measureBarLabel?(text: string): BarLabelSize | undefined;
   hitTest(at: ClientPoint): HitResult | null;
   destroy(): void;
 }

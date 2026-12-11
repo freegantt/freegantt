@@ -78,6 +78,9 @@ export function barId(entry: EntryId, partIndex?: number): BarId;
 export function barIdFromDataset(value: string | undefined): BarId | undefined;
 
 // @public
+export type BarLabelOverflowX = 'expand' | 'clip';
+
+// @public
 export type BarLabelPlacement = 'inside' | 'outside';
 
 // @public
@@ -89,6 +92,7 @@ export type BarLabels = BarLabelPolicy | BarLabelSpec;
 // @public
 export interface BarLabelSpec {
     field?: FieldKey;
+    overflowX?: BarLabelOverflowX;
     policy?: BarLabelPolicy;
     wrap?: boolean;
 }
@@ -3273,6 +3277,7 @@ export interface TimeScale {
     readonly pxPerMs: number;
     // (undocumented)
     readonly range: TimeSpan;
+    readonly rangeWidth: number;
     spanForPixels(span: PixelSpan): TimeSpan;
     ticks(step: TickStep & {
         readonly alignTo?: TimeUnit;
