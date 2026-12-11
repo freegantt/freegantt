@@ -1467,6 +1467,21 @@ describe('barSpan — a minimum painted bar width (#212 follow-up: a zero-width 
     expect(endResult.width).toBe(DEFAULT_MIN_BAR_WIDTH_PX);
   });
 
+  it('ends a bar at the range end on the range, never in the label room after it', () => {
+    const roomy = createTimeScale({
+      timeZone: 'UTC',
+      range: spanOf(sampleEntries[0]!),
+      pxPerMs: 1 / 1000,
+      endRoomPx: 80,
+    });
+    expect(roomy.contentWidth).toBe(roomy.rangeWidth + 80);
+    const atEnd = entryDoubleLike(sampleEntries[0]!, { start: sampleEntries[0]!.end! });
+    const floored = barSpan(barOf(atEnd), roomy);
+    expect(floored.x + floored.width).toBe(roomy.rangeWidth);
+    const wide = barSpan(barOf(sampleEntries[0]!), roomy);
+    expect(wide.x + wide.width).toBe(roomy.rangeWidth);
+  });
+
   it('leaves an ordinary bar wide enough already unfloored, with span: exact', () => {
     const wideSpan: Entry = sampleEntries[0]!;
     const { x, width, span } = barSpan(barOf(wideSpan), scale);
