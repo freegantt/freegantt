@@ -148,6 +148,7 @@ function memoKey(input: RunDecorationsInput, providerIds: ReadonlyMap<Decoration
  *  holds no `entrySpan`; with one, the band is placed again, because a Row or Lane change moves it. */
 export class DecorationRunner {
   #lastKey: string | undefined;
+  #lastProviders: readonly RegisteredDecorationProvider[] | undefined;
   #lastResult: DecorationsByLayer = EMPTY;
   #timed: { underBars: TimedDecoration[]; overBars: TimedDecoration[] } | undefined;
   #nextProviderId = 0;
@@ -167,6 +168,7 @@ export class DecorationRunner {
   run(input: RunDecorationsInput): DecorationsByLayer {
     if (input.providers.length === 0) {
       this.#lastKey = undefined;
+      this.#lastProviders = undefined;
       this.#lastResult = EMPTY;
       this.#timed = undefined;
       return EMPTY;
@@ -174,7 +176,9 @@ export class DecorationRunner {
 
     const providerIds = new Map(input.providers.map(({ provider }) => [provider, this.#idOf(provider)]));
     const key = memoKey(input, providerIds);
-    if (key === this.#lastKey) return this.#again(input);
+    // A new list object means the registrations changed or a plugin asked for a refresh. Its
+    // providers may read state the key cannot see, so they answer again.
+    if (key === this.#lastKey && input.providers === this.#lastProviders) return this.#again(input);
 
     const time = createZonedTime(input.timeZone);
     const ctx = {
@@ -192,6 +196,7 @@ export class DecorationRunner {
     }
 
     this.#lastKey = key;
+    this.#lastProviders = input.providers;
     const timed = { underBars, overBars };
     this.#timed = [...underBars, ...overBars].some(isUnplaced) ? timed : undefined;
     this.#lastResult = this.#placed(timed, input);

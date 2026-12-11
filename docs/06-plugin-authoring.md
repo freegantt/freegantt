@@ -531,6 +531,10 @@ export { relatedTo };
 Core asks the provider again when the Dataset or the view changes. When a plugin changes state that only the provider reads, such as a selected connector, call `ctx.view.refreshConnectors()`.
 Several calls before the next frame give one redraw. The call writes nothing to the Dataset, makes no undo step and fires no change event.
 
+A decoration provider is the same. When state that only the provider reads changes, such as the day under the mouse, call `ctx.view.refreshDecorations()`.
+Several calls before the next frame give one repaint. After the Gantt is destroyed, the call does nothing.
+For an example, read `harness/plugins/empty-day-hover-cue.ts`. It reads `ctx.gantt.hitTest` in a `pointermove` handler, one read for each animation frame.
+
 ### Own the connect gesture
 
 `ctx.view.onConnect(handler)` switches the connect gesture on. While one plugin registers a handler, a hovered bar shows a port at each edge. With no handler, no port draws and no event fires.
@@ -971,6 +975,7 @@ plugins claim the same key.
 | `variants.add(variant)` | `variant.name` | Newest registration wins, and the older one answers again on dispose | `src/layout/bars/variants.test.ts` |
 | `view.registerRenderer(point, renderer)` | `RendererPoint` (`'bar'` \| `'cell'` \| `'header'` \| `'tooltip'`) | Exclusive — the second claim throws `RendererAlreadyRegisteredError` | `src/view/renderer-registry.test.ts`, "register: a second plugin claiming the whole bar point throws, naming both plugin ids" |
 | `view.registerDecoration(layer, provider)` | `DecorationLayer` (`'underBars'` \| `'overBars'`) | Additive — every registered provider paints, in registration order | `src/view/plugin-registrations.test.ts` |
+| `view.refreshDecorations()` | none | Not a registration — every provider answers again on the next frame | `src/api/refresh-decorations.test.ts` |
 | `view.registerConnector(provider)` | none | Additive — every provider's lines draw, and core routes them | `src/view/plugin-registrations.test.ts` |
 | `view.onConnect(handler)` | none | Additive — every handler runs, in registration order | `src/api/connect-gesture.test.ts` |
 | `interaction.registerKeyHandler(chord, handler)` | `chord` | Newest-first; a handler that returns `false` declines, and the next older binding runs | `src/api/connector-keyboard.test.ts` |

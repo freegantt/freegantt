@@ -236,6 +236,7 @@ export type {
   DomEventHandler,
   DomEventOptions,
 } from '../view/index.js';
+export { isEmptyTimeline } from '../view/index.js';
 // S5.3: the anchoring/flipping/clamping/dismissal primitive tooltips, the context menu and
 // the cell editor (S5.5+) all build on. C3 (`plans/reviews/2026-09-02-s5-start-fixes.md`) folded its
 // Escape dismissal into the shared keymap (the "innermost popup wins" rule needs the same

@@ -2202,6 +2202,12 @@ export class InvertedSpanError extends FreeGanttError {
 export function isCoarserThan(unit: TimeUnit, than: TimeUnit): boolean;
 
 // @public
+export function isEmptyTimeline(hit: GanttHit | undefined): hit is GanttHit & {
+    readonly rowId: RowId;
+    readonly instant: Instant;
+};
+
+// @public
 export function isTimeUnit(value: string): value is TimeUnit;
 
 // @public
@@ -2500,6 +2506,7 @@ export interface PluginContextParts<TGantt = unknown, TDataset = unknown> {
         variantFor(entry: Entry): ResolvedVariant;
         resolvedColumns(): readonly GridColumn[];
         registerDecoration(layer: DecorationLayer, provider: DecorationProvider): Disposer;
+        refreshDecorations(): void;
         registerConnector(provider: ConnectorProvider): Disposer;
         refreshConnectors(): void;
         onConnect(handler: ConnectHandler): Disposer;

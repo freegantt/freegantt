@@ -76,8 +76,8 @@ export function hitAt(
   };
 }
 
-/** Empty timeline: the timeline pane, a Row, and no Bar, handle, port or Connector. Only there does
- *  a click fire `timelineActivate`. */
+/** Tells whether a hit is an empty timeline cell: a Row in the timeline pane with no Bar, handle,
+ *  port or Connector. A click there fires `timelineActivate`. */
 export function isEmptyTimeline(
   hit: GanttHit | undefined,
 ): hit is GanttHit & { readonly rowId: RowId; readonly instant: Instant } {

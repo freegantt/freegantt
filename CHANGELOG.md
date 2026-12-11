@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ### Added
 
+- `isEmptyTimeline(hit)` tells a plugin that a hit is an empty timeline cell, where a click fires `timelineActivate`. ([#726](https://github.com/freegantt/freegantt/issues/726))
+- `ctx.view.refreshDecorations()` asks every decoration provider again and repaints the decorations. Call it when state that only the screen shows changes, such as the day under the mouse. Several calls before the next frame give one repaint. ([#726](https://github.com/freegantt/freegantt/issues/726))
+- Harness: on _Hierarchy and timeline_, move the mouse over an empty day of the segments row. A dashed cell follows it. No cue shows on a bar, on touch, or on another row.
 - `barLabels.overflowX` says what a label outside its bar does at the end of the range. `'expand'` grows the axis to hold the label. `'clip'` keeps the range exact. Set it on the Gantt or on an `EntryVariant`. New type `BarLabelOverflowX`. `TimeScale.rangeWidth` is the range's own width in px. `contentWidth` adds the room after it, and a bar never paints in that room.
 - Harness: `e2e/bar-label-overflow.html` shows `'expand'`, `'clip'`, and a paint's own child past the range end.
 - Harness: on _Hierarchy and timeline_, turn on "Outline where a bar was" and drag a crew day. A dashed outline stays where the bar sat, in the same Lane.
@@ -79,6 +82,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - A bar label is measured in its own font. The ruler read the font before the bar layer was in the document, which gives no font, so every label was measured in the canvas default (10px sans-serif). An outside label is measured in the font of `.fg-bar[data-label='outside'] .fg-bar-label`.
 - A decoration provider runs again after a commit. Before, an edit that kept the same rows in view left a `rowSpan` or a band at its old place until the next scroll. ([#710](https://github.com/freegantt/freegantt/issues/710))
 - A dragged bar stays under the pointer when the timeline pans, and the drop lands at the Cursor line. A bar move and a resize count the pan as travel, and a pan with a still pointer moves the preview. On a shared x axis, a shorter Gantt stops counting at its own extent. ([#717](https://github.com/freegantt/freegantt/issues/717))
+- `ctx.view.refreshConnectors()` requests no frame after `gantt.destroy()`. Before, a plugin that kept its context could schedule a render on a destroyed Gantt.
 
 ### Deprecated
 

@@ -2856,7 +2856,10 @@ export class GanttShell {
    *  states. */
   #pluginRegistrationPorts(): PluginRegistrationPorts {
     return {
-      requestFrame: () => this.#frames.request(),
+      // A plugin may keep a `ctx` after `destroy()`. A frame it asks for would render a dead shell.
+      requestFrame: () => {
+        if (!this.#destroyed) this.#frames.request();
+      },
       invalidateBars: () => this.#layout.invalidateFrom(0),
       refreshCapabilities: () => this.#refreshCapabilities(),
       refreshVariantStyles: () => this.#variantStyles.refresh(),
