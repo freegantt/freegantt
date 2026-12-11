@@ -1495,6 +1495,95 @@ describe('resolvedTheme / themeChange (#330)', () => {
   });
 });
 
+// A label's size is its text length times ten, so each test picks a width by choosing a name.
+// `measureBarLabel` is the one backend door the label room reads.
+function measuringDomBackend(): RenderBackend<HTMLElement> {
+  return {
+    ...countingDomBackend({ count: 0 }),
+    measureBarLabel: (text) => ({ outsidePx: text.length * 10, insidePx: text.length * 10 }),
+  };
+}
+
+function namedEntry(id: string, name: string, start: Instant, end: Instant): StoredEntry {
+  return { id: entryId(id), name, start, end, props: {}, siblingIndex: 0 };
+}
+
+/** Mounts a shell whose pane is `paneWidth` wide, and returns the room its axis keeps after the range. */
+function endRoomOf(options: {
+  entries: StoredEntry[];
+  scale: TimeScaleModel;
+  barLabels: NonNullable<GanttShellOptions['barLabels']>;
+  paneWidth: number;
+}): number {
+  FakeResizeObserver.instances = [];
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  try {
+    const container = document.createElement('div');
+    const shell = paintedShell({
+      wiring: {},
+      container,
+      dataset: fakeDataset(options.entries),
+      scale: options.scale,
+      barLabels: options.barLabels,
+      backend: measuringDomBackend(),
+    });
+    const timeline = container.querySelector<HTMLElement>('.fg-timeline-pane')!;
+    Object.defineProperty(timeline, 'clientWidth', { value: options.paneWidth, configurable: true });
+    FakeResizeObserver.instances[0]!.fire({ width: options.paneWidth, height: 100 });
+    shell.render();
+    const { contentWidth, rangeWidth } = options.scale.scale;
+    shell.destroy();
+    return contentWidth - rangeWidth;
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+
+describe('GanttShell label room at the range end (barLabels.overflowX)', () => {
+  const longName = 'x'.repeat(80); // 800 px, wider than the 500 px pane
+
+  it('gives room to a fitBar label wider than the pane, on a bar as wide as the pane', () => {
+    const room = endRoomOf({
+      entries: [namedEntry('only', longName, rangeStart, rangeEnd)],
+      scale: new TimeScaleModel({ range: { start: rangeStart, end: rangeEnd }, fit: 'pane' }),
+      barLabels: { policy: 'fitBar' },
+      paneWidth: 500,
+    });
+    expect(room).toBeGreaterThan(0);
+  });
+
+  it('gives room to a label wider than the pane, on a bar that ends further back than the pane', () => {
+    const room = endRoomOf({
+      entries: [namedEntry('wide', longName, rangeStart, instant('2026-09-02T00:00:00Z'))],
+      // One px per 10 minutes: the 5 day range is 720 px, and the bar ends 576 px before it.
+      scale: new TimeScaleModel({ range: { start: rangeStart, end: rangeEnd }, fit: 1 / 600_000 }),
+      barLabels: { policy: 'outside' },
+      paneWidth: 100,
+    });
+    expect(room).toBeGreaterThan(0);
+  });
+
+  it('gives room to an outside label on the bar that ends at the range end', () => {
+    const room = endRoomOf({
+      entries: [namedEntry('last', 'x'.repeat(8), rangeStart, rangeEnd)],
+      scale: new TimeScaleModel({ range: { start: rangeStart, end: rangeEnd }, fit: 1 / 600_000 }),
+      barLabels: { policy: 'outside' },
+      paneWidth: 100,
+    });
+    expect(room).toBe(80);
+  });
+
+  it('gives no room to a label that ends inside the range', () => {
+    const room = endRoomOf({
+      entries: [namedEntry('short', 'x'.repeat(5), rangeStart, instant('2026-09-02T00:00:00Z'))],
+      scale: new TimeScaleModel({ range: { start: rangeStart, end: rangeEnd }, fit: 1 / 600_000 }),
+      barLabels: { policy: 'outside' },
+      paneWidth: 100,
+    });
+    expect(room).toBe(0);
+  });
+});
+
 describe('[S2-A3] one changeset, one layout pass, one frame', () => {
   it('a 500-entry transaction updating every entry yields one change, one computeFrame, one sync, and an unchanged height index', () => {
     // Installed before construction so the shell's own first render (#22) is call #0 — the only way
