@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
+This release is about **planning boards**: apps that schedule work by hand, by the hour, and from their own lists.
+
+- **Working time:** `calendar()` states working hours and part days. `scheduling()` and a new step snap count working time, not whole days.
+- **Plugins as sources:** a plugin can supply the Dependencies and the working calendar that the Dataset reads.
+- **Drag in and out:** `beginExternalDrag` drops an item from an app's own list onto the chart, and `allowDragOut` hands a bar back to that list.
+- **Pointer:** `hitTest`, `timelineActivate` and `hoverChange` tell an app what is under the pointer. `moveAxis: 'both'` moves a bar in row and time in one drag.
+- **Labels and Lanes:** a label at the range end grows the axis to fit, and a Lane can grow to hold wrapped labels.
+- **Decorations:** an `entrySpan` follows its Entry's Bar, and `refreshDecorations` repaints state that only the screen shows.
+
+Every new option is opt-in except one: a label at the range end now grows the axis. See _Upgrading from 0.3.0_ below.
+
 ### Added
 
 - `isEmptyTimeline(hit)` tells a plugin that a hit is an empty timeline cell, where a click fires `timelineActivate`. ([#726](https://github.com/freegantt/freegantt/issues/726))
@@ -107,7 +120,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A b
 - Fix for a vertical scroll: listen for the DOM `scroll` event in the capture phase on your own mount element: `container.addEventListener('scroll', handler, { capture: true })`.
 - That listener covers a vertical scroll only. The library no longer signals a content height change through this event.
 
+**A bar label at the end of the range now grows the axis.**
+
+- What changed: `barLabels.overflowX` defaults to `'expand'`. A label that would pass the range end gets room after it. Under `fit: 'pane'`, the density drops a little so the label ends on the pane's right edge.
+- Who it reaches: apps with an outside label, or a `'fitBar'` label on a narrow bar, near the range end. Screenshot tests and tests that read `contentWidth` or bar x positions see the change.
+- Fix: none is needed. To keep the 0.3.0 layout, set `barLabels: { overflowX: 'clip' }` on the Gantt or on one `EntryVariant`.
+
 #### Low impact
+
+**`PluginContextParts.view` has a new member: `refreshDecorations`.**
+
+- Who it reaches: tests that build a plugin context by hand.
+- Fix: add the new member to the test double.
+
+**`.fg-bars` clips on the x axis.**
+
+- Who it reaches: a `paint` child that reaches past the end of the content. It is now cut there and no longer widens the scroll extent.
+- Fix: keep painted content inside the content width.
 
 **`DecorationInput` and `ResolvedDecoration` have a new member: `entrySpan`.**
 
